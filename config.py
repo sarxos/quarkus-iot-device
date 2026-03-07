@@ -1,0 +1,16 @@
+# WiFi configuration
+WIFI_SSID = "YourNetworkName"
+WIFI_PASSWORD = "YourPassword"
+
+# MQTT broker configuration (Home Assistant Mosquitto add-on or external broker)
+MQTT_HOST = "192.168.1.100"
+MQTT_PORT = 1883
+MQTT_USER = ""
+MQTT_PASSWORD = ""
+
+# Device identity
+DEVICE_ID = "beczkochron_01"
+DEVICE_NAME = "Beczkochron"
+DEVICE_MODEL = "BeczkoChron v1"
+DEVICE_MANUFACTURER = "DIY"
+
