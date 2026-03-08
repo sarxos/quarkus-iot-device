@@ -14,3 +14,6 @@ DEVICE_NAME = "Beczkochron"
 DEVICE_MODEL = "BeczkoChron v1"
 DEVICE_MANUFACTURER = "DIY"
 
+# Default operating parameters
+DEFAULT_UPPER_LEVEL = 80    # cm - level above which pump turns ON automatically
+DEFAULT_LOWER_LEVEL = 20    # cm - level below which pump turns OFF automatically

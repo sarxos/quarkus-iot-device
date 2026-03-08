@@ -91,3 +91,51 @@ class SwitchEntity(Entity):
     def is_on(self):
         return self._state
 
+
+class NumberEntity(Entity):
+    """Numeric parameter settable from HA (e.g. thresholds, timers)."""
+
+    def __init__(self, entity_id, name, device_info, min_val, max_val, step=1, unit=None):
+        super().__init__(entity_id, name, device_info)
+        self._min = min_val
+        self._max = max_val
+        self._step = step
+        self._unit = unit
+        self._state = min_val
+
+    @property
+    def component(self):
+        return "number"
+
+    def get_discovery_payload(self, base_topic):
+        device_id = self._device_info["identifiers"][0]
+        payload = self._base_payload(device_id)
+        payload["state_topic"] = "{}/{}/state".format(base_topic, self.entity_id)
+        payload["command_topic"] = "{}/{}/set".format(base_topic, self.entity_id)
+        payload["min"] = self._min
+        payload["max"] = self._max
+        payload["step"] = self._step
+        payload["mode"] = "box"
+        if self._unit:
+            payload["unit_of_measurement"] = self._unit
+        return payload
+
+    def get_state_topic(self, base_topic):
+        return "{}/{}/state".format(base_topic, self.entity_id)
+
+    def get_cmd_topic(self, base_topic):
+        return "{}/{}/set".format(base_topic, self.entity_id)
+
+    def get_state(self):
+        return str(self._state)
+
+    def set_state(self, value):
+        try:
+            v = float(value)
+            self._state = max(self._min, min(self._max, v))
+        except (ValueError, TypeError):
+            pass
+
+    @property
+    def value(self):
+        return self._state

@@ -22,6 +22,8 @@ def main():
         mqtt_port=config.MQTT_PORT,
         mqtt_user=config.MQTT_USER or None,
         mqtt_password=config.MQTT_PASSWORD or None,
+        upper_level=config.DEFAULT_UPPER_LEVEL,
+        lower_level=config.DEFAULT_LOWER_LEVEL,
     )
     device.connect()
 
