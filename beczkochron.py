@@ -10,9 +10,13 @@ class BeczkoChron(HADevice):
 
     Entities exposed in Home Assistant:
       - liquid_level  : current liquid level [cm] (simulated; replace with real sensor later)
-      - pump          : pump switch - manual ON/OFF
+      - pump          : pump switch - manual ON/OFF + auto-control
       - upper_level   : level above which pump turns ON automatically [cm]
       - lower_level   : level below which pump turns OFF automatically [cm]
+
+    Auto-control logic (runs every loop tick):
+      1. If level > upper_level and pump is OFF  -> turn pump ON
+      2. If level < lower_level and pump is ON   -> turn pump OFF
     """
 
     def __init__(self, device_id, device_name, mqtt_host, mqtt_port=1883,
@@ -90,9 +94,27 @@ class BeczkoChron(HADevice):
         self._sim_level = random.random() * 100.0
         return round(self._sim_level, 1)
 
+    # --- Control logic ---
+
+    def _control_pump(self, level):
+        """Evaluate thresholds to auto-control the pump."""
+        upper = self._upper_level.value
+        lower = self._lower_level.value
+
+        # Auto ON: level rose above upper threshold
+        if not self._pump.is_on and level > upper:
+            print("Level {:.1f} > upper {:.0f} - auto ON".format(level, upper))
+            self._pump.set_state(True)
+
+        # Auto OFF: level dropped below lower threshold
+        elif self._pump.is_on and level < lower:
+            print("Level {:.1f} < lower {:.0f} - auto OFF".format(level, lower))
+            self._pump.set_state(False)
+
     # --- Main loop tick ---
 
     def loop(self):
-        """Called periodically from main.py to update sensor."""
+        """Called periodically from main.py to update sensor and run control logic."""
         level = self._simulate_level()
         self._liquid_level.set_state(level)
+        self._control_pump(level)
