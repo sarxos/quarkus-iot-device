@@ -24,6 +24,7 @@ def main():
         mqtt_password=config.MQTT_PASSWORD or None,
         upper_level=config.DEFAULT_UPPER_LEVEL,
         lower_level=config.DEFAULT_LOWER_LEVEL,
+        max_pump_time=config.DEFAULT_MAX_PUMP_TIME,
     )
     device.connect()
 

@@ -17,3 +17,4 @@ DEVICE_MANUFACTURER = "DIY"
 # Default operating parameters
 DEFAULT_UPPER_LEVEL = 80    # cm - level above which pump turns ON automatically
 DEFAULT_LOWER_LEVEL = 20    # cm - level below which pump turns OFF automatically
+DEFAULT_MAX_PUMP_TIME = 300  # seconds - max continuous pump runtime (safety cutoff)
