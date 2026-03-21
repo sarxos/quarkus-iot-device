@@ -37,6 +37,11 @@ def main():
     last_publish = utime.time()
 
     while True:
+        # Reconnect WiFi if dropped
+        if not wifi.is_connected():
+            print("WiFi lost - reconnecting...")
+            wifi.connect()
+
         # Process incoming MQTT messages (pump commands, parameter changes)
         device.check_messages()
 

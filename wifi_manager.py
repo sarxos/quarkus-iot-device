@@ -25,3 +25,11 @@ class WifiManager:
 
         print("WiFi connected: {}".format(self._wlan.ifconfig()[0]))
         return True
+
+    def is_connected(self):
+        return self._wlan.isconnected()
+
+    def ensure_connected(self):
+        if not self.is_connected():
+            return self.connect()
+        return True
