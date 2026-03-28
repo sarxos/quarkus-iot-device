@@ -35,8 +35,9 @@ class BeczkoChron(HADevice):
             model="BeczkoChron v1",
         )
 
-        # Simulated sensor state
+        # Simulated sensor state (random walk between 0-100 cm)
         self._sim_level = 50.0
+        self._sim_direction = 1
 
         # Tracks when the pump was last turned on (for timeout protection)
         self._pump_start_time = None
@@ -108,8 +109,14 @@ class BeczkoChron(HADevice):
     # --- Simulation ---
 
     def _simulate_level(self):
-        """Random simulation of liquid level (0-100 cm)."""
-        self._sim_level = random.random() * 100.0
+        """Random-walk simulation of liquid level (0-100 cm)."""
+        delta = (random.random() - 0.5) * 1.0  # +/-0.5 cm noise
+        self._sim_level += delta + (self._sim_direction * 0.3)
+        if self._sim_level >= 100.0:
+            self._sim_direction = -1
+        elif self._sim_level <= 0.0:
+            self._sim_direction = 1
+        self._sim_level = max(0.0, min(100.0, self._sim_level))
         return round(self._sim_level, 1)
 
     # --- Control logic ---
