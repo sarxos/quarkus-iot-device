@@ -1,0 +1,135 @@
+package pl.beczkochron.ha;
+
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.eclipse.paho.client.mqttv3.MqttClient;
+import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
+import org.eclipse.paho.client.mqttv3.MqttException;
+import org.eclipse.paho.client.mqttv3.MqttMessage;
+import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.quarkus.logging.Log;
+
+
+/**
+ * Home Assistant device over MQTT. Registers entities with MQTT discovery, so HA creates the
+ * device without any YAML. Port of ha_device.py.
+ *
+ * Discovery topic is homeassistant/&lt;component&gt;/&lt;device_id&gt;/&lt;entity_id&gt;/config.
+ *
+ * @author Bartosz Firyn (sarxos)
+ */
+public abstract class HADevice {
+
+	private static final String DISCOVERY_PREFIX = "homeassistant";
+
+	private final ObjectMapper mapper = new ObjectMapper();
+	private final Map<String, Entity> entities = new LinkedHashMap<>();
+	private final Map<String, Object> device = new LinkedHashMap<>();
+	private final String deviceId;
+
+	private MqttClient client;
+
+	protected HADevice(final String deviceId, final String name, final String manufacturer, final String model) {
+		this.deviceId = deviceId;
+		this.device.put("identifiers", List.of(deviceId));
+		this.device.put("name", name);
+		this.device.put("manufacturer", manufacturer);
+		this.device.put("model", model);
+	}
+
+	protected void register(final Entity entity) {
+		entities.put(entity.id(), entity);
+	}
+
+	public String deviceId() {
+		return deviceId;
+	}
+
+	public void connect(final String host, final int port) throws MqttException {
+
+		final var uri = "tcp://" + host + ":" + port;
+		final var options = new MqttConnectOptions();
+
+		options.setAutomaticReconnect(true);
+		options.setCleanSession(true);
+
+		client = new MqttClient(uri, deviceId, new MemoryPersistence());
+		client.connect(options);
+
+		for (final var entity : entities.values()) {
+			if (entity.isWritable()) {
+				client.subscribe(entity.commandTopic(deviceId), (topic, message) -> onMessage(entity, message));
+			}
+		}
+
+		Log.infof("Connected to MQTT %s", uri);
+	}
+
+	public void publishDiscovery() {
+		for (final var entity : entities.values()) {
+			final var topic = DISCOVERY_PREFIX + "/" + entity.component() + "/" + deviceId + "/" + entity.id() + "/config";
+			final var payload = entity.discovery(deviceId, device, deviceId);
+			publish(topic, json(payload));
+		}
+	}
+
+	public void publishStates() {
+		for (final var entity : entities.values()) {
+			publish(entity.stateTopic(deviceId), entity.state());
+		}
+	}
+
+	/**
+	 * Device logic, called periodically.
+	 */
+	public abstract void loop();
+
+	/**
+	 * Called after HA changed the entity.
+	 *
+	 * @param entity the entity HA changed
+	 * @param value the raw value
+	 */
+	protected void onCommand(final Entity entity, final String value) {
+		// nothing by default
+	}
+
+	private void onMessage(final Entity entity, final MqttMessage message) {
+
+		final var value = new String(message.getPayload(), StandardCharsets.UTF_8);
+
+		Log.infof("Command %s = %s", entity.id(), value);
+
+		entity.command(value);
+		onCommand(entity, value);
+		publish(entity.stateTopic(deviceId), entity.state());
+	}
+
+	private void publish(final String topic, final String payload) {
+
+		if (client == null || !client.isConnected()) {
+			return;
+		}
+
+		try {
+			client.publish(topic, payload.getBytes(StandardCharsets.UTF_8), 0, false);
+		} catch (final MqttException e) {
+			Log.warnf(e, "Cannot publish to %s", topic);
+		}
+	}
+
+	private String json(final Object value) {
+		try {
+			return mapper.writeValueAsString(value);
+		} catch (final JsonProcessingException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+}
