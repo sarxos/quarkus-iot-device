@@ -5,6 +5,8 @@ import pl.beczkochron.ha.NumberEntity;
 import pl.beczkochron.ha.SensorEntity;
 import pl.beczkochron.ha.SwitchEntity;
 
+import io.quarkus.logging.Log;
+
 
 /**
  * Barrel liquid level monitor and pump controller.
@@ -40,6 +42,20 @@ public class Beczkochron extends HADevice {
 
 	@Override
 	public void loop() {
-		liquidLevel.value(sensor.read());
+
+		final var level = sensor.read();
+
+		liquidLevel.value(level);
+
+		final var upper = upperLevel.value();
+		final var lower = lowerLevel.value();
+
+		if (!pump.isOn() && level > upper) {
+			Log.infof("Level %.1f > upper %.0f, pump ON", level, upper);
+			pump.on(true);
+		} else if (pump.isOn() && level < lower) {
+			Log.infof("Level %.1f < lower %.0f, pump OFF", level, lower);
+			pump.on(false);
+		}
 	}
 }
