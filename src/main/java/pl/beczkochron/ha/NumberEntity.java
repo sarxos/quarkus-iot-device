@@ -60,8 +60,10 @@ public class NumberEntity extends Entity {
 
 		final var payload = super.discovery(deviceId, device, base);
 
-		payload.put("minimum", min);
-		payload.put("maximum", max);
+		payload.put("min", min);
+		payload.put("max", max);
+		payload.put("step", 1);
+		payload.put("mode", "box");
 
 		if (unit != null) {
 			payload.put("unit_of_measurement", unit);
