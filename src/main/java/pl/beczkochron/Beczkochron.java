@@ -1,5 +1,9 @@
 package pl.beczkochron;
 
+import java.time.Duration;
+import java.time.Instant;
+
+import pl.beczkochron.ha.Entity;
 import pl.beczkochron.ha.HADevice;
 import pl.beczkochron.ha.NumberEntity;
 import pl.beczkochron.ha.SensorEntity;
@@ -16,6 +20,11 @@ import io.quarkus.logging.Log;
 public class Beczkochron extends HADevice {
 
 	private final LevelSensor sensor;
+
+	/**
+	 * When the pump was turned on, null when it is off.
+	 */
+	private Instant pumpStart;
 
 	final SensorEntity liquidLevel = new SensorEntity("liquid_level", "Poziom cieczy", "cm");
 	final SwitchEntity pump = new SwitchEntity("pump", "Pompa");
@@ -49,13 +58,35 @@ public class Beczkochron extends HADevice {
 
 		final var upper = upperLevel.value();
 		final var lower = lowerLevel.value();
+		final var now = Instant.now();
+
+		// safety - pump must not run forever, for example when the hose is blocked
+
+		if (pump.isOn() && pumpStart != null) {
+			final var elapsed = Duration.between(pumpStart, now);
+			if (elapsed.toSeconds() >= maxPumpTime.value()) {
+				Log.warnf("Pump timeout after %d s, pump OFF", elapsed.toSeconds());
+				pump.on(false);
+				pumpStart = null;
+				return;
+			}
+		}
 
 		if (!pump.isOn() && level > upper) {
 			Log.infof("Level %.1f > upper %.0f, pump ON", level, upper);
 			pump.on(true);
+			pumpStart = now;
 		} else if (pump.isOn() && level < lower) {
 			Log.infof("Level %.1f < lower %.0f, pump OFF", level, lower);
 			pump.on(false);
+			pumpStart = null;
+		}
+	}
+
+	@Override
+	protected void onCommand(final Entity entity, final String value) {
+		if (entity == pump) {
+			pumpStart = pump.isOn() ? Instant.now() : null;
 		}
 	}
 }
