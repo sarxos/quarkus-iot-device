@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
@@ -52,13 +53,16 @@ public abstract class HADevice {
 		return deviceId;
 	}
 
-	public void connect(final String host, final int port) throws MqttException {
+	public void connect(final String host, final int port, final Optional<String> username, final Optional<String> password) throws MqttException {
 
 		final var uri = "tcp://" + host + ":" + port;
 		final var options = new MqttConnectOptions();
 
 		options.setAutomaticReconnect(true);
 		options.setCleanSession(true);
+
+		username.ifPresent(options::setUserName);
+		password.ifPresent(p -> options.setPassword(p.toCharArray()));
 
 		client = new MqttClient(uri, deviceId, new MemoryPersistence());
 		client.connect(options);

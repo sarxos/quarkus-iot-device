@@ -32,15 +32,15 @@ public class Beczkochron extends HADevice {
 	final NumberEntity upperLevel = new NumberEntity("upper_level", "Górny poziom", 0, 200, "cm");
 	final NumberEntity lowerLevel = new NumberEntity("lower_level", "Dolny poziom", 0, 200, "cm");
 
-	public Beczkochron(final String deviceId, final String name, final LevelSensor sensor) {
+	public Beczkochron(final BeczkochronConfig config, final LevelSensor sensor) {
 
-		super(deviceId, name, "DIY", "BeczkoChron v1");
+		super(config.device().id(), config.device().name(), "DIY", "BeczkoChron v1");
 
 		this.sensor = sensor;
 
-		maxPumpTime.value(300);
-		upperLevel.value(80);
-		lowerLevel.value(20);
+		maxPumpTime.value(config.maxPumpTime());
+		upperLevel.value(config.upperLevel());
+		lowerLevel.value(config.lowerLevel());
 
 		register(liquidLevel);
 		register(pump);
