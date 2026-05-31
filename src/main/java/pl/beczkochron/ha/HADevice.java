@@ -80,13 +80,13 @@ public abstract class HADevice {
 		for (final var entity : entities.values()) {
 			final var topic = DISCOVERY_PREFIX + "/" + entity.component() + "/" + deviceId + "/" + entity.id() + "/config";
 			final var payload = entity.discovery(deviceId, device, deviceId);
-			publish(topic, json(payload));
+			publish(topic, json(payload), true);
 		}
 	}
 
 	public void publishStates() {
 		for (final var entity : entities.values()) {
-			publish(entity.stateTopic(deviceId), entity.state());
+			publish(entity.stateTopic(deviceId), entity.state(), false);
 		}
 	}
 
@@ -113,17 +113,20 @@ public abstract class HADevice {
 
 		entity.command(value);
 		onCommand(entity, value);
-		publish(entity.stateTopic(deviceId), entity.state());
+		publish(entity.stateTopic(deviceId), entity.state(), false);
 	}
 
-	private void publish(final String topic, final String payload) {
+	/**
+	 * Discovery must be retained, otherwise HA forgets the device after its restart.
+	 */
+	private void publish(final String topic, final String payload, final boolean retained) {
 
 		if (client == null || !client.isConnected()) {
 			return;
 		}
 
 		try {
-			client.publish(topic, payload.getBytes(StandardCharsets.UTF_8), 0, false);
+			client.publish(topic, payload.getBytes(StandardCharsets.UTF_8), 1, retained);
 		} catch (final MqttException e) {
 			Log.warnf(e, "Cannot publish to %s", topic);
 		}
