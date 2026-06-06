@@ -1,6 +1,11 @@
 package pl.beczkochron;
 
+import java.util.List;
+
 import org.eclipse.paho.client.mqttv3.MqttException;
+
+import pl.beczkochron.ws.StateMessage;
+import pl.beczkochron.ws.WebSocketBroadcaster;
 
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
@@ -21,6 +26,9 @@ public class BeczkochronRunner {
 	@Inject
 	BeczkochronConfig config;
 
+	@Inject
+	WebSocketBroadcaster broadcaster;
+
 	private Beczkochron device;
 
 	void onStart(@Observes final StartupEvent event) {
@@ -28,6 +36,7 @@ public class BeczkochronRunner {
 		final var mqtt = config.mqtt();
 
 		device = new Beczkochron(config, new LevelSensorSim());
+		device.onState((entity, state) -> broadcaster.broadcast(new StateMessage(entity.id(), state)));
 
 		try {
 			device.connect(mqtt.host(), mqtt.port(), mqtt.username(), mqtt.password());
@@ -36,6 +45,15 @@ public class BeczkochronRunner {
 		} catch (final MqttException e) {
 			Log.errorf(e, "Cannot connect to MQTT broker %s:%d", mqtt.host(), mqtt.port());
 		}
+	}
+
+	public List<StateMessage> snapshot() {
+		return device
+			.entities()
+			.values()
+			.stream()
+			.map(e -> new StateMessage(e.id(), e.state()))
+			.toList();
 	}
 
 	@Scheduled(every = "${beczkochron.loop-period:5s}")

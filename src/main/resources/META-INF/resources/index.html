@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Beczkochron</title>
+  <style>
+    body { font-family: sans-serif; margin: 2em; }
+    table { border-collapse: collapse; }
+    td, th { border: 1px solid #ccc; padding: 4px 12px; }
+    #status { color: #888; }
+  </style>
+</head>
+<body>
+  <h1>Beczkochron - podlgąd</h1>
+  <p id="status">Łączenie...</p>
+  <table>
+    <thead><tr><th>Encja</th><th>Wartość</th></tr></thead>
+    <tbody id="states"></tbody>
+  </table>
+  <script>
+    const names = {
+      liquid_level: 'Poziom cieczy',
+      pump: 'Pompa',
+      max_pump_time: 'Max czas pompy',
+      upper_level: 'Górny poziom',
+      lower_level: 'Dolny poziom'
+    };
+
+    function show(msg) {
+      let row = document.getElementById('row-' + msg.entity);
+      if (!row) {
+        row = document.createElement('tr');
+        row.id = 'row-' + msg.entity;
+        row.innerHTML = '<td>' + (names[msg.entity] || msg.entity) + '</td><td></td>';
+        document.getElementById('states').appendChild(row);
+      }
+      row.cells[1].textContent = msg.value;
+    }
+
+    function connect() {
+      const ws = new WebSocket('ws://' + location.host + '/ws');
+      ws.onopen = () => document.getElementById('status').textContent = 'Połączono';
+      ws.onclose = () => {
+        document.getElementById('status').textContent = 'Rozłączono, ponawiam...';
+        setTimeout(connect, 2000);
+      };
+      ws.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        (Array.isArray(data) ? data : [data]).forEach(show);
+      };
+    }
+
+    connect();
+  </script>
+</body>
+</html>

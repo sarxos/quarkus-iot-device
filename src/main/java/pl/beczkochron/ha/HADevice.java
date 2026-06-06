@@ -1,10 +1,12 @@
 package pl.beczkochron.ha;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
@@ -33,6 +35,7 @@ public abstract class HADevice {
 	private final ObjectMapper mapper = new ObjectMapper();
 	private final Map<String, Entity> entities = new LinkedHashMap<>();
 	private final Map<String, Object> device = new LinkedHashMap<>();
+	private final List<BiConsumer<Entity, String>> stateListeners = new ArrayList<>();
 	private final String deviceId;
 
 	private MqttClient client;
@@ -51,6 +54,17 @@ public abstract class HADevice {
 
 	public String deviceId() {
 		return deviceId;
+	}
+
+	public Map<String, Entity> entities() {
+		return entities;
+	}
+
+	/**
+	 * @param listener called with each published state, for example to update web UI
+	 */
+	public void onState(final BiConsumer<Entity, String> listener) {
+		stateListeners.add(listener);
 	}
 
 	public void connect(final String host, final int port, final Optional<String> username, final Optional<String> password) throws MqttException {
@@ -87,6 +101,7 @@ public abstract class HADevice {
 	public void publishStates() {
 		for (final var entity : entities.values()) {
 			publish(entity.stateTopic(deviceId), entity.state(), false);
+			stateListeners.forEach(l -> l.accept(entity, entity.state()));
 		}
 	}
 
@@ -114,6 +129,7 @@ public abstract class HADevice {
 		entity.command(value);
 		onCommand(entity, value);
 		publish(entity.stateTopic(deviceId), entity.state(), false);
+		stateListeners.forEach(l -> l.accept(entity, entity.state()));
 	}
 
 	/**
