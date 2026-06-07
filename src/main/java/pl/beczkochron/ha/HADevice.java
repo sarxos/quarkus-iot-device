@@ -120,9 +120,29 @@ public abstract class HADevice {
 		// nothing by default
 	}
 
-	private void onMessage(final Entity entity, final MqttMessage message) {
+	/**
+	 * Applies a command from any source, MQTT or web UI.
+	 *
+	 * @param entityId the entity id
+	 * @param value the raw value
+	 */
+	public void command(final String entityId, final String value) {
 
-		final var value = new String(message.getPayload(), StandardCharsets.UTF_8);
+		final var entity = entities.get(entityId);
+
+		if (entity == null || !entity.isWritable()) {
+			Log.warnf("Ignored command for %s", entityId);
+			return;
+		}
+
+		apply(entity, value);
+	}
+
+	private void onMessage(final Entity entity, final MqttMessage message) {
+		apply(entity, new String(message.getPayload(), StandardCharsets.UTF_8));
+	}
+
+	private void apply(final Entity entity, final String value) {
 
 		Log.infof("Command %s = %s", entity.id(), value);
 

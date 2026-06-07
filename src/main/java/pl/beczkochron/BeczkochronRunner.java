@@ -56,6 +56,10 @@ public class BeczkochronRunner {
 			.toList();
 	}
 
+	public void command(final String entity, final String value) {
+		device.command(entity, value);
+	}
+
 	@Scheduled(every = "${beczkochron.loop-period:5s}")
 	void loop() {
 		if (device != null) {

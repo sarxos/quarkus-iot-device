@@ -14,9 +14,13 @@
   <h1>Beczkochron - podlgąd</h1>
   <p id="status">Łączenie...</p>
   <table>
-    <thead><tr><th>Encja</th><th>Wartość</th></tr></thead>
+    <thead><tr><th>Encja</th><th>Wartość</th><th></th></tr></thead>
     <tbody id="states"></tbody>
   </table>
+  <p>
+    <button onclick="send('pump', 'ON')">Pompa ON</button>
+    <button onclick="send('pump', 'OFF')">Pompa OFF</button>
+  </p>
   <script>
     const names = {
       liquid_level: 'Poziom cieczy',
@@ -26,19 +30,36 @@
       lower_level: 'Dolny poziom'
     };
 
+    let ws;
+
+    function send(entity, value) {
+      ws.send(JSON.stringify({ entity: entity, value: String(value) }));
+    }
+
+    function editable(entity) {
+      return entity === 'max_pump_time' || entity === 'upper_level' || entity === 'lower_level';
+    }
+
     function show(msg) {
       let row = document.getElementById('row-' + msg.entity);
       if (!row) {
         row = document.createElement('tr');
         row.id = 'row-' + msg.entity;
-        row.innerHTML = '<td>' + (names[msg.entity] || msg.entity) + '</td><td></td>';
+        row.innerHTML = '<td>' + (names[msg.entity] || msg.entity) + '</td><td></td><td></td>';
+        if (editable(msg.entity)) {
+          const input = document.createElement('input');
+          input.type = 'number';
+          input.size = 6;
+          input.onchange = () => send(msg.entity, input.value);
+          row.cells[2].appendChild(input);
+        }
         document.getElementById('states').appendChild(row);
       }
       row.cells[1].textContent = msg.value;
     }
 
     function connect() {
-      const ws = new WebSocket('ws://' + location.host + '/ws');
+      ws = new WebSocket('ws://' + location.host + '/ws');
       ws.onopen = () => document.getElementById('status').textContent = 'Połączono';
       ws.onclose = () => {
         document.getElementById('status').textContent = 'Rozłączono, ponawiam...';
