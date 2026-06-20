@@ -83,6 +83,10 @@ public class Beczkochron extends HADevice {
 		}
 	}
 
+	public boolean isPumping() {
+		return pump.isOn();
+	}
+
 	@Override
 	protected void onCommand(final Entity entity, final String value) {
 		if (entity == pump) {

@@ -35,7 +35,11 @@ public class BeczkochronRunner {
 
 		final var mqtt = config.mqtt();
 
-		device = new Beczkochron(config, new LevelSensorSim());
+		final var sensor = new LevelSensorSim();
+
+		device = new Beczkochron(config, sensor);
+		sensor.pumping(device::isPumping);
+
 		device.onState((entity, state) -> broadcaster.broadcast(new StateMessage(entity.id(), state)));
 
 		try {
