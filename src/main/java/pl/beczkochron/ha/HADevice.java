@@ -52,10 +52,6 @@ public abstract class HADevice {
 		entities.put(entity.id(), entity);
 	}
 
-	public String deviceId() {
-		return deviceId;
-	}
-
 	public Map<String, Entity> entities() {
 		return entities;
 	}
