@@ -1,0 +1,426 @@
+package com.github.sarxos.ha.runtime;
+
+import static com.github.sarxos.ha.utils.EntityUtils.isNumericEntity;
+import static com.github.sarxos.ha.utils.EntityUtils.isWritableEntity;
+import static java.util.stream.Collectors.joining;
+import static org.apache.commons.lang3.StringUtils.isBlank;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Supplier;
+
+import org.apache.commons.lang3.Range;
+import org.apache.commons.lang3.concurrent.locks.LockingVisitors;
+import org.apache.commons.lang3.concurrent.locks.LockingVisitors.ReentrantLockVisitor;
+import org.apache.commons.lang3.exception.ExceptionUtils;
+
+import com.github.sarxos.ha.api.Changed;
+import com.github.sarxos.ha.api.EntityAddress;
+import com.github.sarxos.ha.utils.EntityUtils;
+
+import io.quarkus.arc.Arc;
+import io.quarkus.arc.ClientProxy;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.StartupEvent;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.ValidationException;
+import jakarta.validation.Validator;
+
+
+/**
+ * Registry of all devices and entities, and the single entry point for commands from every
+ * transport. Commands are parsed, range checked and validated with Bean Validation against the
+ * whole device before they take effect.
+ *
+ * @author Bartosz Firyn (sarxos)
+ */
+@Singleton
+public class DeviceRegistry {
+
+	/**
+	 * Startup priority of validation. Devices start earlier, transports announce later.
+	 */
+	public static final int VALIDATION_PRIORITY = 3000;
+
+	/**
+	 * Source of values restored from the broker after start.
+	 */
+	public static final String RESTORE = "restore";
+
+	private final ReentrantLockVisitor<Model> model = LockingVisitors.reentrantLockVisitor(new Model());
+
+	@Inject
+	Validator validator;
+
+	@Inject
+	HaConfig config;
+
+	/**
+	 * Runs the action under the registry lock. Ticks, commands and value changes never interleave.
+	 *
+	 * @param action the action to run
+	 */
+	public void atomically(final Runnable action) {
+		model.acceptWriteLocked(m -> action.run());
+	}
+
+	/**
+	 * Returns all registered devices.
+	 *
+	 * @return Devices in registration order
+	 */
+	public List<DeviceDescriptor> devices() {
+		return model.applyReadLocked(Model::allDevices);
+	}
+
+	/**
+	 * Returns all registered entities.
+	 *
+	 * @return Entities of all devices, in registration order
+	 */
+	public List<EntityState<?>> entities() {
+		return model.applyReadLocked(Model::allEntities);
+	}
+
+	/**
+	 * Returns the entities of one device.
+	 *
+	 * @param deviceId device identifier
+	 * @return Entities of the device, empty for an unknown device
+	 */
+	public List<EntityState<?>> entities(final String deviceId) {
+		return model.applyReadLocked(m -> m.entitiesOf(deviceId));
+	}
+
+	/**
+	 * Finds an entity.
+	 *
+	 * @param address entity address, its device may be {@code null} when the entity is unique
+	 * @return The entity, or empty when not found or not unique
+	 */
+	public Optional<EntityState<?>> find(final EntityAddress address) {
+		return model.applyReadLocked(m -> m.find(address));
+	}
+
+	/**
+	 * Applies a command from a transport.
+	 *
+	 * @param address entity address, its device may be {@code null} when the entity is unique
+	 * @param raw value in wire format, for example {@code ON} or {@code 42.5}
+	 * @param source transport identifier, becomes {@link Changed#source()}
+	 * @return Accepted or rejected with a reason
+	 */
+	public CommandResult command(final EntityAddress address, final String raw, final String source) {
+
+		final var result = model.applyWriteLocked(m -> dispatch(address, raw, source));
+
+		if (result instanceof CommandResult.Rejected rejected) {
+			Log.warnf("Command %s=%s from %s rejected: %s", address, raw, source, rejected.reason());
+		}
+
+		return result;
+	}
+
+	/**
+	 * Restores a writable entity value retained by the broker. Invalid values are rejected.
+	 *
+	 * @param address entity address
+	 * @param raw value in wire format
+	 * @return Accepted or rejected with a reason
+	 */
+	public CommandResult restore(final EntityAddress address, final String raw) {
+		return model.applyWriteLocked(m -> restoreValue(address, raw));
+	}
+
+	/**
+	 * Returns the descriptor of a device, creating it on first use.
+	 *
+	 * @param beanClass class of the device bean
+	 * @param factory creates the descriptor when the device is new
+	 * @return Device descriptor
+	 */
+	DeviceDescriptor device(final Class<?> beanClass, final Supplier<DeviceDescriptor> factory) {
+		return model.applyWriteLocked(m -> m.device(beanClass, factory));
+	}
+
+	/**
+	 * Registers a new entity.
+	 *
+	 * @param state the entity
+	 * @throws IllegalStateException when the device already has an entity with the same identifier
+	 */
+	void register(final EntityState<?> state) {
+
+		model.acceptWriteLocked(m -> m.add(state));
+
+		Log.debugf("Registered entity %s (%s)", state.address(), state.descriptor().kind());
+	}
+
+	/**
+	 * Fails the start when initial or configured values break the device constraints.
+	 *
+	 * @param event the startup event
+	 */
+	void validateOnStart(@Observes @Priority(VALIDATION_PRIORITY) final StartupEvent event) {
+		atomically(this::validateDevices);
+	}
+
+	private void validateDevices() {
+		devices().forEach(this::validateDevice);
+	}
+
+	private void validateDevice(final DeviceDescriptor device) {
+
+		final var violations = validate(device);
+
+		if (!violations.isEmpty()) {
+			throw new IllegalStateException("Device " + device.id() + " is invalid: " + messages(violations));
+		}
+
+		final var entityIds = entities(device.id())
+			.stream()
+			.map(EntityState::id)
+			.toList();
+
+		Log.infof("Device %s ready with entities %s", device.id(), entityIds);
+	}
+
+	private CommandResult dispatch(final EntityAddress address, final String raw, final String source) {
+
+		final var found = find(address);
+
+		if (found.isEmpty()) {
+			return CommandResult.rejected("Unknown entity " + address);
+		}
+
+		final var state = found.get();
+
+		if (isWritableEntity(state)) {
+			return apply(state, raw, source);
+		}
+		if (overridesEnabled()) {
+			return override(state, raw, source);
+		}
+
+		return CommandResult.rejected("Entity " + state.id() + " is read-only");
+	}
+
+	private CommandResult restoreValue(final EntityAddress address, final String raw) {
+		return find(address)
+			.filter(EntityUtils::isWritableEntity)
+			.map(state -> apply(state, raw, RESTORE))
+			.orElseGet(() -> CommandResult.rejected("Nothing to restore for " + address));
+	}
+
+	private CommandResult apply(final EntityState<?> state, final String raw, final String source) {
+
+		final var descriptor = state.descriptor();
+		final Object value;
+
+		try {
+			value = Values.parse(raw, descriptor.valueType());
+		} catch (final IllegalArgumentException e) {
+			return CommandResult.rejected(e.getMessage());
+		}
+
+		if (isOutOfRange(descriptor, value)) {
+			return CommandResult.rejected("Value " + raw + " of " + descriptor.id() + " is outside range "
+				+ rangeOf(descriptor));
+		}
+
+		return assignValidated(state, value, source);
+	}
+
+	/**
+	 * Assigns the value, validates the whole device and either commits the value or reverts it.
+	 */
+	private CommandResult assignValidated(final EntityState<?> state, final Object value, final String source) {
+
+		final var oldValue = state.get();
+
+		state.assignRaw(value);
+
+		final var device = state
+			.descriptor()
+			.device();
+		final var violations = validate(device);
+
+		if (!violations.isEmpty()) {
+			state.assignRaw(oldValue);
+			return CommandResult.rejected(messages(violations));
+		}
+
+		state.commit(oldValue, source);
+
+		return CommandResult.accepted();
+	}
+
+	private CommandResult override(final EntityState<?> state, final String raw, final String source) {
+
+		if (isBlank(raw)) {
+			state.clearOverride(source);
+			return CommandResult.accepted();
+		}
+
+		final var valueType = state
+			.descriptor()
+			.valueType();
+
+		try {
+			state.overrideRaw(Values.parse(raw, valueType), source);
+		} catch (final IllegalArgumentException e) {
+			return CommandResult.rejected(e.getMessage());
+		}
+
+		return CommandResult.accepted();
+	}
+
+	private boolean overridesEnabled() {
+		return config
+			.overrides()
+			.enabled();
+	}
+
+	/**
+	 * Validates the whole device. Quarkus also applies method validation to constrained getters
+	 * such as {@code @AssertTrue boolean isThresholdOrdered()}, so a failing getter throws instead
+	 * of being reported. Such an exception is turned back into its violations.
+	 */
+	@SuppressWarnings("unchecked")
+	private Set<ConstraintViolation<Object>> validate(final DeviceDescriptor device) {
+
+		final var bean = deviceBean(device);
+
+		try {
+			return validator.validate(bean);
+		} catch (final ValidationException e) {
+
+			final var cause = ExceptionUtils.throwableOfType(e, ConstraintViolationException.class);
+
+			if (cause == null) {
+				throw e;
+			}
+
+			return (Set<ConstraintViolation<Object>>) (Set<?>) cause.getConstraintViolations();
+		}
+	}
+
+	private static Object deviceBean(final DeviceDescriptor device) {
+
+		final var instance = Arc
+			.container()
+			.instance(device.beanClass())
+			.get();
+
+		return ClientProxy.unwrap(instance);
+	}
+
+	private static boolean isOutOfRange(final EntityDescriptor descriptor, final Object value) {
+
+		if (!isNumericEntity(descriptor)) {
+			return false;
+		}
+
+		final var number = Values.toDouble(value);
+
+		return !rangeOf(descriptor).contains(number);
+	}
+
+	private static Range<Double> rangeOf(final EntityDescriptor descriptor) {
+		return Range.of(descriptor.min(), descriptor.max());
+	}
+
+	private static String messages(final Set<ConstraintViolation<Object>> violations) {
+		return violations
+			.stream()
+			.map(ConstraintViolation::getMessage)
+			.sorted()
+			.collect(joining("; "));
+	}
+
+	/**
+	 * Devices and their entities. Accessed only under the registry lock.
+	 *
+	 * @param devices device descriptors by bean class
+	 * @param entities entities by device identifier, then by entity identifier
+	 */
+	private record Model(
+		Map<Class<?>, DeviceDescriptor> devices,
+		Map<String, Map<String, EntityState<?>>> entities) {
+
+		Model() {
+			this(new LinkedHashMap<>(), new LinkedHashMap<>());
+		}
+
+		DeviceDescriptor device(final Class<?> beanClass, final Supplier<DeviceDescriptor> factory) {
+			return devices.computeIfAbsent(beanClass, type -> factory.get());
+		}
+
+		void add(final EntityState<?> state) {
+
+			final var address = state.address();
+			final var deviceEntities = entities
+				.computeIfAbsent(address.device(), id -> new LinkedHashMap<>());
+
+			if (deviceEntities.putIfAbsent(address.entity(), state) != null) {
+				throw new IllegalStateException("Duplicate entity " + address);
+			}
+		}
+
+		List<DeviceDescriptor> allDevices() {
+			return List.copyOf(devices.values());
+		}
+
+		List<EntityState<?>> allEntities() {
+			return entities
+				.values()
+				.stream()
+				.flatMap(deviceEntities -> deviceEntities.values().stream())
+				.toList();
+		}
+
+		List<EntityState<?>> entitiesOf(final String deviceId) {
+
+			final var deviceEntities = entities.getOrDefault(deviceId, Map.of());
+
+			return List.copyOf(deviceEntities.values());
+		}
+
+		Optional<EntityState<?>> find(final EntityAddress address) {
+
+			if (address.device() == null) {
+				return findUnique(address.entity());
+			}
+
+			final var deviceEntities = entities.getOrDefault(address.device(), Map.of());
+			final var state = deviceEntities.get(address.entity());
+
+			return Optional.ofNullable(state);
+		}
+
+		private Optional<EntityState<?>> findUnique(final String entityId) {
+
+			final var found = entities
+				.values()
+				.stream()
+				.<EntityState<?>> map(deviceEntities -> deviceEntities.get(entityId))
+				.filter(Objects::nonNull)
+				.toList();
+
+			if (found.size() != 1) {
+				return Optional.empty();
+			}
+
+			return Optional.of(found.getFirst());
+		}
+	}
+}
