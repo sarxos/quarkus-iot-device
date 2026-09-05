@@ -12,6 +12,7 @@
 
     <artifactId>ha-core</artifactId>
     <name>ha-core</name>
+    <description>Declarative Home Assistant device model: entities, change bus, MQTT and WebSocket transports.</description>
 
     <dependencies>
         <dependency>
@@ -56,10 +57,6 @@
 
     <build>
         <plugins>
-            <plugin>
-                <groupId>io.quarkus.platform</groupId>
-                <artifactId>quarkus-maven-plugin</artifactId>
-            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>

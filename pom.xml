@@ -11,6 +11,7 @@
 
     <modules>
         <module>ha-core</module>
+        <module>ha-beczkochron</module>
     </modules>
 
     <properties>
@@ -27,6 +28,11 @@
                 <version>${quarkus.platform.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.github.sarxos</groupId>
+                <artifactId>ha-core</artifactId>
+                <version>${project.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

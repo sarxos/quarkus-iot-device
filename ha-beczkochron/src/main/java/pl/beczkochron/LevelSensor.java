@@ -1,14 +1,16 @@
 package pl.beczkochron;
 
 /**
- * Source of the liquid level.
+ * Source of liquid level measurements.
  *
  * @author Bartosz Firyn (sarxos)
  */
 public interface LevelSensor {
 
 	/**
-	 * @return The level in cm
+	 * Measures the liquid level.
+	 *
+	 * @return Liquid level in centimetres
 	 */
 	double read();
 }
