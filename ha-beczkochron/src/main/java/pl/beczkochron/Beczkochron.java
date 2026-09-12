@@ -11,6 +11,7 @@ import com.github.sarxos.ha.api.Switch;
 
 import io.quarkus.runtime.Startup;
 import jakarta.inject.Singleton;
+import jakarta.validation.constraints.AssertTrue;
 
 
 /**
@@ -60,4 +61,18 @@ public class Beczkochron {
 		max = 200,
 		initial = 20)
 	State<Double> lowerLevel;
+
+	/**
+	 * Checks that the thresholds leave room for hysteresis. Package private, because Quarkus
+	 * rejects constraints on private getters.
+	 *
+	 * @return True when the lower level is below the upper level
+	 */
+	@AssertTrue(
+		message = """
+			Dolny poziom musi być niższy niż górny. \
+			Ustaw dolny poziom poniżej górnego albo podnieś górny.""")
+	boolean isThresholdOrdered() {
+		return lowerLevel.get() < upperLevel.get();
+	}
 }
