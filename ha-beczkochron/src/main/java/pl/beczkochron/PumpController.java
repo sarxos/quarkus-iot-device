@@ -16,7 +16,7 @@ import jakarta.inject.Singleton;
 
 /**
  * Connects {@link PumpLogic} to the device: inputs come from entities and a timer, the result goes
- * to the {@code pump} entity.
+ * to the {@code pump} and {@code pump_tripped} entities.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -26,7 +26,7 @@ public class PumpController {
 	/**
 	 * Entities written by this controller. Their changes are not inputs.
 	 */
-	private static final Set<String> OUTPUTS = Set.of("pump");
+	private static final Set<String> OUTPUTS = Set.of("pump", "pump_tripped");
 
 	@Inject
 	Beczkochron device;
@@ -68,6 +68,7 @@ public class PumpController {
 		pump = next;
 
 		device.pump.set(next instanceof Pump.On);
+		device.pumpTripped.set(next instanceof Pump.Tripped);
 	}
 
 	/**

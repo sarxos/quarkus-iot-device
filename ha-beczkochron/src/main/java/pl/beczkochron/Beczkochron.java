@@ -1,8 +1,10 @@
 package pl.beczkochron;
 
+import static com.github.sarxos.ha.api.BinarySensorDeviceClass.PROBLEM;
 import static com.github.sarxos.ha.api.SensorDeviceClass.DISTANCE;
 import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
 
+import com.github.sarxos.ha.api.BinarySensor;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
 import com.github.sarxos.ha.api.Sensor;
@@ -37,6 +39,11 @@ public class Beczkochron {
 
 	@Switch(name = "Pompa")
 	State<Boolean> pump;
+
+	@BinarySensor(
+		name = "Awaria pompy",
+		deviceClass = PROBLEM)
+	State<Boolean> pumpTripped;
 
 	@Numeric(
 		name = "Max czas pompy",
