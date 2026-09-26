@@ -5,18 +5,18 @@ import java.util.Set;
 
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.Entity;
+import com.github.sarxos.ha.api.Tick;
 import com.github.sarxos.ha.api.TimeService;
 
 import io.quarkus.logging.Log;
-import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 
 /**
- * Connects {@link PumpLogic} to the device: inputs come from entities and a timer, the result goes
- * to the {@code pump} and {@code pump_tripped} entities.
+ * Connects {@link PumpLogic} to the device: inputs come from entities and ticks, the result goes to
+ * the {@code pump} and {@code pump_tripped} entities.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -48,8 +48,7 @@ public class PumpController {
 		}
 	}
 
-	@Scheduled(every = "1s")
-	void onTimer() {
+	void onTick(@Observes final Tick tick) {
 		step();
 	}
 

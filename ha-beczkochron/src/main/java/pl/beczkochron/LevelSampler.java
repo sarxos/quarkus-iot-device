@@ -1,12 +1,14 @@
 package pl.beczkochron;
 
-import io.quarkus.scheduler.Scheduled;
+import com.github.sarxos.ha.api.Tick;
+
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 
 /**
- * Reads the level sensor periodically.
+ * Reads the level sensor on every tick.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -19,8 +21,7 @@ public class LevelSampler {
 	@Inject
 	LevelSensor sensor;
 
-	@Scheduled(every = "5s")
-	void sample() {
+	void sample(@Observes final Tick tick) {
 
 		final var level = sensor.read();
 
