@@ -5,9 +5,13 @@ import java.util.concurrent.atomic.AtomicLong;
 import com.github.sarxos.ha.api.Tick;
 import com.github.sarxos.ha.api.TimeService;
 
+import io.quarkus.runtime.ShutdownEvent;
+import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.ScheduledExecution;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
@@ -66,16 +70,33 @@ public class Ticker {
 	}
 
 	/**
-	 * Skips ticks when disabled.
+	 * Skips ticks when disabled, and also until every startup observer has run. The scheduler
+	 * starts before Reactive Messaging connects its emitters and before the transports finish
+	 * announcing, so an early tick would reach half initialised beans.
 	 */
 	@Singleton
 	public static class Disabled implements Scheduled.SkipPredicate {
 
+		private volatile boolean running;
+
 		@Inject
 		HaConfig config;
 
+		void onStart(@Observes @Priority(Integer.MAX_VALUE) final StartupEvent event) {
+			running = true;
+		}
+
+		void onStop(@Observes @Priority(0) final ShutdownEvent event) {
+			running = false;
+		}
+
 		@Override
 		public boolean test(final ScheduledExecution execution) {
+
+			if (!running) {
+				return true;
+			}
+
 			return !tickEnabled();
 		}
 
