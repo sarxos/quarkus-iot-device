@@ -15,8 +15,6 @@ import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.eclipse.microprofile.reactive.messaging.Message;
 import org.eclipse.microprofile.reactive.messaging.OnOverflow;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.Tick;
@@ -39,6 +37,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import tools.jackson.databind.ObjectMapper;
 
 
 /**
@@ -288,13 +287,7 @@ public class MqttTransport {
 
 		final var descriptor = state.descriptor();
 		final var payload = Discovery.payload(descriptor, topics);
-		final String json;
-
-		try {
-			json = mapper.writeValueAsString(payload);
-		} catch (final JsonProcessingException e) {
-			throw new IllegalStateException("Cannot serialize discovery of " + descriptor.address(), e);
-		}
+		final var json = mapper.writeValueAsString(payload);
 
 		publish(topics.discovery(descriptor), json);
 	}
