@@ -4,7 +4,8 @@ import java.time.Instant;
 
 import com.github.sarxos.ha.api.TimeService;
 
-import io.quarkus.arc.DefaultBean;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.inject.Reserve;
 import jakarta.inject.Singleton;
 
 /**
@@ -14,7 +15,8 @@ import jakarta.inject.Singleton;
  * @author Bartosz Firyn (sarxos)
  */
 @Singleton
-@DefaultBean
+@Reserve
+@Priority(0)
 public class SystemTimeService implements TimeService {
 
 	@Override

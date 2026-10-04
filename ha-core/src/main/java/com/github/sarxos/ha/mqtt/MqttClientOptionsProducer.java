@@ -49,7 +49,6 @@ public class MqttClientOptionsProducer {
 		final var options = new MqttClientSessionOptions();
 
 		options.setClientId(application);
-		options.setWillFlag(true);
 		options.setWillTopic(topics.availability());
 		options.setWillMessageBytes(buffer(MqttTransport.OFFLINE));
 		options.setWillQoS(1);

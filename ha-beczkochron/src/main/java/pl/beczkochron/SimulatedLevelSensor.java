@@ -2,7 +2,8 @@ package pl.beczkochron;
 
 import java.util.random.RandomGenerator;
 
-import io.quarkus.arc.DefaultBean;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.inject.Reserve;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
@@ -14,7 +15,8 @@ import jakarta.inject.Singleton;
  * @author Bartosz Firyn (sarxos)
  */
 @Singleton
-@DefaultBean
+@Reserve
+@Priority(0)
 public class SimulatedLevelSensor implements LevelSensor {
 
 	private static final double INFLOW = 0.4;
