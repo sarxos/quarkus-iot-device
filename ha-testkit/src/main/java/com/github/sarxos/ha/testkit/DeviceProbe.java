@@ -1,0 +1,240 @@
+package com.github.sarxos.ha.testkit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+import java.time.Duration;
+
+import com.github.sarxos.ha.api.EntityAddress;
+import com.github.sarxos.ha.runtime.CommandResult;
+import com.github.sarxos.ha.runtime.DeviceDescriptor;
+import com.github.sarxos.ha.runtime.DeviceRegistry;
+import com.github.sarxos.ha.runtime.EntityState;
+import com.github.sarxos.ha.runtime.HaConfig;
+import com.github.sarxos.ha.runtime.Ticker;
+
+
+/**
+ * Drives one device in a {@code @QuarkusTest}: holds sensors at given values, sends commands like a
+ * transport, moves time and checks entity values.
+ *
+ * <pre>
+ * &#64;Inject
+ * DeviceProbe&lt;Beczkochron&gt; probe;
+ *
+ * probe
+ * 	.hold("liquid_level", 85.0)
+ * 	.advance(Duration.ofSeconds(1))
+ * 	.expect("pump", true);
+ * </pre>
+ *
+ * Time moves only through {@link #advance(Duration)} and {@link #tick()}: the time jumps by one
+ * tick period and one tick is fired, until the whole duration has passed.
+ *
+ * @author Bartosz Firyn (sarxos)
+ * @param <D> type of the device bean
+ */
+public final class DeviceProbe<D> {
+
+	/**
+	 * Source of changes made by the probe. Counts as external, like a transport.
+	 */
+	public static final String SOURCE = "probe";
+
+	private final DeviceDescriptor device;
+	private final DeviceRegistry registry;
+	private final TestTimeService time;
+	private final Ticker ticker;
+	private final HaConfig config;
+
+	DeviceProbe(
+		final DeviceDescriptor device,
+		final DeviceRegistry registry,
+		final TestTimeService time,
+		final Ticker ticker,
+		final HaConfig config) {
+
+		this.device = device;
+		this.registry = registry;
+		this.time = time;
+		this.ticker = ticker;
+		this.config = config;
+	}
+
+	/**
+	 * Sets an entity value as an external change, for example a manual pump switch.
+	 *
+	 * @param entity entity identifier
+	 * @param value the new value, of the entity value type
+	 * @return This probe
+	 */
+	public DeviceProbe<D> set(final String entity, final Object value) {
+		state(entity).updateRaw(value, SOURCE);
+		return this;
+	}
+
+	/**
+	 * Holds an entity at the given value, ignoring what the application sets, for example a sampled
+	 * sensor.
+	 *
+	 * @param entity entity identifier
+	 * @param value the held value, of the entity value type
+	 * @return This probe
+	 */
+	public DeviceProbe<D> hold(final String entity, final Object value) {
+		state(entity).overrideRaw(value, SOURCE);
+		return this;
+	}
+
+	/**
+	 * Releases an entity held with {@link #hold(String, Object)}.
+	 *
+	 * @param entity entity identifier
+	 * @return This probe
+	 */
+	public DeviceProbe<D> release(final String entity) {
+		state(entity).clearOverride(SOURCE);
+		return this;
+	}
+
+	/**
+	 * Sends a command in wire format, exactly as Home Assistant or the UI would.
+	 *
+	 * @param entity entity identifier
+	 * @param raw value in wire format
+	 * @return Accepted or rejected with a reason
+	 */
+	public CommandResult command(final String entity, final String raw) {
+		return registry.command(address(entity), raw, SOURCE);
+	}
+
+	/**
+	 * Sends a command and fails when it is rejected.
+	 *
+	 * @param entity entity identifier
+	 * @param raw value in wire format
+	 * @return This probe
+	 */
+	public DeviceProbe<D> accept(final String entity, final String raw) {
+
+		final var result = command(entity, raw);
+
+		assertInstanceOf(CommandResult.Accepted.class, result, () -> describe(entity, raw, "accepted"));
+
+		return this;
+	}
+
+	/**
+	 * Sends a command and fails when it is accepted.
+	 *
+	 * @param entity entity identifier
+	 * @param raw value in wire format
+	 * @return This probe
+	 */
+	public DeviceProbe<D> reject(final String entity, final String raw) {
+
+		final var result = command(entity, raw);
+
+		assertInstanceOf(CommandResult.Rejected.class, result, () -> describe(entity, raw, "rejected"));
+
+		return this;
+	}
+
+	/**
+	 * Returns the current value of an entity.
+	 *
+	 * @param <T> type of the entity value
+	 * @param entity entity identifier
+	 * @return Current value
+	 */
+	@SuppressWarnings("unchecked")
+	public <T> T get(final String entity) {
+		return (T) state(entity).get();
+	}
+
+	/**
+	 * Asserts an entity value. Numbers are compared by value, so {@code 80} equals {@code 80.0}.
+	 *
+	 * @param entity entity identifier
+	 * @param expected the expected value
+	 * @return This probe
+	 */
+	public DeviceProbe<D> expect(final String entity, final Object expected) {
+
+		final var actual = state(entity).get();
+
+		if (expected instanceof Number expectedNumber && actual instanceof Number actualNumber) {
+			assertEquals(expectedNumber.doubleValue(), actualNumber.doubleValue(), 1e-9, () -> "Value of " + entity);
+		} else {
+			assertEquals(expected, actual, () -> "Value of " + entity);
+		}
+
+		return this;
+	}
+
+	/**
+	 * Moves time forward tick by tick, until the whole duration has passed. A duration that is not
+	 * a whole number of tick periods is rounded up.
+	 *
+	 * @param duration how far to move, zero or negative does nothing
+	 * @return This probe
+	 */
+	public DeviceProbe<D> advance(final Duration duration) {
+
+		if (!duration.isPositive()) {
+			return this;
+		}
+
+		final var period = tickPeriod();
+		var passed = Duration.ZERO;
+
+		do {
+			tick();
+			passed = passed.plus(period);
+		} while (passed.compareTo(duration) < 0);
+
+		return this;
+	}
+
+	/**
+	 * Moves time by one tick period and fires one tick.
+	 *
+	 * @return This probe
+	 */
+	public DeviceProbe<D> tick() {
+
+		time.advance(tickPeriod());
+		ticker.fire();
+
+		return this;
+	}
+
+	/**
+	 * Returns the identifier of the probed device.
+	 *
+	 * @return Device identifier
+	 */
+	public String deviceId() {
+		return device.id();
+	}
+
+	private EntityState<?> state(final String entity) {
+		return registry
+			.find(address(entity))
+			.orElseThrow(() -> new AssertionError("Device " + device.id() + " has no entity " + entity));
+	}
+
+	private EntityAddress address(final String entity) {
+		return new EntityAddress(device.id(), entity);
+	}
+
+	private Duration tickPeriod() {
+		return config
+			.tick()
+			.period();
+	}
+
+	private static String describe(final String entity, final String raw, final String outcome) {
+		return "Command " + entity + "=" + raw + " should be " + outcome;
+	}
+}

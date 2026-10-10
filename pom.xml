@@ -11,6 +11,7 @@
 
     <modules>
         <module>ha-core</module>
+        <module>ha-testkit</module>
         <module>ha-beczkochron</module>
     </modules>
 
@@ -32,6 +33,11 @@
             <dependency>
                 <groupId>com.github.sarxos</groupId>
                 <artifactId>ha-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.sarxos</groupId>
+                <artifactId>ha-testkit</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>
