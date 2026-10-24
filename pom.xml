@@ -13,6 +13,7 @@
         <module>ha-core</module>
         <module>ha-testkit</module>
         <module>ha-beczkochron</module>
+        <module>ha-examples</module>
     </modules>
 
     <properties>
