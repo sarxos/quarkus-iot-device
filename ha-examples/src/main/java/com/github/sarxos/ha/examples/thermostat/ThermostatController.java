@@ -1,6 +1,7 @@
 package com.github.sarxos.ha.examples.thermostat;
 
 import com.github.sarxos.ha.api.Changed;
+import com.github.sarxos.ha.api.Entity;
 
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
@@ -10,7 +11,7 @@ import jakarta.inject.Singleton;
 /**
  * Decides the {@code heating} entity whenever an input of the thermostat changes.
  * <p>
- * This controller has no timer. It reacts only to {@link Changed} events: a new temperature
+ * This controller has no timer. It reacts only to {@link Changed} events - a new temperature
  * reading, a new set point from Home Assistant or the eco mode switch. Observers of
  * {@link Changed} run synchronously, inside the same lock as the change, so the decision always
  * sees a consistent set of values.
@@ -31,7 +32,7 @@ public class ThermostatController {
 
 	/**
 	 * Receives changes of all entities of all devices, because it has no
-	 * {@link com.github.sarxos.ha.api.Entity} qualifier, and keeps those that are inputs of this
+	 * {@link Entity} qualifier, and keeps those that are inputs of this
 	 * thermostat.
 	 *
 	 * @param change the change of any entity

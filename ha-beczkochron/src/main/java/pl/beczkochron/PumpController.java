@@ -15,8 +15,8 @@ import jakarta.inject.Singleton;
 
 
 /**
- * Connects {@link PumpLogic} to the device: inputs come from entities and ticks, the result goes to
- * the {@code pump} and {@code pump_tripped} entities.
+ * Connects {@link PumpLogic} to the device. Inputs come from entities and ticks, the result goes
+ * to the {@code pump} and {@code pump_tripped} entities.
  *
  * @author Bartosz Firyn (sarxos)
  */

@@ -27,7 +27,7 @@ class DeviceCommandsTest {
 	}
 
 	@Test
-	void rejectsLowerThresholdAboveUpper() {
+	void test_rejectsLowerThresholdAboveUpper() {
 		probe
 			.reject("lower_level", "90")
 			.expect("lower_level", 20.0)
@@ -36,7 +36,7 @@ class DeviceCommandsTest {
 	}
 
 	@Test
-	void rejectsValuesOutsideRange() {
+	void test_rejectsValuesOutsideRange() {
 		probe
 			.reject("upper_level", "500")
 			.reject("max_pump_time", "0")
@@ -44,7 +44,7 @@ class DeviceCommandsTest {
 	}
 
 	@Test
-	void rejectsMalformedValues() {
+	void test_rejectsMalformedValues() {
 		probe
 			.reject("upper_level", "abc")
 			.reject("pump", "MAYBE")
@@ -52,7 +52,7 @@ class DeviceCommandsTest {
 	}
 
 	@Test
-	void acceptsNumbersInHomeAssistantFormat() {
+	void test_acceptsNumbersInHomeAssistantFormat() {
 		probe
 			.accept("max_pump_time", "120.0")
 			.expect("max_pump_time", 120)
@@ -61,12 +61,12 @@ class DeviceCommandsTest {
 	}
 
 	@Test
-	void rejectsUnknownEntity() {
+	void test_rejectsUnknownEntity() {
 		probe.reject("nonexistent", "1");
 	}
 
 	@Test
-	void overridesReadOnlySensorWhenEnabled() {
+	void test_overridesReadOnlySensorWhenEnabled() {
 		probe
 			.accept("liquid_level", "42")
 			.expect("liquid_level", 42.0)

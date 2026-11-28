@@ -4,6 +4,7 @@ import java.time.Duration;
 
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.Entity;
+import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Tick;
 
 import io.quarkus.logging.Log;
@@ -17,7 +18,7 @@ import jakarta.inject.Singleton;
  * time.
  * <p>
  * The relay follows the entity, never the other way round. Every effective change of an entity
- * fires a {@link Changed} event, whoever caused it: Home Assistant, the web UI, the value restored
+ * fires a {@link Changed} event, whoever caused it - Home Assistant, the web UI, the value restored
  * from the broker at start, or this class itself. Observing the change is therefore the single
  * place where the hardware is moved, and the relay can never disagree with what Home Assistant
  * shows.
@@ -35,7 +36,7 @@ public class LampController {
 
 	/**
 	 * Receives every change of the {@code lamp} entity. The {@link Entity} qualifier selects the
-	 * entity by its identifier; an observer without it would receive changes of all entities.
+	 * entity by its identifier. An observer without it receives changes of all entities.
 	 *
 	 * @param change the change, with the old and the new value
 	 */
@@ -53,7 +54,7 @@ public class LampController {
 	}
 
 	/**
-	 * Switches a lamp that is lit for too long off. {@link com.github.sarxos.ha.api.State#age()}
+	 * Switches a lamp that is lit for too long off. {@link State#age()}
 	 * tells how long ago the value last changed, so no timer of our own is needed.
 	 *
 	 * @param tick the tick, only its arrival matters

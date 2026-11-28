@@ -5,7 +5,7 @@ package com.github.sarxos.ha.examples.lamp;
  * hardware behind an interface lets the example run, and be tested, on any computer.
  *
  * @author Bartosz Firyn (sarxos)
- * @see SimulatedRelay
+ * @see RelaySim
  */
 public interface Relay {
 

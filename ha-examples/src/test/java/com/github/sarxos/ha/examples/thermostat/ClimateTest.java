@@ -21,7 +21,7 @@ class ClimateTest {
 		"21.5, true, false",
 		"22.0, true, false"
 	})
-	void decidesWithHysteresis(final double temperature, final boolean heating, final boolean expected) {
+	void test_decidesWithHysteresis(final double temperature, final boolean heating, final boolean expected) {
 
 		final var climate = new Climate(temperature, 21.0, 0.5);
 

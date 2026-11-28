@@ -94,14 +94,14 @@ both, and one day one of them would forget.
 
 [`Relay`](../src/main/java/com/github/sarxos/ha/examples/lamp/Relay.java) has two methods,
 `close()` and `open()`.
-[`SimulatedRelay`](../src/main/java/com/github/sarxos/ha/examples/lamp/SimulatedRelay.java) only
+[`RelaySim`](../src/main/java/com/github/sarxos/ha/examples/lamp/RelaySim.java) only
 remembers its position and logs it:
 
 ```java
 @Singleton
 @Reserve
 @Priority(0)
-public class SimulatedRelay implements Relay { ... }
+public class RelaySim implements Relay { ... }
 ```
 
 `@Reserve` is a CDI 5 feature: a reserve bean is used only when there is no other bean of the same
@@ -158,7 +158,7 @@ so `onLamp` opens the relay and the MQTT transport publishes `OFF`. Nothing else
 
 ```java
 @Test
-void switchesOffAfterAutoOffTime() {
+void test_switchesOffAfterAutoOffTime() {
 
 	probe
 		.accept("auto_off", "5")
@@ -176,7 +176,7 @@ void switchesOffAfterAutoOffTime() {
 range checks and validation. Five minutes of lamp life take a few milliseconds. The last line
 checks the hardware: the relay followed the entity.
 
-`rejectsAutoOffOutsideRange` checks the other side: `300`, `-5` and `MAYBE` are rejected and the
+`test_rejectsAutoOffOutsideRange` checks the other side: `300`, `-5` and `MAYBE` are rejected and the
 values stay unchanged.
 
 ## Try it

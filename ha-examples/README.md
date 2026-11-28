@@ -164,7 +164,7 @@ Invalid configuration stops the application at start with a sentence saying what
 DeviceProbe<GardenLamp> probe;
 
 @Test
-void switchesOffAfterAutoOffTime() {
+void test_switchesOffAfterAutoOffTime() {
 	probe
 		.accept("auto_off", "5")              // Sends a command that must be accepted.
 		.accept("lamp", "ON")

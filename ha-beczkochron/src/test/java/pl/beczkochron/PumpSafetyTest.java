@@ -33,7 +33,7 @@ class PumpSafetyTest {
 	}
 
 	@Test
-	void startsAboveUpperAndStopsBelowLower() {
+	void test_startsAboveUpperAndStopsBelowLower() {
 		probe
 			.hold("liquid_level", 85.0)
 			.tick()
@@ -47,7 +47,7 @@ class PumpSafetyTest {
 	}
 
 	@Test
-	void tripsAfterMaxRuntimeAndStaysOff() {
+	void test_tripsAfterMaxRuntimeAndStaysOff() {
 		probe
 			// The pump reacts to the level change immediately, not on the next tick.
 			.hold("liquid_level", 85.0)
@@ -57,14 +57,14 @@ class PumpSafetyTest {
 			.advance(ofSeconds(1))
 			.expect("pump", false)
 			.expect("pump_tripped", true)
-			// Regression: the level is still high, but the pump must not start again.
+			// Regression. Level is still high, but the pump must not start again.
 			.advance(ofSeconds(60))
 			.expect("pump", false)
 			.expect("pump_tripped", true);
 	}
 
 	@Test
-	void trippedPumpRefusesManualStart() {
+	void test_trippedPumpRefusesManualStart() {
 		probe
 			.hold("liquid_level", 85.0)
 			.tick()
@@ -75,7 +75,7 @@ class PumpSafetyTest {
 	}
 
 	@Test
-	void tripResetsWhenLevelDropsBelowLower() {
+	void test_tripResetsWhenLevelDropsBelowLower() {
 		probe
 			.hold("liquid_level", 85.0)
 			.tick()
@@ -91,7 +91,7 @@ class PumpSafetyTest {
 	}
 
 	@Test
-	void manualStartRunsUntilLowerThreshold() {
+	void test_manualStartRunsUntilLowerThreshold() {
 		probe
 			.hold("liquid_level", 50.0)
 			.tick()
@@ -106,7 +106,7 @@ class PumpSafetyTest {
 	}
 
 	@Test
-	void manualStartIsAlsoLimitedByMaxRuntime() {
+	void test_manualStartIsAlsoLimitedByMaxRuntime() {
 		probe
 			.hold("liquid_level", 50.0)
 			.tick()
@@ -117,7 +117,7 @@ class PumpSafetyTest {
 	}
 
 	@Test
-	void shorterMaxRuntimeFromHomeAssistantTakesEffect() {
+	void test_shorterMaxRuntimeFromHomeAssistantTakesEffect() {
 		probe
 			.accept("max_pump_time", "30")
 			.hold("liquid_level", 85.0)

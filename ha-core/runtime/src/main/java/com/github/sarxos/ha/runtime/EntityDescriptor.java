@@ -1,0 +1,240 @@
+package com.github.sarxos.ha.runtime;
+
+import static org.apache.commons.lang3.StringUtils.trimToNull;
+
+import com.github.sarxos.ha.api.BinarySensorDeviceClass;
+import com.github.sarxos.ha.api.EntityAddress;
+import com.github.sarxos.ha.api.NumericMode;
+import com.github.sarxos.ha.api.SensorDeviceClass;
+import com.github.sarxos.ha.api.StateClass;
+
+
+/**
+ * Static description of an entity, taken from its annotation and injection point. Attributes that
+ * do not apply to the entity kind are {@code null}. Created with {@link #builder()}.
+ *
+ * @author Bartosz Firyn (sarxos)
+ * @param device device the entity belongs to
+ * @param id entity identifier, the field name in snake case
+ * @param name human readable name visible in Home Assistant
+ * @param kind kind of entity, decides the Home Assistant component
+ * @param valueType type of the entity value
+ * @param unit unit of measurement, for sensors and numbers
+ * @param deviceClass Home Assistant device class, for sensors and binary sensors
+ * @param stateClass Home Assistant state class, for sensors
+ * @param min lowest accepted value, for numbers
+ * @param max highest accepted value, for numbers
+ * @param step step of the Home Assistant editor, for numbers
+ * @param mode mode of the Home Assistant editor, for numbers
+ */
+public record EntityDescriptor(
+	DeviceDescriptor device,
+	String id,
+	String name,
+	EntityKind kind,
+	Class<?> valueType,
+	String unit,
+	String deviceClass,
+	String stateClass,
+	Double min,
+	Double max,
+	Double step,
+	String mode) {
+
+	/**
+	 * Starts a new descriptor with builder.
+	 *
+	 * @return Empty builder
+	 */
+	public static Builder builder() {
+		return new Builder();
+	}
+
+	/**
+	 * Returns the address of this entity.
+	 *
+	 * @return Device and entity identifiers
+	 */
+	public EntityAddress address() {
+		return new EntityAddress(device.id(), id);
+	}
+
+	/**
+	 * Builder of {@link EntityDescriptor}. Converts annotation values to their Home Assistant form.
+	 * Blank units and "none" constants become {@code null}, enum constants become lower case.
+	 */
+	public static final class Builder {
+
+		private DeviceDescriptor device;
+		private String id;
+		private String name;
+		private EntityKind kind;
+		private Class<?> valueType;
+		private String unit;
+		private String deviceClass;
+		private String stateClass;
+		private Double min;
+		private Double max;
+		private Double step;
+		private String mode;
+
+		private Builder() {
+			// Created only by EntityDescriptor.builder().
+		}
+
+		/**
+		 * Sets the device the entity belongs to.
+		 *
+		 * @param device the device
+		 * @return This builder
+		 */
+		public Builder device(final DeviceDescriptor device) {
+			this.device = device;
+			return this;
+		}
+
+		/**
+		 * Sets the entity identifier.
+		 *
+		 * @param id identifier in snake case
+		 * @return This builder
+		 */
+		public Builder id(final String id) {
+			this.id = id;
+			return this;
+		}
+
+		/**
+		 * Sets the human readable name.
+		 *
+		 * @param name the name visible in Home Assistant
+		 * @return This builder
+		 */
+		public Builder name(final String name) {
+			this.name = name;
+			return this;
+		}
+
+		/**
+		 * Sets the kind of entity.
+		 *
+		 * @param kind the kind
+		 * @return This builder
+		 */
+		public Builder kind(final EntityKind kind) {
+			this.kind = kind;
+			return this;
+		}
+
+		/**
+		 * Sets the type of the entity value.
+		 *
+		 * @param valueType the value type
+		 * @return This builder
+		 */
+		public Builder valueType(final Class<?> valueType) {
+			this.valueType = valueType;
+			return this;
+		}
+
+		/**
+		 * Sets the unit of measurement.
+		 *
+		 * @param unit the unit, blank means no unit
+		 * @return This builder
+		 */
+		public Builder unit(final String unit) {
+			this.unit = trimToNull(unit);
+			return this;
+		}
+
+		/**
+		 * Sets the device class of a sensor.
+		 *
+		 * @param deviceClass the device class, {@link SensorDeviceClass#NONE} omits it
+		 * @return This builder
+		 */
+		public Builder deviceClass(final SensorDeviceClass deviceClass) {
+			this.deviceClass = Names.lowerOrNull(deviceClass, SensorDeviceClass.NONE);
+			return this;
+		}
+
+		/**
+		 * Sets the device class of a binary sensor.
+		 *
+		 * @param deviceClass the device class, {@link BinarySensorDeviceClass#NONE} omits it
+		 * @return This builder
+		 */
+		public Builder deviceClass(final BinarySensorDeviceClass deviceClass) {
+			this.deviceClass = Names.lowerOrNull(deviceClass, BinarySensorDeviceClass.NONE);
+			return this;
+		}
+
+		/**
+		 * Sets the state class of a sensor.
+		 *
+		 * @param stateClass the state class, {@link StateClass#NONE} omits it
+		 * @return This builder
+		 */
+		public Builder stateClass(final StateClass stateClass) {
+			this.stateClass = Names.lowerOrNull(stateClass, StateClass.NONE);
+			return this;
+		}
+
+		/**
+		 * Sets the accepted range of a number.
+		 *
+		 * @param min lowest accepted value
+		 * @param max highest accepted value
+		 * @return This builder
+		 */
+		public Builder range(final double min, final double max) {
+			this.min = min;
+			this.max = max;
+			return this;
+		}
+
+		/**
+		 * Sets the step of the Home Assistant editor.
+		 *
+		 * @param step the step
+		 * @return This builder
+		 */
+		public Builder step(final double step) {
+			this.step = step;
+			return this;
+		}
+
+		/**
+		 * Sets the mode of the Home Assistant editor.
+		 *
+		 * @param mode the mode
+		 * @return This builder
+		 */
+		public Builder mode(final NumericMode mode) {
+			this.mode = Names.lower(mode);
+			return this;
+		}
+
+		/**
+		 * Creates the descriptor.
+		 *
+		 * @return New descriptor
+		 */
+		public EntityDescriptor build() {
+			return new EntityDescriptor(
+				device,
+				id,
+				name,
+				kind,
+				valueType,
+				unit,
+				deviceClass,
+				stateClass,
+				min,
+				max,
+				step,
+				mode);
+		}
+	}
+}

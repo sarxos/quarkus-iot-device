@@ -26,7 +26,7 @@ class GardenLampTest {
 	DeviceProbe<GardenLamp> probe;
 
 	@Inject
-	SimulatedRelay relay;
+	RelaySim relay;
 
 	@BeforeEach
 	void reset() {
@@ -36,7 +36,7 @@ class GardenLampTest {
 	}
 
 	@Test
-	void commandFromHomeAssistantMovesRelay() {
+	void test_commandFromHomeAssistantMovesRelay() {
 
 		probe
 			.accept("lamp", "ON")
@@ -52,7 +52,7 @@ class GardenLampTest {
 	}
 
 	@Test
-	void switchesOffAfterAutoOffTime() {
+	void test_switchesOffAfterAutoOffTime() {
 
 		probe
 			.accept("auto_off", "5")
@@ -66,7 +66,7 @@ class GardenLampTest {
 	}
 
 	@Test
-	void staysOnWhenAutoOffIsDisabled() {
+	void test_staysOnWhenAutoOffIsDisabled() {
 		probe
 			.accept("lamp", "ON")
 			.advance(ofHours(1))
@@ -74,7 +74,7 @@ class GardenLampTest {
 	}
 
 	@Test
-	void rejectsAutoOffOutsideRange() {
+	void test_rejectsAutoOffOutsideRange() {
 		probe
 			.reject("auto_off", "300")
 			.reject("auto_off", "-5")

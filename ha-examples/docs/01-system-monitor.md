@@ -147,7 +147,7 @@ unavailable whenever the availability topic says `offline`.
 
 ```java
 @Test
-void uptimeGrowsWithTime() {
+void test_uptimeGrowsWithTime() {
 
 	probe.tick();
 

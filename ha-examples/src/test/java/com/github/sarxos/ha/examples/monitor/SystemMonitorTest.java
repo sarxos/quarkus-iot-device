@@ -24,7 +24,7 @@ class SystemMonitorTest {
 	DeviceProbe<SystemMonitor> probe;
 
 	@Test
-	void uptimeGrowsWithTime() {
+	void test_uptimeGrowsWithTime() {
 
 		probe.tick();
 
@@ -36,7 +36,7 @@ class SystemMonitorTest {
 	}
 
 	@Test
-	void freeMemoryIsSampledEveryInterval() {
+	void test_freeMemoryIsSampledEveryInterval() {
 
 		probe.advance(MEMORY_INTERVAL);
 

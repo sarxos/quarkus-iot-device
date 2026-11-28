@@ -15,7 +15,7 @@ import jakarta.inject.Singleton;
  * <p>
  * The reaction does not wait for the next tick. Setting {@code leak} fires a {@link Changed} event
  * synchronously, and {@link #onLeak(Changed)} closes the valve before the call that set the leak
- * returns. Home Assistant then receives both changes: the leak and the closed water supply.
+ * returns. Home Assistant then receives both changes - the leak and the closed water supply.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -36,8 +36,8 @@ public class LeakController {
 	}
 
 	/**
-	 * Closes the water supply when the leak appears. Nothing happens when the leak disappears: the
-	 * water supply is opened again only by a person, after checking the damage.
+	 * Closes the water supply when the leak appears. Nothing happens when the leak disappears. Only
+	 * a person opens the water supply again, after a check of the damage.
 	 *
 	 * @param change the change of the {@code leak} entity
 	 */

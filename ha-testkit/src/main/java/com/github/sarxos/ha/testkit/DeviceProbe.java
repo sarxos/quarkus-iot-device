@@ -15,8 +15,8 @@ import com.github.sarxos.ha.runtime.Ticker;
 
 
 /**
- * Drives one device in a {@code @QuarkusTest}: holds sensors at given values, sends commands like a
- * transport, moves time and checks entity values.
+ * Drives one device in a {@code @QuarkusTest}. It holds sensors at given values, sends commands
+ * like a transport, moves time and checks entity values.
  *
  * <pre>
  * &#64;Inject
@@ -28,8 +28,8 @@ import com.github.sarxos.ha.runtime.Ticker;
  * 	.expect("pump", true);
  * </pre>
  *
- * Time moves only through {@link #advance(Duration)} and {@link #tick()}: the time jumps by one
- * tick period and one tick is fired, until the whole duration has passed.
+ * Time moves only through {@link #advance(Duration)} and {@link #tick()}. Time jumps by one tick
+ * period and one tick is fired, until the whole duration has passed.
  *
  * @author Bartosz Firyn (sarxos)
  * @param <D> type of the device bean

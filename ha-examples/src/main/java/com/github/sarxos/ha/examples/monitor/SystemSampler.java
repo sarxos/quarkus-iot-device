@@ -5,6 +5,7 @@ import static java.lang.Runtime.getRuntime;
 import java.time.Duration;
 import java.time.Instant;
 
+import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Tick;
 import com.github.sarxos.ha.api.TimeService;
 
@@ -23,7 +24,7 @@ import jakarta.inject.Singleton;
  * ticks on demand. Uptime is cheap to compute and changes every second, so it is written on every
  * tick. Free memory is sampled less often, with {@link Tick#every(Duration)}.
  * <p>
- * Setting a sensor is a plain {@link com.github.sarxos.ha.api.State#set(Object)}. The framework
+ * Setting a sensor is a plain {@link State#set(Object)}. The framework
  * publishes the new value to Home Assistant only when it differs from the previous one.
  *
  * @author Bartosz Firyn (sarxos)

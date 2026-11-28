@@ -28,9 +28,9 @@ import jakarta.validation.constraints.AssertTrue;
  * <li>a {@link BinarySensor} telling whether the heater runs, decided only by the application.</li>
  * </ul>
  * The rule that eco must be colder than comfort spans two entities, so a range on one of them is
- * not enough. It is a Bean Validation constraint on the whole device instead: every command is
- * applied tentatively, the device is validated, and the command is rolled back and rejected when
- * any constraint fails.
+ * not enough. It is a Bean Validation constraint on the whole device instead. Every command is
+ * applied tentatively, then the device is validated. When any constraint fails, the command is
+ * rolled back and rejected.
  *
  * @author Bartosz Firyn (sarxos)
  * @see ThermostatController
@@ -105,7 +105,7 @@ public class Thermostat {
 	State<Boolean> ecoMode;
 
 	/**
-	 * Whether the heater runs. Read-only for Home Assistant: only {@link ThermostatController}
+	 * Whether the heater runs. Read-only for Home Assistant, only {@link ThermostatController}
 	 * decides it.
 	 */
 	@BinarySensor(

@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 
 /**
- * The pump rules as a table: state and inputs give the next state. No Quarkus, no real time.
+ * Pump rules as a table. State and inputs give the next state. No Quarkus, no real time.
  */
 class PumpLogicTest {
 
@@ -35,15 +35,15 @@ class PumpLogicTest {
 			Arguments.of(new Pump.On(T0), level(90, 299), new Pump.On(T0)),
 			Arguments.of(new Pump.On(T0), level(90, 300), new Pump.Tripped(T0.plusSeconds(300))),
 			Arguments.of(new Pump.On(T0), level(10, 300), new Pump.Tripped(T0.plusSeconds(300))),
-			// Regression: a tripped pump must not start again while the level stays high.
+			// Regression. Tripped pump must not start again while the level stays high.
 			Arguments.of(new Pump.Tripped(T0), level(95, 400), new Pump.Tripped(T0)),
 			Arguments.of(new Pump.Tripped(T0), level(50, 400), new Pump.Tripped(T0)),
 			Arguments.of(new Pump.Tripped(T0), level(19, 400), new Pump.Off()));
 	}
 
 	@ParameterizedTest(name = "{0} + level {1} -> {2}")
-	@MethodSource
-	void automatic(final Pump state, final PumpInputs inputs, final Pump expected) {
+	@MethodSource("automatic")
+	void test_automatic(final Pump state, final PumpInputs inputs, final Pump expected) {
 		assertEquals(expected, PumpLogic.next(state, inputs));
 	}
 
@@ -58,8 +58,8 @@ class PumpLogicTest {
 	}
 
 	@ParameterizedTest(name = "{0} + command {1} -> {2}")
-	@MethodSource
-	void manual(final Pump state, final boolean on, final Pump expected) {
+	@MethodSource("manual")
+	void test_manual(final Pump state, final boolean on, final Pump expected) {
 		assertEquals(expected, PumpLogic.command(state, on, level(50, 0)));
 	}
 }

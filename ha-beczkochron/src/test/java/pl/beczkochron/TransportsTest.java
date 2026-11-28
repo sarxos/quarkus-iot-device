@@ -51,7 +51,7 @@ class TransportsTest {
 	}
 
 	@Test
-	void announcesEntitiesToHomeAssistant() {
+	void test_announcesEntitiesToHomeAssistant() {
 
 		final var pump = published("homeassistant/switch/beczkochron_01/pump/config");
 
@@ -78,7 +78,7 @@ class TransportsTest {
 	}
 
 	@Test
-	void publishesStateChanges() {
+	void test_publishesStateChanges() {
 
 		probe.accept("upper_level", "75.5");
 
@@ -88,7 +88,7 @@ class TransportsTest {
 	}
 
 	@Test
-	void browserGetsSnapshotChangesAndRejections() throws Exception {
+	void test_browserGetsSnapshotChangesAndRejections() throws Exception {
 
 		final var messages = new LinkedBlockingQueue<String>();
 		final var connection = websocket

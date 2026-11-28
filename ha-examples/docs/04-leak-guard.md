@@ -133,7 +133,7 @@ Keep overrides disabled, which is the default, wherever a sensor protects someth
 
 ```java
 @Test
-void refusesToOpenWaterSupplyDuringLeak() {
+void test_refusesToOpenWaterSupplyDuringLeak() {
 	probe
 		.hold("leak", true)
 		.reject("water_supply", "ON")
@@ -141,7 +141,7 @@ void refusesToOpenWaterSupplyDuringLeak() {
 }
 
 @Test
-void waterSupplyStaysClosedUntilOpenedByPerson() {
+void test_waterSupplyStaysClosedUntilOpenedByPerson() {
 	probe
 		.hold("leak", true)
 		.release("leak")

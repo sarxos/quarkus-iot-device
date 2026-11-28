@@ -14,8 +14,8 @@ import jakarta.inject.Singleton;
 /**
  * Example 2: a garden lamp switched from Home Assistant, with an optional automatic switch-off.
  * <p>
- * A {@link Switch} is writable: Home Assistant shows a toggle and sends {@code ON} or {@code OFF}
- * when the user flips it. A {@link Numeric} is writable too: Home Assistant shows a slider or an
+ * A {@link Switch} is writable. Home Assistant shows a toggle and sends {@code ON} or {@code OFF}
+ * when the user flips it. A {@link Numeric} is writable too. Home Assistant shows a slider or an
  * input box and sends a number. The framework parses and checks every command before it changes
  * the field, so {@link LampController} only ever sees valid values.
  *

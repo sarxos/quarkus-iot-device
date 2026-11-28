@@ -1,0 +1,97 @@
+package com.github.sarxos.ha.deployment;
+
+import java.util.List;
+import java.util.Map;
+
+import org.jboss.jandex.DotName;
+
+import com.github.sarxos.ha.api.BinarySensor;
+import com.github.sarxos.ha.api.Changed;
+import com.github.sarxos.ha.api.Entity;
+import com.github.sarxos.ha.api.HaDevice;
+import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Sensor;
+import com.github.sarxos.ha.api.State;
+import com.github.sarxos.ha.api.Switch;
+import com.github.sarxos.ha.runtime.EntityKind;
+
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.event.ObservesAsync;
+
+
+/**
+ * Names of the types the extension looks for in the index.
+ *
+ * @author Bartosz Firyn (sarxos)
+ */
+final class HaDotNames {
+
+	/**
+	 * Annotation marking a device class.
+	 */
+	static final DotName HA_DEVICE = DotName.createSimple(HaDevice.class);
+
+	/**
+	 * Annotation declaring a sensor entity.
+	 */
+	static final DotName SENSOR = DotName.createSimple(Sensor.class);
+
+	/**
+	 * Annotation declaring a binary sensor entity.
+	 */
+	static final DotName BINARY_SENSOR = DotName.createSimple(BinarySensor.class);
+
+	/**
+	 * Annotation declaring a switch entity.
+	 */
+	static final DotName SWITCH = DotName.createSimple(Switch.class);
+
+	/**
+	 * Annotation declaring a number entity.
+	 */
+	static final DotName NUMERIC = DotName.createSimple(Numeric.class);
+
+	/**
+	 * Event qualifier selecting the changes of one entity.
+	 */
+	static final DotName ENTITY = DotName.createSimple(Entity.class);
+
+	/**
+	 * Type of entity fields.
+	 */
+	static final DotName STATE = DotName.createSimple(State.class);
+
+	/**
+	 * Type of change events.
+	 */
+	static final DotName CHANGED = DotName.createSimple(Changed.class);
+
+	/**
+	 * Synchronous observer parameter annotation.
+	 */
+	static final DotName OBSERVES = DotName.createSimple(Observes.class);
+
+	/**
+	 * Asynchronous observer parameter annotation.
+	 */
+	static final DotName OBSERVES_ASYNC = DotName.createSimple(ObservesAsync.class);
+
+	/**
+	 * Entity annotations in a fixed order, so the build reports problems in the same order every
+	 * time.
+	 */
+	static final List<DotName> ENTITY_ANNOTATIONS = List.of(SENSOR, BINARY_SENSOR, SWITCH, NUMERIC);
+
+	/**
+	 * Entity annotations and the kinds of entities they declare.
+	 */
+	static final Map<DotName, EntityKind> ENTITY_KINDS = Map.of(
+		SENSOR, EntityKind.SENSOR,
+		BINARY_SENSOR, EntityKind.BINARY_SENSOR,
+		SWITCH, EntityKind.SWITCH,
+		NUMERIC, EntityKind.NUMERIC);
+
+	private HaDotNames() {
+		// Constants holder only, never instantiated.
+	}
+}

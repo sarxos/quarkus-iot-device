@@ -17,8 +17,8 @@ import jakarta.validation.constraints.AssertTrue;
  * valve cuts the water supply.
  * <p>
  * This example is about safety. The application closes the valve as soon as a leak is detected,
- * and a constraint on the device refuses to open it again while the leak lasts, whoever asks:
- * Home Assistant, the web UI or an automation.
+ * and a constraint on the device refuses to open it again while the leak lasts. It does not
+ * matter who asks - Home Assistant, the web UI or an automation.
  *
  * @author Bartosz Firyn (sarxos)
  * @see LeakController

@@ -31,7 +31,7 @@
       min-height: 100vh;
     }
 
-    /* -- Header -- */
+    /* Header */
     header {
       display: flex;
       align-items: center;
@@ -52,7 +52,7 @@
     }
     .ws-dot.ok { background: var(--success); }
 
-    /* -- Layout -- */
+    /* Layout */
     .layout {
       display: grid;
       grid-template-columns: 160px 1fr;
@@ -68,7 +68,7 @@
       padding: 1.1rem 1.25rem;
     }
 
-    /* -- Tank (spans both rows) -- */
+    /* Tank (spans both rows) */
     .tank-card {
       grid-row: 1 / 3;
       display: flex; flex-direction: column; align-items: center; gap: .9rem;
@@ -128,7 +128,7 @@
     input[type="range"]:disabled { opacity: .35; cursor: not-allowed; }
     .slider-val { font-size: .78rem; color: var(--text-dim); text-align: center; }
 
-    /* -- Pump card -- */
+    /* Pump card */
     .pump-indicator { display: flex; align-items: center; gap: .65rem; margin-bottom: .85rem; }
     .pump-led {
       width: 13px; height: 13px; border-radius: 50%;
@@ -156,7 +156,7 @@
     .btn.danger { background: var(--pump-on); }
     .btn.primary { background: var(--water); }
 
-    /* -- Params card -- */
+    /* Params card */
     .params-grid {
       display: grid; grid-template-columns: 1fr 1fr; gap: .65rem;
       margin-bottom: .85rem;
@@ -170,7 +170,7 @@
     }
     .field input:focus { outline: none; border-color: var(--water); }
 
-    /* -- Log -- */
+    /* Log */
     .log-wrap { margin-top: 1rem; max-width: 860px; }
     .log-list {
       list-style: none;
@@ -286,7 +286,7 @@
   const values = {};       // entity id -> value
   const overridden = {};   // entity id -> boolean
 
-  // -- WebSocket --------------------------------------------------
+  // WebSocket
   function connect() {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(`${proto}://${location.host}/ws/device`);
@@ -326,7 +326,7 @@
       ws.send(JSON.stringify({ entity, value: value === null ? '' : String(value) }));
   }
 
-  // -- Render -----------------------------------------------------
+  // Render
   function render() {
     const level  = values.liquid_level;
     const pumpOn = values.pump === true;
@@ -365,7 +365,7 @@
     if (document.activeElement !== $('in-maxtime')) $('in-maxtime').value = values.max_pump_time ?? '';
   }
 
-  // -- Controls ---------------------------------------------------
+  // Controls
   $('pump-btn').onclick = () => {
     const next = values.pump === true ? 'OFF' : 'ON';
     addLog(`Ręczna zmiana pompy -> ${next}`, 'ev-pump');
@@ -399,7 +399,7 @@
     addLog(`Parametry: górny=${upper} cm  dolny=${lower} cm  max=${maxtime} s`);
   };
 
-  // -- Helpers ----------------------------------------------------
+  // Helpers
   function setWs(ok) {
     $('ws-dot').classList.toggle('ok', ok);
     $('ws-label').textContent = ok ? 'Połączono' : 'Rozłączono';

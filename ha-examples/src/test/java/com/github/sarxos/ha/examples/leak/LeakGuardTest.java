@@ -32,7 +32,7 @@ class LeakGuardTest {
 	}
 
 	@Test
-	void dryProbeKeepsWaterFlowing() {
+	void test_dryProbeKeepsWaterFlowing() {
 		probe
 			.tick()
 			.expect("leak", false)
@@ -40,14 +40,14 @@ class LeakGuardTest {
 	}
 
 	@Test
-	void closesWaterSupplyOnLeak() {
+	void test_closesWaterSupplyOnLeak() {
 		probe
 			.hold("leak", true)
 			.expect("water_supply", false);
 	}
 
 	@Test
-	void refusesToOpenWaterSupplyDuringLeak() {
+	void test_refusesToOpenWaterSupplyDuringLeak() {
 		probe
 			.hold("leak", true)
 			.reject("water_supply", "ON")
@@ -55,7 +55,7 @@ class LeakGuardTest {
 	}
 
 	@Test
-	void waterSupplyStaysClosedUntilOpenedByPerson() {
+	void test_waterSupplyStaysClosedUntilOpenedByPerson() {
 		probe
 			.hold("leak", true)
 			.release("leak")

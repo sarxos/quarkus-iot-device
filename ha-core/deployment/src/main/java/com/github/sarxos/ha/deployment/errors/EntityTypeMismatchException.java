@@ -1,0 +1,96 @@
+package com.github.sarxos.ha.deployment.errors;
+
+import static java.util.stream.Collectors.joining;
+
+import java.util.List;
+
+import org.jboss.jandex.FieldInfo;
+import org.jboss.jandex.MethodParameterInfo;
+import org.jboss.jandex.Type;
+
+
+/**
+ * A type does not fit the entity. It is a field with a value type that its kind cannot hold, for
+ * example {@code State<Boolean>} with {@code @Numeric}. Or it is an observer of a change with a
+ * value type the entity never has, so the observer is never called.
+ *
+ * @author Bartosz Firyn (sarxos)
+ */
+@SuppressWarnings("serial")
+public final class EntityTypeMismatchException extends ModelException {
+
+	private EntityTypeMismatchException(final String message) {
+		super(message);
+	}
+
+	/**
+	 * Creates the exception for an entity field.
+	 *
+	 * @param field the entity field
+	 * @param annotation simple name of the entity annotation, for example {@code Numeric}
+	 * @param accepted value types the entity kind can hold
+	 * @return New exception
+	 */
+	public static EntityTypeMismatchException field(
+		final FieldInfo field,
+		final String annotation,
+		final List<Class<?>> accepted) {
+
+		final var entity = describe(field);
+		final var declared = field.type();
+		final var type = describe(declared);
+		final var states = describeStates(accepted);
+
+		return new EntityTypeMismatchException("""
+			Entity %s is declared as %s, but @%s accepts only %s. \
+			Change the type of the field, or use another entity annotation.""".formatted(
+			entity,
+			type,
+			annotation,
+			states));
+	}
+
+	/**
+	 * Creates the exception for an observer.
+	 *
+	 * @param parameter the observed event parameter
+	 * @param entityId the observed entity identifier
+	 * @param observed value type in the event parameter
+	 * @param actual value type of the entity
+	 * @return New exception
+	 */
+	public static EntityTypeMismatchException observer(
+		final MethodParameterInfo parameter,
+		final String entityId,
+		final Type observed,
+		final Type actual) {
+
+		final var observer = describe(parameter);
+		final var observedType = describe(observed);
+		final var actualType = describe(actual);
+
+		return new EntityTypeMismatchException("""
+			Observer %s receives Changed<%s> for entity '%s', but the entity holds %s values, \
+			so the observer would never be called. \
+			Declare the parameter as Changed<%s>.""".formatted(
+			observer,
+			observedType,
+			entityId,
+			actualType,
+			actualType));
+	}
+
+	private static String describeStates(final List<Class<?>> types) {
+		return types
+			.stream()
+			.map(EntityTypeMismatchException::describeState)
+			.collect(joining(", "));
+	}
+
+	private static String describeState(final Class<?> type) {
+
+		final var name = type.getSimpleName();
+
+		return "State<" + name + ">";
+	}
+}

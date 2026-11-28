@@ -37,7 +37,7 @@ class ThermostatTest {
 	}
 
 	@Test
-	void heatsBelowDeadBandAndStopsAboveIt() {
+	void test_heatsBelowDeadBandAndStopsAboveIt() {
 		probe
 			.hold("temperature", 20.0)
 			.expect("heating", true)
@@ -50,7 +50,7 @@ class ThermostatTest {
 	}
 
 	@Test
-	void ecoModeSwitchesToEcoSetpoint() {
+	void test_ecoModeSwitchesToEcoSetpoint() {
 		probe
 			.hold("temperature", 20.0)
 			.expect("heating", true)
@@ -61,7 +61,7 @@ class ThermostatTest {
 	}
 
 	@Test
-	void newSetpointTakesEffectImmediately() {
+	void test_newSetpointTakesEffectImmediately() {
 		probe
 			.hold("temperature", 21.0)
 			.expect("heating", false)
@@ -70,7 +70,7 @@ class ThermostatTest {
 	}
 
 	@Test
-	void rejectsEcoNotBelowComfort() {
+	void test_rejectsEcoNotBelowComfort() {
 		probe
 			.reject("eco_temperature", "22")
 			.expect("eco_temperature", 17.0)
@@ -79,7 +79,7 @@ class ThermostatTest {
 	}
 
 	@Test
-	void rejectsCommandsToHeatingIndicator() {
+	void test_rejectsCommandsToHeatingIndicator() {
 		probe
 			.reject("heating", "ON")
 			.expect("heating", false);

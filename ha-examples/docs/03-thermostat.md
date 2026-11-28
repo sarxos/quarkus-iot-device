@@ -138,7 +138,7 @@ and the controller waits instead of guessing.
 
 [`TemperatureSampler`](../src/main/java/com/github/sarxos/ha/examples/thermostat/TemperatureSampler.java)
 reads a `Thermometer` on every tick and sets the `temperature` entity. The default
-[`SimulatedThermometer`](../src/main/java/com/github/sarxos/ha/examples/thermostat/SimulatedThermometer.java)
+[`ThermometerSim`](../src/main/java/com/github/sarxos/ha/examples/thermostat/ThermometerSim.java)
 is a reserve bean, like the relay in example 2: a room that cools down towards 10 degrees and warms up
 while `heating` is ON. Run the application and watch the temperature settle between 20.5 degrees and
 21.5 degrees.
@@ -180,7 +180,7 @@ simulated room does not interfere:
 
 ```java
 @Test
-void ecoModeSwitchesToEcoSetpoint() {
+void test_ecoModeSwitchesToEcoSetpoint() {
 	probe
 		.hold("temperature", 20.0)
 		.expect("heating", true)
@@ -192,8 +192,8 @@ void ecoModeSwitchesToEcoSetpoint() {
 ```
 
 No `tick()` or `advance()` here: the controller reacts to changes, so the result is visible right
-after each step. `rejectsEcoNotBelowComfort` checks the constraint, and
-`rejectsCommandsToHeatingIndicator` checks that Home Assistant cannot switch the heater.
+after each step. `test_rejectsEcoNotBelowComfort` checks the constraint, and
+`test_rejectsCommandsToHeatingIndicator` checks that Home Assistant cannot switch the heater.
 
 All test classes of the module share one running application, so `@AfterEach` releases the held
 sensor, and `@BeforeEach` sets every value the test relies on.

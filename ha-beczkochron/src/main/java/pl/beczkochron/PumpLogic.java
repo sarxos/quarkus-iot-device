@@ -1,8 +1,8 @@
 package pl.beczkochron;
 
 /**
- * Pump rules as pure functions (state reducer). No framework, no clock, no side effects: every rule
- * is visible here and testable as a table of cases.
+ * Pump rules as pure functions (state reducer). No framework, no clock, no side effects. Every rule
+ * is visible here and you can test it as a table of cases.
  *
  * @author Bartosz Firyn (sarxos)
  */
