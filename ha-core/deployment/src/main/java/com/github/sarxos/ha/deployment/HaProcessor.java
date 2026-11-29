@@ -14,6 +14,7 @@ import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import jakarta.inject.Singleton;
 
 
@@ -134,6 +135,28 @@ class HaProcessor {
 			.serviceValue(DeviceModel.class)
 			.unremovable()
 			.done();
+	}
+
+	/**
+	 * Registers Jackson DTOs for reflection, so Jackson can read and write them in a native image
+	 * without a {@code reflect-config.json} file.
+	 *
+	 * @param combined the index of the application
+	 * @return Reflection registration of the DTO classes
+	 */
+	@BuildStep
+	ReflectiveClassBuildItem doRegisterReflectiveClasses(final CombinedIndexBuildItem combined) {
+
+		final var index = combined.getIndex();
+		final var dtos = ReflectiveClassScanner.scan(index);
+
+		return ReflectiveClassBuildItem
+			.builder(dtos)
+			.constructors()
+			.methods()
+			.fields()
+			.reason("Jackson reads and writes DTOs with reflection")
+			.build();
 	}
 
 	/**

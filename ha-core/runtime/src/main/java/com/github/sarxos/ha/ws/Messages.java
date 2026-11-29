@@ -3,6 +3,7 @@ package com.github.sarxos.ha.ws;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.github.sarxos.ha.api.EntityAddress;
 
 
@@ -18,6 +19,10 @@ import com.github.sarxos.ha.api.EntityAddress;
  *
  * A command with an empty value on a read-only sensor removes its override, when overrides are
  * enabled.
+ * <p>
+ * Every message is a DTO. JSON names are the contract with the browser, so
+ * renaming a component in Java does not change the protocol. The extension finds these classes in
+ * the index by their Jackson annotations and registers them for reflection in a native image.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -34,7 +39,10 @@ public final class Messages {
 	 * @param entity entity identifier
 	 * @param value value in wire format, for example {@code ON} or {@code 42.5}
 	 */
-	public record Command(String device, String entity, String value) {
+	public record CommandDto(
+		@JsonProperty("device") String device,
+		@JsonProperty("entity") String entity,
+		@JsonProperty("value") String value) {
 
 		/**
 		 * Returns the address of the commanded entity.
@@ -52,14 +60,16 @@ public final class Messages {
 	 * @param type always {@code snapshot}
 	 * @param devices the devices
 	 */
-	public record Snapshot(String type, List<DeviceView> devices) {
+	public record SnapshotDto(
+		@JsonProperty("type") String type,
+		@JsonProperty("devices") List<DeviceDto> devices) {
 
 		/**
 		 * Creates a snapshot message.
 		 *
 		 * @param devices the devices
 		 */
-		public Snapshot(final List<DeviceView> devices) {
+		public SnapshotDto(final List<DeviceDto> devices) {
 			this("snapshot", devices);
 		}
 	}
@@ -71,7 +81,10 @@ public final class Messages {
 	 * @param name human readable name
 	 * @param entities entities of the device
 	 */
-	public record DeviceView(String id, String name, List<EntityView> entities) {}
+	public record DeviceDto(
+		@JsonProperty("id") String id,
+		@JsonProperty("name") String name,
+		@JsonProperty("entities") List<EntityDto> entities) {}
 
 	/**
 	 * Entity in a snapshot.
@@ -87,16 +100,16 @@ public final class Messages {
 	 * @param overridden whether the value is overridden
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record EntityView(
-		String id,
-		String name,
-		String kind,
-		String unit,
-		Double min,
-		Double max,
-		Double step,
-		Object value,
-		boolean overridden) {}
+	public record EntityDto(
+		@JsonProperty("id") String id,
+		@JsonProperty("name") String name,
+		@JsonProperty("kind") String kind,
+		@JsonProperty("unit") String unit,
+		@JsonProperty("min") Double min,
+		@JsonProperty("max") Double max,
+		@JsonProperty("step") Double step,
+		@JsonProperty("value") Object value,
+		@JsonProperty("overridden") boolean overridden) {}
 
 	/**
 	 * Change of an entity value, sent to all browsers.
@@ -109,7 +122,13 @@ public final class Messages {
 	 * @param source who caused the change
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record Update(String type, String device, String entity, Object value, boolean overridden, String source) {
+	public record UpdateDto(
+		@JsonProperty("type") String type,
+		@JsonProperty("device") String device,
+		@JsonProperty("entity") String entity,
+		@JsonProperty("value") Object value,
+		@JsonProperty("overridden") boolean overridden,
+		@JsonProperty("source") String source) {
 
 		/**
 		 * Creates a change message.
@@ -120,7 +139,7 @@ public final class Messages {
 		 * @param overridden whether the value is overridden
 		 * @param source who caused the change
 		 */
-		public Update(
+		public UpdateDto(
 			final String device,
 			final String entity,
 			final Object value,
@@ -141,7 +160,12 @@ public final class Messages {
 	 * @param value current value, so the browser can revert its input
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record Rejected(String type, String device, String entity, String reason, Object value) {
+	public record RejectedDto(
+		@JsonProperty("type") String type,
+		@JsonProperty("device") String device,
+		@JsonProperty("entity") String entity,
+		@JsonProperty("reason") String reason,
+		@JsonProperty("value") Object value) {
 
 		/**
 		 * Creates a rejection message.
@@ -151,7 +175,7 @@ public final class Messages {
 		 * @param reason why the command was rejected
 		 * @param value current value
 		 */
-		public Rejected(final String device, final String entity, final String reason, final Object value) {
+		public RejectedDto(final String device, final String entity, final String reason, final Object value) {
 			this("rejected", device, entity, reason, value);
 		}
 	}

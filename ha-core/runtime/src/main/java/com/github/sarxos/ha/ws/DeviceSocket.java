@@ -8,12 +8,12 @@ import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.runtime.DeviceDescriptor;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityState;
-import com.github.sarxos.ha.ws.Messages.Command;
-import com.github.sarxos.ha.ws.Messages.DeviceView;
-import com.github.sarxos.ha.ws.Messages.EntityView;
-import com.github.sarxos.ha.ws.Messages.Rejected;
-import com.github.sarxos.ha.ws.Messages.Snapshot;
-import com.github.sarxos.ha.ws.Messages.Update;
+import com.github.sarxos.ha.ws.Messages.CommandDto;
+import com.github.sarxos.ha.ws.Messages.DeviceDto;
+import com.github.sarxos.ha.ws.Messages.EntityDto;
+import com.github.sarxos.ha.ws.Messages.RejectedDto;
+import com.github.sarxos.ha.ws.Messages.SnapshotDto;
+import com.github.sarxos.ha.ws.Messages.UpdateDto;
 
 import io.quarkus.websockets.next.OnOpen;
 import io.quarkus.websockets.next.OnTextMessage;
@@ -45,7 +45,7 @@ public class DeviceSocket {
 	OpenConnections connections;
 
 	@OnOpen
-	Snapshot onOpen() {
+	SnapshotDto onOpen() {
 
 		final var devices = registry
 			.devices()
@@ -53,11 +53,11 @@ public class DeviceSocket {
 			.map(this::view)
 			.toList();
 
-		return new Snapshot(devices);
+		return new SnapshotDto(devices);
 	}
 
 	@OnTextMessage
-	void onCommand(final Command command, final WebSocketConnection connection) {
+	void onCommand(final CommandDto command, final WebSocketConnection connection) {
 
 		final var address = command.address();
 		final var result = registry.command(address, command.value(), SOURCE);
@@ -68,7 +68,7 @@ public class DeviceSocket {
 			final var entityId = address.entity();
 			final var reason = rejected.reason();
 			final var current = currentValue(address);
-			final var message = new Rejected(deviceId, entityId, reason, current);
+			final var message = new RejectedDto(deviceId, entityId, reason, current);
 
 			connection.sendTextAndAwait(message);
 		}
@@ -82,12 +82,12 @@ public class DeviceSocket {
 		final var overridden = isOverridden(change.address());
 		final var source = change.source();
 
-		final var update = new Update(deviceId, entityId, value, overridden, source);
+		final var update = new UpdateDto(deviceId, entityId, value, overridden, source);
 
 		connections.forEach(send(update));
 	}
 
-	private DeviceView view(final DeviceDescriptor device) {
+	private DeviceDto view(final DeviceDescriptor device) {
 
 		final var entities = registry
 			.entities(device.id())
@@ -95,7 +95,7 @@ public class DeviceSocket {
 			.map(DeviceSocket::view)
 			.toList();
 
-		return new DeviceView(device.id(), device.name(), entities);
+		return new DeviceDto(device.id(), device.name(), entities);
 	}
 
 	private static Consumer<WebSocketConnection> send(final Object message) {
@@ -116,14 +116,14 @@ public class DeviceSocket {
 			.orElse(false);
 	}
 
-	private static EntityView view(final EntityState<?> state) {
+	private static EntityDto view(final EntityState<?> state) {
 
 		final var descriptor = state.descriptor();
 		final var kind = descriptor
 			.kind()
 			.component();
 
-		return new EntityView(
+		return new EntityDto(
 			descriptor.id(),
 			descriptor.name(),
 			kind,

@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.jboss.jandex.DotName;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.github.sarxos.ha.api.BinarySensor;
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.Entity;
@@ -17,6 +18,7 @@ import com.github.sarxos.ha.runtime.EntityKind;
 
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.ObservesAsync;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 
 /**
@@ -77,6 +79,18 @@ final class HaDotNames {
 	static final DotName OBSERVES_ASYNC = DotName.createSimple(ObservesAsync.class);
 
 	/**
+	 * Jackson annotation naming a JSON property. It represents the core Jackson annotations, shared
+	 * by Jackson 2 and 3.
+	 */
+	static final DotName JSON_PROPERTY = DotName.createSimple(JsonProperty.class);
+
+	/**
+	 * Jackson annotation selecting a serializer. It represents the databind annotations of Jackson
+	 * 3.
+	 */
+	static final DotName JSON_SERIALIZE = DotName.createSimple(JsonSerialize.class);
+
+	/**
 	 * Entity annotations in a fixed order, so the build reports problems in the same order every
 	 * time.
 	 */
@@ -90,6 +104,15 @@ final class HaDotNames {
 		BINARY_SENSOR, EntityKind.BINARY_SENSOR,
 		SWITCH, EntityKind.SWITCH,
 		NUMERIC, EntityKind.NUMERIC);
+
+	/**
+	 * Packages of Jackson annotations. They come from real annotation classes, so a package move in
+	 * Jackson breaks the compilation and not the native image. Annotation names in the index are
+	 * also Jandex names, so the comparison uses one normalised form.
+	 */
+	static final List<DotName> JACKSON_PACKAGES = List.of(
+		JSON_PROPERTY.packagePrefixName(),
+		JSON_SERIALIZE.packagePrefixName());
 
 	private HaDotNames() {
 		// Constants holder only, never instantiated.
