@@ -1,19 +1,25 @@
 package com.github.sarxos.ha.deployment;
 
+import static io.quarkus.core.Phase.STATIC_INIT;
+
 import java.util.List;
 
 import com.github.sarxos.ha.deployment.errors.ModelException;
+import com.github.sarxos.ha.runtime.DeviceModel;
 
+import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.ValidationPhaseBuildItem;
 import io.quarkus.arc.deployment.ValidationPhaseBuildItem.ValidationErrorBuildItem;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
+import jakarta.inject.Singleton;
 
 
 /**
- * Build steps of the Home Assistant extension. Each step only describes one edge of the build
- * graph and delegates the work to a stateless helper.
+ * Build steps of the Home Assistant extension. Each step only describes one edge of the build graph
+ * and delegates the work to a stateless helper.
  * <p>
  * Validation steps take {@link ValidationPhaseBuildItem} only to run in the validation phase of
  * ArC. Every problem becomes its own {@link ValidationErrorBuildItem}, so one build reports all
@@ -31,7 +37,7 @@ class HaProcessor {
 	 * @return Feature of the extension
 	 */
 	@BuildStep
-	FeatureBuildItem feature() {
+	FeatureBuildItem doProvideFeatureName() {
 		return new FeatureBuildItem(FEATURE);
 	}
 
@@ -42,11 +48,12 @@ class HaProcessor {
 	 * @return One build item per device class
 	 */
 	@BuildStep
-	List<DeviceBuildItem> devices(final CombinedIndexBuildItem combined) {
+	List<DeviceClassBuildItem> doFindDeviceClasses(final CombinedIndexBuildItem combined) {
 
 		final var index = combined.getIndex();
+		final var classes = DeviceClassScanner.scan(index);
 
-		return DeviceScanner.scan(index);
+		return classes;
 	}
 
 	/**
@@ -57,11 +64,14 @@ class HaProcessor {
 	 * @return One build item per entity of every device
 	 */
 	@BuildStep
-	List<EntityBuildItem> entities(final CombinedIndexBuildItem combined, final List<DeviceBuildItem> devices) {
+	List<EntityBuildItem> doFindDeviceEntities(
+		final CombinedIndexBuildItem combined,
+		final List<DeviceClassBuildItem> devices) {
 
 		final var index = combined.getIndex();
+		final var entities = EntityScanner.scan(index, devices);
 
-		return EntityScanner.scan(index, devices);
+		return entities;
 	}
 
 	/**
@@ -71,12 +81,59 @@ class HaProcessor {
 	 * @return One build item per observer qualified with an entity
 	 */
 	@BuildStep
-	List<EntityObserverBuildItem> observers(final CombinedIndexBuildItem combined) {
+	List<EntityObserverBuildItem> doFindEntityObservers(final CombinedIndexBuildItem combined) {
 
 		final var index = combined.getIndex();
 		final var observers = ObserverScanner.scan(index);
 
 		return observers;
+	}
+
+	/**
+	 * Defines a static init service that creates {@link DeviceModel} from descriptors of all
+	 * entities. Quarkus turns the lambda and the captured descriptors into bytecode, so the runtime
+	 * never reads entity annotations.
+	 * <p>
+	 * It is a leaf of the build graph, but Quarkus still runs it. A step with
+	 * {@link ServiceRegistrar} produces service metadata, which the bytecode generator consumes.
+	 * <p>
+	 * The {@link DeviceModel} synthetic bean is created in {@link #doCreateDeviceModelBean}.
+	 *
+	 * @param registrar the registrar of startup services
+	 * @param combined the index of the application
+	 * @param entities the entities of all devices
+	 */
+	@BuildStep
+	void doRecordDeviceModelService(
+		final ServiceRegistrar registrar,
+		final CombinedIndexBuildItem combined,
+		final List<EntityBuildItem> entities) {
+
+		final var index = combined.getIndex();
+		final var descriptors = EntityDescriptors.of(index, entities);
+
+		registrar
+			.forService(DeviceModel.class)
+			.atPhase(STATIC_INIT)
+			.onStart(context -> new DeviceModel(descriptors));
+	}
+
+	/**
+	 * Declares {@link DeviceModel} as a synthetic singleton bean. The bean takes its instance from
+	 * the service defined in {@link #doCreateDeviceModelService}. ArC looks the service value up by
+	 * its type at runtime, on first use of the bean, so this step does not depend on the service
+	 * step.
+	 *
+	 * @return Synthetic bean of the device model
+	 */
+	@BuildStep
+	SyntheticBeanBuildItem doCreateDeviceModelSyntheticBean() {
+		return SyntheticBeanBuildItem
+			.configure(DeviceModel.class)
+			.scope(Singleton.class)
+			.serviceValue(DeviceModel.class)
+			.unremovable()
+			.done();
 	}
 
 	/**
@@ -88,7 +145,7 @@ class HaProcessor {
 	 * @return One error per problem found
 	 */
 	@BuildStep
-	List<ValidationErrorBuildItem> validateEntities(
+	List<ValidationErrorBuildItem> doValidateEntityDeclarations(
 		final ValidationPhaseBuildItem phase,
 		final CombinedIndexBuildItem combined,
 		final List<EntityBuildItem> entities) {
@@ -108,7 +165,7 @@ class HaProcessor {
 	 * @return One error per problem found
 	 */
 	@BuildStep
-	List<ValidationErrorBuildItem> validateDevices(
+	List<ValidationErrorBuildItem> doValidateEntityOwners(
 		final ValidationPhaseBuildItem phase,
 		final CombinedIndexBuildItem combined,
 		final List<EntityBuildItem> entities) {
@@ -128,7 +185,7 @@ class HaProcessor {
 	 * @return One error per problem found
 	 */
 	@BuildStep
-	List<ValidationErrorBuildItem> validateObservers(
+	List<ValidationErrorBuildItem> doValidateEntityObservers(
 		final ValidationPhaseBuildItem phase,
 		final List<EntityObserverBuildItem> observers,
 		final List<EntityBuildItem> entities) {

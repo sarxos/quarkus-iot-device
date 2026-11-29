@@ -147,7 +147,7 @@ class TransportsTest {
 
 	private List<String> sent(final String topic) {
 		return mqtt
-			.<String> sink("ha-out")
+			.<String> outgoing("ha-out")
 			.sent()
 			.stream()
 			.filter(message -> isSentTo(message, topic))

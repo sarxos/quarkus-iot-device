@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Supplier;
 
 import org.apache.commons.lang3.Range;
 import org.apache.commons.lang3.concurrent.locks.LockingVisitors;
@@ -142,18 +141,7 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Returns the descriptor of a device, creating it on first use.
-	 *
-	 * @param beanClass class of the device bean
-	 * @param factory creates the descriptor when the device is new
-	 * @return Device descriptor
-	 */
-	DeviceDescriptor device(final Class<?> beanClass, final Supplier<DeviceDescriptor> factory) {
-		return model.applyWriteLocked(m -> m.device(beanClass, factory));
-	}
-
-	/**
-	 * Registers a new entity.
+	 * Registers a new entity, and its device when it is the first entity of the device.
 	 *
 	 * @param state the entity
 	 * @throws IllegalStateException when the device already has an entity with the same identifier
@@ -361,11 +349,13 @@ public class DeviceRegistry {
 			this(new LinkedHashMap<>(), new LinkedHashMap<>());
 		}
 
-		DeviceDescriptor device(final Class<?> beanClass, final Supplier<DeviceDescriptor> factory) {
-			return devices.computeIfAbsent(beanClass, type -> factory.get());
-		}
-
 		void add(final EntityState<?> state) {
+
+			final var device = state
+				.descriptor()
+				.device();
+
+			devices.putIfAbsent(device.beanClass(), device);
 
 			final var address = state.address();
 			final var deviceEntities = entities

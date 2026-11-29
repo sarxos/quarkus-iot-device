@@ -13,7 +13,7 @@ import io.quarkus.builder.item.MultiBuildItem;
  *
  * @author Bartosz Firyn (sarxos)
  */
-public final class DeviceBuildItem extends MultiBuildItem {
+public final class DeviceClassBuildItem extends MultiBuildItem {
 
 	private final ClassInfo type;
 	private final String id;
@@ -26,7 +26,7 @@ public final class DeviceBuildItem extends MultiBuildItem {
 	 * @param id device identifier, declared or derived from the class name
 	 * @param annotation the {@link HaDevice} annotation of the class
 	 */
-	public DeviceBuildItem(final ClassInfo type, final String id, final AnnotationInstance annotation) {
+	public DeviceClassBuildItem(final ClassInfo type, final String id, final AnnotationInstance annotation) {
 		this.type = type;
 		this.id = id;
 		this.annotation = annotation;

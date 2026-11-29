@@ -10,8 +10,9 @@ import com.github.sarxos.ha.api.StateClass;
 
 
 /**
- * Static description of an entity, taken from its annotation and injection point. Attributes that
- * do not apply to the entity kind are {@code null}. Created with {@link #builder()}.
+ * Static description of an entity. The extension creates it at build time from the entity
+ * annotation, so nothing reads annotations at runtime. Attributes that do not apply to the entity
+ * kind are {@code null}. Created with {@link #builder()}.
  *
  * @author Bartosz Firyn (sarxos)
  * @param device device the entity belongs to
@@ -26,6 +27,7 @@ import com.github.sarxos.ha.api.StateClass;
  * @param max highest accepted value, for numbers
  * @param step step of the Home Assistant editor, for numbers
  * @param mode mode of the Home Assistant editor, for numbers
+ * @param initial initial value declared in the annotation, for numbers
  */
 public record EntityDescriptor(
 	DeviceDescriptor device,
@@ -39,7 +41,8 @@ public record EntityDescriptor(
 	Double min,
 	Double max,
 	Double step,
-	String mode) {
+	String mode,
+	Double initial) {
 
 	/**
 	 * Starts a new descriptor with builder.
@@ -77,6 +80,7 @@ public record EntityDescriptor(
 		private Double max;
 		private Double step;
 		private String mode;
+		private Double initial;
 
 		private Builder() {
 			// Created only by EntityDescriptor.builder().
@@ -217,24 +221,30 @@ public record EntityDescriptor(
 		}
 
 		/**
+		 * Sets the initial value of a number, as declared in the annotation.
+		 *
+		 * @param initial the initial value
+		 * @return This builder
+		 */
+		public Builder initial(final double initial) {
+			this.initial = initial;
+			return this;
+		}
+
+		/**
 		 * Creates the descriptor.
 		 *
 		 * @return New descriptor
 		 */
 		public EntityDescriptor build() {
 			return new EntityDescriptor(
-				device,
-				id,
-				name,
-				kind,
-				valueType,
-				unit,
-				deviceClass,
-				stateClass,
-				min,
-				max,
+				device, id, name, kind,
+				valueType, unit,
+				deviceClass, stateClass,
+				min, max,
 				step,
-				mode);
+				mode,
+				initial);
 		}
 	}
 }

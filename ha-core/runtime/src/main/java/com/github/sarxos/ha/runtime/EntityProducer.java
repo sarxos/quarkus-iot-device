@@ -1,13 +1,10 @@
 package com.github.sarxos.ha.runtime;
 
-import java.lang.annotation.Annotation;
-import java.lang.reflect.ParameterizedType;
 import java.util.Optional;
 
 import org.apache.commons.lang3.Range;
 
 import com.github.sarxos.ha.api.BinarySensor;
-import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
@@ -24,14 +21,22 @@ import jakarta.inject.Singleton;
 
 
 /**
- * Creates entities at their injection points. The annotation on the field describes the entity, the
- * field name gives its identifier and the declaring class, annotated with {@link HaDevice}, gives
- * the device.
+ * Creates entities at their injection points. The extension describes every entity at build time
+ * and checks it there. The producer only finds the descriptor of the injected field in
+ * {@link DeviceModel}, picks the initial value and creates the state.
+ * <p>
+ * There is one producer method per entity annotation, because each annotation is a separate
+ * qualifier. All of them do the same work.
  *
  * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class EntityProducer {
+
+	/**
+	 * Initial value of binary sensors and switches.
+	 */
+	private static final Boolean OFF = Boolean.FALSE;
 
 	@Inject
 	DeviceRegistry registry;
@@ -45,8 +50,11 @@ public class EntityProducer {
 	@Inject
 	HaConfig config;
 
+	@Inject
+	DeviceModel model;
+
 	/**
-	 * Creates a {@link Sensor} entity.
+	 * Creates a {@link Sensor} entity, initially without value.
 	 *
 	 * @param <T> type of the entity value
 	 * @param ip the injection point
@@ -56,16 +64,7 @@ public class EntityProducer {
 	@Dependent
 	@Sensor(name = "")
 	<T> State<T> sensor(final InjectionPoint ip) {
-
-		final var sensor = qualifier(ip, Sensor.class);
-		final var descriptor = describe(ip)
-			.kind(EntityKind.SENSOR)
-			.name(sensor.name())
-			.unit(sensor.unit())
-			.deviceClass(sensor.deviceClass())
-			.stateClass(sensor.stateClass());
-
-		return create(descriptor, null);
+		return create(ip);
 	}
 
 	/**
@@ -79,14 +78,7 @@ public class EntityProducer {
 	@Dependent
 	@BinarySensor(name = "")
 	<T> State<T> binarySensor(final InjectionPoint ip) {
-
-		final var sensor = qualifier(ip, BinarySensor.class);
-		final var descriptor = describe(ip)
-			.kind(EntityKind.BINARY_SENSOR)
-			.name(sensor.name())
-			.deviceClass(sensor.deviceClass());
-
-		return create(descriptor, false);
+		return create(ip);
 	}
 
 	/**
@@ -100,160 +92,105 @@ public class EntityProducer {
 	@Dependent
 	@Switch(name = "")
 	<T> State<T> switchEntity(final InjectionPoint ip) {
-
-		final var toggle = qualifier(ip, Switch.class);
-		final var descriptor = describe(ip)
-			.kind(EntityKind.SWITCH)
-			.name(toggle.name());
-
-		return create(descriptor, false);
+		return create(ip);
 	}
 
 	/**
 	 * Creates a {@link Numeric} entity. The initial value comes from configuration or from the
-	 * annotation and must be within the declared range.
+	 * annotation.
 	 *
 	 * @param <T> type of the entity value
 	 * @param ip the injection point
 	 * @return New entity state
-	 * @throws DefinitionException when the range is empty or the initial value is outside it
+	 * @throws DefinitionException when the initial value is outside the range
 	 */
 	@Produces
 	@Dependent
 	@Numeric(name = "")
 	<T> State<T> numeric(final InjectionPoint ip) {
-
-		final var numeric = qualifier(ip, Numeric.class);
-		final var id = entityId(ip);
-		final var initial = initialValue(id, numeric);
-
-		checkRange(id, numeric, initial);
-
-		final var descriptor = describe(ip)
-			.kind(EntityKind.NUMERIC)
-			.name(numeric.name())
-			.unit(numeric.unit())
-			.range(numeric.min(), numeric.max())
-			.step(numeric.step())
-			.mode(numeric.mode());
-
-		return create(descriptor, initial);
-	}
-
-	private EntityDescriptor.Builder describe(final InjectionPoint ip) {
-
-		final var id = entityId(ip);
-
-		return EntityDescriptor.builder()
-			.device(device(ip))
-			.id(id)
-			.valueType(valueType(ip, id));
+		return create(ip);
 	}
 
 	@SuppressWarnings("unchecked")
-	private <T> State<T> create(final EntityDescriptor.Builder builder, final Object initial) {
+	private <T> State<T> create(final InjectionPoint ip) {
 
-		final var descriptor = builder.build();
-		final var value = initialValue(initial, descriptor.valueType());
-		final var state = new EntityState<T>(descriptor, (T) value, registry, bus, time);
+		final var descriptor = describe(ip);
+		final var initial = (T) initialValue(descriptor);
+		final var state = new EntityState<T>(descriptor, initial, registry, bus, time);
 
 		registry.register(state);
 
 		return state;
 	}
 
-	private double initialValue(final String id, final Numeric numeric) {
+	private EntityDescriptor describe(final InjectionPoint ip) {
 
-		final var configured = Optional.ofNullable(config.entities().get(id));
+		final var bean = ip.getBean();
+		final var member = ip.getMember();
 
-		return configured
+		// The bean is missing when the entity is looked up programmatically, for example with
+		// CDI.current(). Such a lookup has no device, so it cannot give an entity.
+
+		if (bean == null) {
+			throw new DefinitionException("""
+				Entity %s must be a field of a device class annotated with @HaDevice.\
+				""".formatted(member));
+		}
+
+		final var beanClass = bean.getBeanClass();
+		final var fieldName = member.getName();
+		final var entityId = Names.snake(fieldName);
+
+		return model.entity(beanClass, entityId);
+	}
+
+	private Object initialValue(final EntityDescriptor descriptor) {
+		return switch (descriptor.kind()) {
+			case SENSOR -> null;
+			case BINARY_SENSOR, SWITCH -> OFF;
+			case NUMERIC -> numericInitialValue(descriptor);
+		};
+	}
+
+	/**
+	 * Returns the initial value of a number. A value in the configuration wins over the value in
+	 * the annotation.
+	 */
+	private Object numericInitialValue(final EntityDescriptor descriptor) {
+
+		final var id = descriptor.id();
+		final var entities = config.entities();
+		final var initial = Optional
+			.ofNullable(entities.get(id))
 			.flatMap(EntityConfig::initial)
-			.orElse(numeric.initial());
+			.orElse(descriptor.initial());
+
+		final var valueType = descriptor.valueType();
+
+		checkRange(descriptor, initial);
+
+		return Values.fromDouble(initial, valueType);
 	}
 
-	private static Object initialValue(final Object initial, final Class<?> valueType) {
+	/**
+	 * Checks the initial value of a number. The build checks only a value declared in the
+	 * annotation. A value from the configuration, or the default value, is known only at runtime,
+	 * so the check happens here.
+	 */
+	private static void checkRange(final EntityDescriptor descriptor, final double initial) {
 
-		if (initial instanceof Double number && valueType != Boolean.class) {
-			return Values.fromDouble(number, valueType);
+		final var range = Range.of(descriptor.min(), descriptor.max());
+		final var inside = range.contains(initial);
+
+		if (inside) {
+			return;
 		}
 
-		return initial;
-	}
+		final var id = descriptor.id();
 
-	private static void checkRange(final String id, final Numeric numeric, final double initial) {
-
-		if (numeric.min() > numeric.max()) {
-			throw new DefinitionException("Entity " + id + " has min " + numeric.min()
-				+ " greater than max " + numeric.max());
-		}
-
-		final var range = Range.of(numeric.min(), numeric.max());
-
-		if (!range.contains(initial)) {
-			throw new DefinitionException("Initial value " + initial + " of entity " + id
-				+ " is outside range " + range);
-		}
-	}
-
-	private DeviceDescriptor device(final InjectionPoint ip) {
-
-		if (ip.getBean() == null) {
-			throw new DefinitionException("Entity " + ip.getMember()
-				+ " must be injected into a bean annotated with @HaDevice");
-		}
-
-		final var beanClass = ip
-			.getBean()
-			.getBeanClass();
-		final var device = beanClass.getAnnotation(HaDevice.class);
-
-		if (device == null) {
-			throw new DefinitionException("Entity " + ip.getMember().getName() + " is declared in "
-				+ beanClass.getName() + " which is not annotated with @HaDevice");
-		}
-
-		return registry.device(beanClass, () -> describeDevice(beanClass, device));
-	}
-
-	private static DeviceDescriptor describeDevice(final Class<?> beanClass, final HaDevice device) {
-
-		final var id = Names.deviceId(device.id(), beanClass.getSimpleName());
-		final var name = device.name();
-		final var manufacturer = device.manufacturer();
-		final var model = device.model();
-
-		return new DeviceDescriptor(id, name, manufacturer, model, beanClass);
-	}
-
-	private static String entityId(final InjectionPoint ip) {
-
-		final var fieldName = ip
-			.getMember()
-			.getName();
-
-		return Names.snake(fieldName);
-	}
-
-	private static Class<?> valueType(final InjectionPoint ip, final String id) {
-
-		final var type = ip.getType();
-
-		if (type instanceof ParameterizedType parameterized
-			&& parameterized.getActualTypeArguments()[0] instanceof Class<?> valueType) {
-			return valueType;
-		}
-
-		throw new DefinitionException("Entity " + id + " must be declared as State<Double>, State<Integer>, "
-			+ "State<Long>, State<Boolean> or State<String> but is " + type);
-	}
-
-	private static <A extends Annotation> A qualifier(final InjectionPoint ip, final Class<A> type) {
-		return ip
-			.getQualifiers()
-			.stream()
-			.filter(type::isInstance)
-			.map(type::cast)
-			.findFirst()
-			.orElseThrow();
+		throw new DefinitionException("""
+			Initial value %s of number %s is outside its range %s. \
+			Set ha.entities.%s.initial, or initial in the annotation, to a value in the range.\
+			""".formatted(initial, id, range, id));
 	}
 }

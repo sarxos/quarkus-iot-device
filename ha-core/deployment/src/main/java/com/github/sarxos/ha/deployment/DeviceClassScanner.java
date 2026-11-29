@@ -17,11 +17,11 @@ import com.github.sarxos.ha.runtime.Names;
  *
  * @author Bartosz Firyn (sarxos)
  */
-final class DeviceScanner {
+final class DeviceClassScanner {
 
 	private static final String ID = "id";
 
-	private DeviceScanner() {
+	private DeviceClassScanner() {
 		// Utils, utils, more utils!
 	}
 
@@ -31,11 +31,11 @@ final class DeviceScanner {
 	 * @param index the index of the application
 	 * @return One build item per device class
 	 */
-	static List<DeviceBuildItem> scan(final IndexView index) {
+	static List<DeviceClassBuildItem> scan(final IndexView index) {
 		return index
 			.getAnnotations(HA_DEVICE)
 			.stream()
-			.filter(DeviceScanner::isOnClass)
+			.filter(DeviceClassScanner::isOnClass)
 			.map(annotation -> device(index, annotation))
 			.toList();
 	}
@@ -46,7 +46,7 @@ final class DeviceScanner {
 			.kind() == CLASS;
 	}
 
-	private static DeviceBuildItem device(final IndexView index, final AnnotationInstance annotation) {
+	private static DeviceClassBuildItem device(final IndexView index, final AnnotationInstance annotation) {
 
 		final var type = annotation
 			.target()
@@ -58,6 +58,6 @@ final class DeviceScanner {
 		
 		final var id = Names.deviceId(declared, type.simpleName());
 
-		return new DeviceBuildItem(type, id, annotation);
+		return new DeviceClassBuildItem(type, id, annotation);
 	}
 }

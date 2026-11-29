@@ -1,0 +1,151 @@
+package com.github.sarxos.ha.deployment;
+
+import static com.github.sarxos.ha.deployment.HaDotNames.STATE;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.jboss.jandex.DotName;
+import org.jboss.jandex.IndexView;
+import org.jboss.jandex.Type;
+
+import com.github.sarxos.ha.runtime.DeviceDescriptor;
+import com.github.sarxos.ha.runtime.DeviceModel;
+import com.github.sarxos.ha.runtime.EntityDescriptor;
+
+
+/**
+ * Creates runtime descriptors of entities from build items. The runtime gets them through a static
+ * init service that creates {@link DeviceModel}, so it never reads annotations.
+ * <p>
+ * This runs before the validation steps, because ArC needs synthetic beans before it validates.
+ * So it must not fail on an invalid model. It creates a descriptor anyway, and the validation
+ * steps report the problem.
+ *
+ * @author Bartosz Firyn (sarxos)
+ */
+final class EntityDescriptors {
+
+	private EntityDescriptors() {
+		// Utility class with static methods only, never instantiated.
+	}
+
+	/**
+	 * Creates descriptors of all entities. All entities of one device share one device descriptor.
+	 *
+	 * @param index the index holding the annotation classes
+	 * @param entities the entities of all devices
+	 * @return One descriptor per entity, in the order of the entities
+	 */
+	static List<EntityDescriptor> of(final IndexView index, final List<EntityBuildItem> entities) {
+
+		// Device descriptors already created, by device build item.
+
+		final var devices = new HashMap<DeviceClassBuildItem, DeviceDescriptor>();
+
+		return entities
+			.stream()
+			.map(entity -> describe(index, entity, devices))
+			.toList();
+	}
+
+	private static EntityDescriptor describe(
+		final IndexView index,
+		final EntityBuildItem entity,
+		final Map<DeviceClassBuildItem, DeviceDescriptor> devices) {
+
+		final var deviceItem = entity.device();
+		final var device = devices.computeIfAbsent(deviceItem, item -> describe(index, item));
+		final var annotation = entity.annotation();
+		final var attributes = EntityAttributes.of(annotation, index);
+		final var kind = entity.kind();
+		final var builder = EntityDescriptor
+			.builder()
+			.device(device)
+			.id(entity.id())
+			.name(attributes.name())
+			.kind(kind)
+			.valueType(valueType(entity));
+
+		switch (kind) {
+			case SENSOR -> sensor(builder, attributes);
+			case BINARY_SENSOR -> binarySensor(builder, attributes);
+			case SWITCH -> {
+				// A switch has no attributes besides the name.
+			}
+			case NUMERIC -> numeric(builder, attributes);
+		}
+
+		return builder.build();
+	}
+
+	private static DeviceDescriptor describe(final IndexView index, final DeviceClassBuildItem device) {
+
+		final var annotation = device.annotation();
+		final var attributes = DeviceAttributes.of(annotation, index);
+		final var id = device.id();
+		final var name = attributes.name();
+		final var manufacturer = attributes.manufacturer();
+		final var model = attributes.model();
+		final var type = device.type();
+		final var beanClass = load(type.name());
+
+		return new DeviceDescriptor(id, name, manufacturer, model, beanClass);
+	}
+
+	private static void sensor(final EntityDescriptor.Builder builder, final EntityAttributes attributes) {
+		builder
+			.unit(attributes.unit())
+			.deviceClass(attributes.sensorDeviceClass())
+			.stateClass(attributes.stateClass());
+	}
+
+	private static void binarySensor(final EntityDescriptor.Builder builder, final EntityAttributes attributes) {
+		builder.deviceClass(attributes.binarySensorDeviceClass());
+	}
+
+	private static void numeric(final EntityDescriptor.Builder builder, final EntityAttributes attributes) {
+		builder
+			.unit(attributes.unit())
+			.range(attributes.min(), attributes.max())
+			.step(attributes.step())
+			.mode(attributes.mode())
+			.initial(attributes.initial());
+	}
+
+	/**
+	 * Returns the value type of an entity, for example {@link Double} for {@code State<Double>}.
+	 * An entity without a readable value type gets {@link Object}. The validation steps report
+	 * such an entity and stop the build.
+	 */
+	private static Class<?> valueType(final EntityBuildItem entity) {
+
+		final var field = entity.field();
+		final var type = field.type();
+
+		return EntityTypes
+			.valueOf(type, STATE)
+			.map(Type::name)
+			.<Class<?>> map(EntityDescriptors::load)
+			.orElse(Object.class);
+	}
+
+	/**
+	 * Loads a class of the application at build time. Quarkus writes the class as a constant into
+	 * the generated startup bytecode, so the runtime gets it without a lookup by name.
+	 */
+	private static Class<?> load(final DotName name) {
+
+		final var loader = Thread
+			.currentThread()
+			.getContextClassLoader();
+		final var className = name.toString();
+
+		try {
+			return Class.forName(className, false, loader);
+		} catch (final ClassNotFoundException e) {
+			throw new IllegalStateException("Class " + className + " is in the index, but cannot be loaded.", e);
+		}
+	}
+}

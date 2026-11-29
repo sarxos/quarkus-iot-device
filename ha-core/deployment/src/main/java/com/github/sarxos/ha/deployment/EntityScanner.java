@@ -36,7 +36,7 @@ final class EntityScanner {
 	 * @param devices the devices found in the index
 	 * @return One build item per entity of every device
 	 */
-	static List<EntityBuildItem> scan(final IndexView index, final List<DeviceBuildItem> devices) {
+	static List<EntityBuildItem> scan(final IndexView index, final List<DeviceClassBuildItem> devices) {
 		return devices
 			.stream()
 			.flatMap(device -> entitiesOf(index, device))
@@ -57,7 +57,7 @@ final class EntityScanner {
 			.findFirst();
 	}
 
-	private static Stream<EntityBuildItem> entitiesOf(final IndexView index, final DeviceBuildItem device) {
+	private static Stream<EntityBuildItem> entitiesOf(final IndexView index, final DeviceClassBuildItem device) {
 		return hierarchy(index, device.type())
 			.stream()
 			.map(ClassInfo::fields)
@@ -80,12 +80,12 @@ final class EntityScanner {
 		return classes;
 	}
 
-	private static Optional<EntityBuildItem> entity(final DeviceBuildItem device, final FieldInfo field) {
+	private static Optional<EntityBuildItem> entity(final DeviceClassBuildItem device, final FieldInfo field) {
 		return entityAnnotation(field).map(annotation -> entity(device, field, annotation));
 	}
 
 	private static EntityBuildItem entity(
-		final DeviceBuildItem device,
+		final DeviceClassBuildItem device,
 		final FieldInfo field,
 		final AnnotationInstance annotation) {
 

@@ -16,7 +16,7 @@ import io.quarkus.builder.item.MultiBuildItem;
  */
 public final class EntityBuildItem extends MultiBuildItem {
 
-	private final DeviceBuildItem device;
+	private final DeviceClassBuildItem device;
 	private final String id;
 	private final EntityKind kind;
 	private final FieldInfo field;
@@ -32,7 +32,7 @@ public final class EntityBuildItem extends MultiBuildItem {
 	 * @param annotation the entity annotation of the field
 	 */
 	public EntityBuildItem(
-		final DeviceBuildItem device,
+		final DeviceClassBuildItem device,
 		final String id,
 		final EntityKind kind,
 		final FieldInfo field,
@@ -50,7 +50,7 @@ public final class EntityBuildItem extends MultiBuildItem {
 	 *
 	 * @return Device
 	 */
-	public DeviceBuildItem device() {
+	public DeviceClassBuildItem device() {
 		return device;
 	}
 

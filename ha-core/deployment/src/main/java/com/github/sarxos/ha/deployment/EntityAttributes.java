@@ -3,7 +3,10 @@ package com.github.sarxos.ha.deployment;
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.IndexView;
 
+import com.github.sarxos.ha.api.BinarySensorDeviceClass;
+import com.github.sarxos.ha.api.NumericMode;
 import com.github.sarxos.ha.api.SensorDeviceClass;
+import com.github.sarxos.ha.api.StateClass;
 
 
 /**
@@ -13,12 +16,15 @@ import com.github.sarxos.ha.api.SensorDeviceClass;
  */
 final class EntityAttributes {
 
+	private static final String NAME = "name";
 	private static final String MIN = "min";
 	private static final String MAX = "max";
 	private static final String STEP = "step";
 	private static final String INITIAL = "initial";
 	private static final String UNIT = "unit";
 	private static final String DEVICE_CLASS = "deviceClass";
+	private static final String STATE_CLASS = "stateClass";
+	private static final String MODE = "mode";
 
 	private final AnnotationInstance annotation;
 	private final IndexView index;
@@ -37,6 +43,15 @@ final class EntityAttributes {
 	 */
 	static EntityAttributes of(final AnnotationInstance annotation, final IndexView index) {
 		return new EntityAttributes(annotation, index);
+	}
+
+	/**
+	 * Returns the name of the entity visible in Home Assistant.
+	 *
+	 * @return Entity name
+	 */
+	String name() {
+		return stringValue(NAME);
 	}
 
 	/**
@@ -94,9 +109,7 @@ final class EntityAttributes {
 	 * @return Unit, empty when none
 	 */
 	String unit() {
-		return annotation
-			.valueWithDefault(index, UNIT)
-			.asString();
+		return stringValue(UNIT);
 	}
 
 	/**
@@ -106,11 +119,57 @@ final class EntityAttributes {
 	 */
 	SensorDeviceClass sensorDeviceClass() {
 
-		final var constant = annotation
-			.valueWithDefault(index, DEVICE_CLASS)
-			.asEnum();
+		final var constant = enumValue(DEVICE_CLASS);
 
 		return SensorDeviceClass.valueOf(constant);
+	}
+
+	/**
+	 * Returns the device class of a binary sensor.
+	 *
+	 * @return Device class
+	 */
+	BinarySensorDeviceClass binarySensorDeviceClass() {
+
+		final var constant = enumValue(DEVICE_CLASS);
+
+		return BinarySensorDeviceClass.valueOf(constant);
+	}
+
+	/**
+	 * Returns the state class of a sensor.
+	 *
+	 * @return State class
+	 */
+	StateClass stateClass() {
+
+		final var constant = enumValue(STATE_CLASS);
+
+		return StateClass.valueOf(constant);
+	}
+
+	/**
+	 * Returns the editor mode of a number.
+	 *
+	 * @return Editor mode
+	 */
+	NumericMode mode() {
+
+		final var constant = enumValue(MODE);
+
+		return NumericMode.valueOf(constant);
+	}
+
+	private String stringValue(final String name) {
+		return annotation
+			.valueWithDefault(index, name)
+			.asString();
+	}
+
+	private String enumValue(final String name) {
+		return annotation
+			.valueWithDefault(index, name)
+			.asEnum();
 	}
 
 	private double doubleValue(final String name) {
