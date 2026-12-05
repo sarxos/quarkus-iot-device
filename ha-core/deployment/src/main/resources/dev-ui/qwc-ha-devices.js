@@ -158,6 +158,11 @@ export class QwcHaDevices extends LitElement {
 			display: flex;
 			align-items: center;
 			gap: 6px;
+			height: var(--lumo-size-s);
+		}
+		vaadin-number-field {
+			padding-top: 0;
+			padding-bottom: 0;
 		}
 	`;
 
@@ -273,7 +278,7 @@ export class QwcHaDevices extends LitElement {
 				</div>`;
 		}
 		if (entity.value === undefined || entity.value === null) {
-			return html`<span class="dim">no value yet</span>`;
+			return html`<div class="cell dim">no value yet</div>`;
 		}
 
 		const value = QwcHaDevices._format(entity.value);

@@ -146,13 +146,16 @@ public class MqttTransport {
 	 * Home Assistant UI goes back to the real value instead of keeping the refused one visible.
 	 * <p>
 	 * Blocking, because executing a command takes the registry lock and runs domain observers.
+	 * <p>
+	 * Public, because SmallRye Reactive Messaging calls it from a generated class. In dev mode
+	 * that class has a different class loader, and it cannot call a package-private method.
 	 *
 	 * @param payload the value in wire format, for example {@code ON} or {@code 42.5}
 	 * @param metadata MQTT metadata with the topic the command was sent to
 	 */
 	@Blocking
 	@Incoming("ha-commands")
-	void onCommand(final String payload, final ReceivingMqttMessageMetadata metadata) {
+	public void onCommand(final String payload, final ReceivingMqttMessageMetadata metadata) {
 		topics
 			.parse(metadata.getTopic(), COMMAND_SUFFIX)
 			.ifPresent(executeCommand(payload));
@@ -165,12 +168,15 @@ public class MqttTransport {
 	 * ignored.
 	 * <p>
 	 * Blocking, because announcing publishes many messages and reads the registry.
+	 * <p>
+	 * Public, because SmallRye Reactive Messaging calls it from a generated class. In dev mode
+	 * that class has a different class loader, and it cannot call a package-private method.
 	 *
 	 * @param payload the status, {@code online} or {@code offline}
 	 */
 	@Blocking
 	@Incoming("ha-status")
-	void onHomeAssistantStatus(final String payload) {
+	public void onHomeAssistantStatus(final String payload) {
 		if (isOnlineMessage(payload)) {
 			Log.info("Home Assistant is online, announcing again");
 			announce();
@@ -185,13 +191,16 @@ public class MqttTransport {
 	 * the application's own publications and are ignored.
 	 * <p>
 	 * Blocking, because restoring a value validates the whole device.
+	 * <p>
+	 * Public, because SmallRye Reactive Messaging calls it from a generated class. In dev mode
+	 * that class has a different class loader, and it cannot call a package-private method.
 	 *
 	 * @param payload the retained value in wire format
 	 * @param metadata MQTT metadata with the state topic
 	 */
 	@Blocking
 	@Incoming("ha-restore")
-	void onRetainedState(final String payload, final ReceivingMqttMessageMetadata metadata) {
+	public void onRetainedState(final String payload, final ReceivingMqttMessageMetadata metadata) {
 
 		if (!isRestoring()) {
 			return;

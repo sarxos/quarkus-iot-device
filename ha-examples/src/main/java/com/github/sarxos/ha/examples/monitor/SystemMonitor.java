@@ -25,7 +25,7 @@ import static com.github.sarxos.ha.api.StateClass.TOTAL_INCREASING;
 @HaDevice(
 	id = "system_monitor",
 	name = "System Monitor",
-	manufacturer = "Your Lovely Mom",
+	manufacturer = "MOM S.A.",
 	model = "MOM-001-SYSMON")
 public class SystemMonitor {
 

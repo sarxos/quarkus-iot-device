@@ -214,7 +214,7 @@ All `@QuarkusTest` classes of a module share one application, so reset the value
 
 ## Running the examples
 
-All five devices run in one application. Start a broker, then:
+All five devices run in one application:
 
 ```bash
 mvn -pl ha-examples -am install -DskipTests
@@ -224,10 +224,18 @@ mvn -pl ha-examples -am install -DskipTests
 mvn -pl ha-examples quarkus:dev
 ```
 
-The broker address is in `src/main/resources/application.properties`. In Home Assistant, with the
-MQTT integration connected to the same broker, the five devices appear under Settings, Devices.
+In dev mode you do not need a broker. Dev Services starts Mosquitto in Docker, on a random port.
+The Dev Services page of the Dev UI shows the port. The broker address in
+`src/main/resources/application.properties` has the `%prod.` prefix, so it applies only to the
+packaged application. To connect dev mode to your own broker, for example the one that Home
+Assistant uses, remove the prefix or start with
+`-Dmp.messaging.connector.smallrye-mqtt.host=<address>`.
 
-Without Home Assistant, watch the traffic with any MQTT client:
+In Home Assistant, with the MQTT integration connected to the same broker, the five devices appear
+under Settings, Devices.
+
+Without Home Assistant, watch the traffic with any MQTT client. With the broker from Dev Services,
+add `-p <port>` to the commands:
 
 ```bash
 mosquitto_sub -v -t 'home/#' -t 'homeassistant/#'
