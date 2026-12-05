@@ -4,7 +4,7 @@ import static java.util.stream.Collectors.joining;
 
 import java.util.List;
 
-import org.jboss.jandex.FieldInfo;
+import org.jboss.jandex.AnnotationTarget;
 
 
 /**
@@ -21,20 +21,24 @@ public final class DuplicateEntityException extends ModelException {
 	 *
 	 * @param deviceId the device identifier
 	 * @param entityId the duplicated entity identifier
-	 * @param fields all fields mapping to the identifier
+	 * @param members all fields and methods mapping to the identifier
 	 */
-	public DuplicateEntityException(final String deviceId, final String entityId, final List<FieldInfo> fields) {
+	public DuplicateEntityException(
+		final String deviceId,
+		final String entityId,
+		final List<AnnotationTarget> members) {
+
 		super("""
-			Device %s has %s fields that map to the same entity %s: %s. \
-			Rename the fields so that each one maps to its own entity.""".formatted(
+			Device %s has %s members that map to the same entity %s: %s. \
+			Rename them so that each one maps to its own entity.""".formatted(
 			deviceId,
-			fields.size(),
+			members.size(),
 			entityId,
-			describeAll(fields)));
+			describeAll(members)));
 	}
 
-	private static String describeAll(final List<FieldInfo> fields) {
-		return fields
+	private static String describeAll(final List<AnnotationTarget> members) {
+		return members
 			.stream()
 			.map(ModelException::describe)
 			.collect(joining(", "));

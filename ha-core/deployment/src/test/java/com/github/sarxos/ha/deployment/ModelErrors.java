@@ -1,7 +1,6 @@
 package com.github.sarxos.ha.deployment;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +32,18 @@ final class ModelErrors {
 	}
 
 	/**
+	 * Expects the build to fail with errors of the given type, where every fragment is in the
+	 * message of at least one of them. Use it when one build reports several errors of one type.
+	 *
+	 * @param type the expected error type
+	 * @param fragments texts that some message must contain
+	 * @return Assertion for {@code QuarkusExtensionTest.assertException}
+	 */
+	static Consumer<Throwable> expectAll(final Class<? extends ModelException> type, final String... fragments) {
+		return failure -> assertErrors(failure, type, fragments);
+	}
+
+	/**
 	 * Finds all model errors in a failure.
 	 *
 	 * @param failure the build failure
@@ -57,14 +68,38 @@ final class ModelErrors {
 			.filter(type::isInstance)
 			.toList();
 
-		assertFalse(matching.isEmpty(), () -> "Expected " + type.getSimpleName() + " in " + failure);
+		assertThat(matching)
+			.as(() -> "Expected " + type.getSimpleName() + " in " + failure)
+			.isNotEmpty();
 
 		final var message = matching
 			.getFirst()
 			.getMessage();
 
 		for (final var fragment : fragments) {
-			assertTrue(message.contains(fragment), () -> "Expected '" + fragment + "' in: " + message);
+			assertThat(message).contains(fragment);
+		}
+	}
+
+	private static void assertErrors(
+		final Throwable failure,
+		final Class<? extends ModelException> type,
+		final String... fragments) {
+
+		final var messages = all(failure)
+			.stream()
+			.filter(type::isInstance)
+			.map(ModelException::getMessage)
+			.toList();
+
+		assertThat(messages)
+			.as(() -> "Expected " + type.getSimpleName() + " in " + failure)
+			.isNotEmpty();
+
+		for (final var fragment : fragments) {
+			assertThat(messages)
+				.as(() -> "Expected '" + fragment + "' in one of: " + messages)
+				.anyMatch(message -> message.contains(fragment));
 		}
 	}
 

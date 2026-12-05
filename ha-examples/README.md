@@ -10,6 +10,7 @@ ideas of the previous one.
 | 2 | [Garden lamp](docs/02-garden-lamp.md) | Switches and numbers controlled from Home Assistant, reacting to changes, hardware behind an interface, timers without timers |
 | 3 | [Thermostat](docs/03-thermostat.md) | All four entity kinds, logic as a pure function, rules spanning several entities |
 | 4 | [Leak guard](docs/04-leak-guard.md) | Safety interlocks: reacting at once and refusing dangerous commands |
+| 5 | [Greenhouse](docs/05-greenhouse.md) | Sensor methods called by the framework, instead of fields set by code |
 
 The `ha-beczkochron` module is a complete application built the same way, with a state machine,
 a web UI and more tests. Look at it after the examples.
@@ -30,8 +31,6 @@ Assistant shows and what it may change. Everything else is done by the framework
 Your code only reads and writes fields, and reacts to changes.
 
 ```java
-@Startup
-@Singleton
 @HaDevice(id = "garden_lamp", name = "Garden lamp")
 public class GardenLamp {
 
@@ -44,9 +43,15 @@ This class is a complete device. Home Assistant shows a "Garden lamp" device wit
 
 ### Devices and entities
 
-A device is a class annotated with `@HaDevice`. It must be a `@Singleton`, because the framework
-reads its fields directly, and it should be `@Startup`, so its entities exist before they are
-announced.
+A device is a class annotated with `@HaDevice`. At build time the extension adds two annotations
+to every device class, so you do not write them:
+
+- `@Singleton` - there is one instance of the device, and it is not hidden behind a proxy, because
+  the framework reads its fields directly. The extension adds it only when the class declares no
+  scope. Do not declare another scope.
+- `@Eager` (CDI 5) - the container creates the device at start, before any observer of the start
+  event, although nothing injects it. The entities of a device exist only after the device is
+  created, and they must exist before the validation and the discovery at start.
 
 An entity is a `State<T>` field with one of four annotations. The annotations are CDI qualifiers,
 and Quarkus injects every field that has a qualifier, so `@Inject` is not needed. Each annotation
@@ -64,6 +69,9 @@ The entity identifier is the field name in snake case: `comfortTemperature` beco
 
 `State<T>` has four methods: `get()` and `set(value)` for the value, `id()` for the identifier and
 `age()` for the time since the value last changed.
+
+A sensor can also be a method with `@Sensor(every = "30s")`. This is a sampling sensor - it samples
+the method every period and publishes the result, so no code sets the value. Example 5 shows it.
 
 ### Changes
 
@@ -87,6 +95,23 @@ void onLamp(@Observes @Entity("lamp") Changed<Boolean> change) { ... }
 ```
 
 Without the qualifier an observer receives changes of all entities of all devices.
+
+### Device and logic
+
+The logic of a device, that is observers and decisions, may live in the device class or in a
+separate bean. Start with one class: the logic sits next to the entities it uses, and there is no
+API between two classes. Example 5 does this.
+
+Move the logic to a separate controller bean when one of these is true:
+
+- the decision is worth testing as a pure function, without a device (example 3),
+- the logic drives output hardware that the device itself does not need (examples 2 and 4),
+- the logic uses entities of more than one device,
+- the logic is large, for example a state machine (`ha-beczkochron`).
+
+The device class is also the contract with Home Assistant: its entities give the identifiers,
+the discovery and the topics. With a separate controller, a change of the contract and a change
+of the behavior are in different files, which helps in a review.
 
 ### Time
 
@@ -189,7 +214,7 @@ All `@QuarkusTest` classes of a module share one application, so reset the value
 
 ## Running the examples
 
-All four devices run in one application. Start a broker, then:
+All five devices run in one application. Start a broker, then:
 
 ```bash
 mvn -pl ha-examples -am install -DskipTests
@@ -200,7 +225,7 @@ mvn -pl ha-examples quarkus:dev
 ```
 
 The broker address is in `src/main/resources/application.properties`. In Home Assistant, with the
-MQTT integration connected to the same broker, the four devices appear under Settings, Devices.
+MQTT integration connected to the same broker, the five devices appear under Settings, Devices.
 
 Without Home Assistant, watch the traffic with any MQTT client:
 

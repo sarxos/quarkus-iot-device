@@ -1,6 +1,6 @@
 package com.github.sarxos.ha.deployment;
 
-import static com.github.sarxos.ha.deployment.HaDotNames.STATE;
+import static org.jboss.jandex.Type.Kind.CLASS;
 
 import java.util.HashMap;
 import java.util.List;
@@ -69,7 +69,7 @@ final class EntityDescriptors {
 			.valueType(valueType(entity));
 
 		switch (kind) {
-			case SENSOR -> sensor(builder, attributes);
+			case SENSOR -> sensor(builder, entity, attributes);
 			case BINARY_SENSOR -> binarySensor(builder, attributes);
 			case SWITCH -> {
 				// A switch has no attributes besides the name.
@@ -94,11 +94,28 @@ final class EntityDescriptors {
 		return new DeviceDescriptor(id, name, manufacturer, model, beanClass);
 	}
 
-	private static void sensor(final EntityDescriptor.Builder builder, final EntityAttributes attributes) {
+	private static void sensor(
+		final EntityDescriptor.Builder builder,
+		final EntityBuildItem entity,
+		final EntityAttributes attributes) {
+
 		builder
 			.unit(attributes.unit())
 			.deviceClass(attributes.sensorDeviceClass())
 			.stateClass(attributes.stateClass());
+
+		// Today only a sensor method has a period. A sensor field is a State set by code. Sampling
+		// of fields (volatile, atomic types) may, or may not, be implemented later. A wrong period
+		// is left out here, the validation steps report it.
+
+		if (entity.isMethod()) {
+
+			final var every = attributes.every();
+
+			SamplingPeriods
+				.parse(every)
+				.ifPresent(builder::every);
+		}
 	}
 
 	private static void binarySensor(final EntityDescriptor.Builder builder, final EntityAttributes attributes) {
@@ -115,20 +132,22 @@ final class EntityDescriptors {
 	}
 
 	/**
-	 * Returns the value type of an entity, for example {@link Double} for {@code State<Double>}.
-	 * An entity without a readable value type gets {@link Object}. The validation steps report
-	 * such an entity and stop the build.
+	 * Returns the value type of an entity, for example {@link Double} for {@code State<Double>},
+	 * or {@link Long} for a method that returns {@code long}. An entity without a class value
+	 * type, for example a method that returns {@code void}, gets {@link Object}. The validation
+	 * steps report such an entity and stop the build.
 	 */
 	private static Class<?> valueType(final EntityBuildItem entity) {
-
-		final var field = entity.field();
-		final var type = field.type();
-
 		return EntityTypes
-			.valueOf(type, STATE)
+			.valueOf(entity)
+			.filter(EntityDescriptors::isClass)
 			.map(Type::name)
 			.<Class<?>> map(EntityDescriptors::load)
 			.orElse(Object.class);
+	}
+
+	private static boolean isClass(final Type type) {
+		return type.kind() == CLASS;
 	}
 
 	/**

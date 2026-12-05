@@ -1,6 +1,6 @@
 package com.github.sarxos.ha.deployment;
 
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.fail;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -36,7 +36,6 @@ class UnknownEntityTest {
 		fail("The build must fail, so this method is never called.");
 	}
 
-	@Singleton
 	@HaDevice(name = "Lamp")
 	static class Lamp {
 

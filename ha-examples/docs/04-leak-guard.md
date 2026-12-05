@@ -155,8 +155,4 @@ void test_waterSupplyStaysClosedUntilOpenedByPerson() {
 `hold` in the test kit works whatever `ha.overrides.enabled` says, so tests can simulate a leak while
 the production setting stays safe.
 
-## Where to go next
-
-You have seen every part of `ha-core` that a device needs. The `ha-beczkochron` module puts them
-together in a real application: a barrel level sensor, a pump with a maximum runtime, a state
-machine in a pure function, a web UI, and tests that run five minutes of pumping in milliseconds.
+Next: [Example 5, Greenhouse](05-greenhouse.md).

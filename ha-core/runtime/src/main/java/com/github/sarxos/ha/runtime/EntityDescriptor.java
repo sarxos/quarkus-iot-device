@@ -2,6 +2,8 @@ package com.github.sarxos.ha.runtime;
 
 import static org.apache.commons.lang3.StringUtils.trimToNull;
 
+import java.time.Duration;
+
 import com.github.sarxos.ha.api.BinarySensorDeviceClass;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.NumericMode;
@@ -28,6 +30,7 @@ import com.github.sarxos.ha.api.StateClass;
  * @param step step of the Home Assistant editor, for numbers
  * @param mode mode of the Home Assistant editor, for numbers
  * @param initial initial value declared in the annotation, for numbers
+ * @param every period between calls of a sensor method, {@code null} for a field
  */
 public record EntityDescriptor(
 	DeviceDescriptor device,
@@ -42,7 +45,8 @@ public record EntityDescriptor(
 	Double max,
 	Double step,
 	String mode,
-	Double initial) {
+	Double initial,
+	Duration every) {
 
 	/**
 	 * Starts a new descriptor with builder.
@@ -60,6 +64,15 @@ public record EntityDescriptor(
 	 */
 	public EntityAddress address() {
 		return new EntityAddress(device.id(), id);
+	}
+
+	/**
+	 * Tells whether the framework calls a method to get the value of this entity.
+	 *
+	 * @return True for a sensor method, false for a field
+	 */
+	public boolean isSampling() {
+		return every != null;
 	}
 
 	/**
@@ -81,6 +94,7 @@ public record EntityDescriptor(
 		private Double step;
 		private String mode;
 		private Double initial;
+		private Duration every;
 
 		private Builder() {
 			// Created only by EntityDescriptor.builder().
@@ -232,6 +246,17 @@ public record EntityDescriptor(
 		}
 
 		/**
+		 * Sets the period between calls of a sensor method.
+		 *
+		 * @param every the period
+		 * @return This builder
+		 */
+		public Builder every(final Duration every) {
+			this.every = every;
+			return this;
+		}
+
+		/**
 		 * Creates the descriptor.
 		 *
 		 * @return New descriptor
@@ -244,7 +269,8 @@ public record EntityDescriptor(
 				min, max,
 				step,
 				mode,
-				initial);
+				initial,
+				every);
 		}
 	}
 }

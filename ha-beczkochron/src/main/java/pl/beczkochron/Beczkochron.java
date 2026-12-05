@@ -5,30 +5,28 @@ import static com.github.sarxos.ha.api.SensorDeviceClass.DISTANCE;
 import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
 
 import com.github.sarxos.ha.api.BinarySensor;
+import com.github.sarxos.ha.api.Diagnostics;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
 
-import io.quarkus.runtime.Startup;
-import jakarta.inject.Singleton;
 import jakarta.validation.constraints.AssertTrue;
 
 
 /**
- * Barrel liquid level monitor and pump controller.
+ * Barrel liquid level monitor and pump controller. The {@link Diagnostics} mixin adds the
+ * {@code uptime} and {@code free_memory} sensors.
  *
  * @author Bartosz Firyn (sarxos)
  */
-@Startup
-@Singleton
 @HaDevice(
 	id = "beczkochron_01",
 	name = "Beczkochron",
 	manufacturer = "DIY",
 	model = "BeczkoChron v1")
-public class Beczkochron {
+public class Beczkochron implements Diagnostics {
 
 	@Sensor(
 		name = "Poziom cieczy",

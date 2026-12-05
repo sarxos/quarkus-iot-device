@@ -10,9 +10,6 @@ import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.StateClass;
 
-import io.quarkus.runtime.Startup;
-import jakarta.inject.Singleton;
-
 
 /**
  * Example 1 - the smallest useful device. It has two read-only sensors and no logic of its own.
@@ -26,8 +23,6 @@ import jakarta.inject.Singleton;
  * @author Bartosz Firyn (sarxos)
  * @see SystemSampler
  */
-@Startup
-@Singleton
 @HaDevice(
 	id = "system_monitor",
 	name = "System monitor",

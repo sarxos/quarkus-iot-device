@@ -2,8 +2,7 @@ package com.github.sarxos.ha.examples.monitor;
 
 import static com.github.sarxos.ha.examples.monitor.SystemSampler.MEMORY_INTERVAL;
 import static java.time.Duration.ofSeconds;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
@@ -42,7 +41,6 @@ class SystemMonitorTest {
 
 		final Long freeMemory = probe.get("free_memory");
 
-		assertNotNull(freeMemory);
-		assertTrue(freeMemory > 0);
+		assertThat(freeMemory).isPositive();
 	}
 }

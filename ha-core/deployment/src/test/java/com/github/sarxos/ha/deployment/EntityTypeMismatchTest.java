@@ -1,6 +1,6 @@
 package com.github.sarxos.ha.deployment;
 
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.fail;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -11,7 +11,6 @@ import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.deployment.errors.EntityTypeMismatchException;
 
 import io.quarkus.test.QuarkusExtensionTest;
-import jakarta.inject.Singleton;
 
 
 /**
@@ -33,7 +32,6 @@ class EntityTypeMismatchTest {
 		fail("The build must fail, so this method is never called.");
 	}
 
-	@Singleton
 	@HaDevice(name = "Heater")
 	static class Heater {
 

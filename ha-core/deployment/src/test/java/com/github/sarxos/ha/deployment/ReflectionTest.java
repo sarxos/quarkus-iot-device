@@ -1,6 +1,6 @@
 package com.github.sarxos.ha.deployment;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 
@@ -60,7 +60,9 @@ class ReflectionTest {
 			GreetingDto.class);
 
 		for (final var type : expected) {
-			assertTrue(isRegistered(registrations, type), () -> type + " is not registered for reflection");
+			assertThat(isRegistered(registrations, type))
+				.as(() -> type + " is not registered for reflection")
+				.isTrue();
 		}
 
 		context.produce(new FeatureBuildItem(FEATURE));

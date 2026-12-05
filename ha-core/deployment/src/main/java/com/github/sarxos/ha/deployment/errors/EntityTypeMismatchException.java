@@ -5,6 +5,7 @@ import static java.util.stream.Collectors.joining;
 import java.util.List;
 
 import org.jboss.jandex.FieldInfo;
+import org.jboss.jandex.MethodInfo;
 import org.jboss.jandex.MethodParameterInfo;
 import org.jboss.jandex.Type;
 
@@ -51,6 +52,33 @@ public final class EntityTypeMismatchException extends ModelException {
 	}
 
 	/**
+	 * Creates the exception for an entity method.
+	 *
+	 * @param method the entity method
+	 * @param annotation simple name of the entity annotation, for example {@code Sensor}
+	 * @param accepted value types the entity kind can hold
+	 * @return New exception
+	 */
+	public static EntityTypeMismatchException method(
+		final MethodInfo method,
+		final String annotation,
+		final List<Class<?>> accepted) {
+
+		final var entity = describe(method);
+		final var returned = method.returnType();
+		final var type = describe(returned);
+		final var types = describeTypes(accepted);
+
+		return new EntityTypeMismatchException("""
+			Entity %s returns %s, but @%s accepts only %s, or their primitive types. \
+			Change the return type of the method, or use another entity annotation.""".formatted(
+			entity,
+			type,
+			annotation,
+			types));
+	}
+
+	/**
 	 * Creates the exception for an observer.
 	 *
 	 * @param parameter the observed event parameter
@@ -78,6 +106,13 @@ public final class EntityTypeMismatchException extends ModelException {
 			entityId,
 			actualType,
 			actualType));
+	}
+
+	private static String describeTypes(final List<Class<?>> types) {
+		return types
+			.stream()
+			.map(Class::getSimpleName)
+			.collect(joining(", "));
 	}
 
 	private static String describeStates(final List<Class<?>> types) {

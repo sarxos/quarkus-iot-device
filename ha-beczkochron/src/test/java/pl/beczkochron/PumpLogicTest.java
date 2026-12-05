@@ -1,6 +1,6 @@
 package pl.beczkochron;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -44,7 +44,10 @@ class PumpLogicTest {
 	@ParameterizedTest(name = "{0} + level {1} -> {2}")
 	@MethodSource("automatic")
 	void test_automatic(final Pump state, final PumpInputs inputs, final Pump expected) {
-		assertEquals(expected, PumpLogic.next(state, inputs));
+
+		final var next = PumpLogic.next(state, inputs);
+
+		assertThat(next).isEqualTo(expected);
 	}
 
 	static Stream<Arguments> manual() {
@@ -60,6 +63,10 @@ class PumpLogicTest {
 	@ParameterizedTest(name = "{0} + command {1} -> {2}")
 	@MethodSource("manual")
 	void test_manual(final Pump state, final boolean on, final Pump expected) {
-		assertEquals(expected, PumpLogic.command(state, on, level(50, 0)));
+
+		final var inputs = level(50, 0);
+		final var next = PumpLogic.command(state, on, inputs);
+
+		assertThat(next).isEqualTo(expected);
 	}
 }

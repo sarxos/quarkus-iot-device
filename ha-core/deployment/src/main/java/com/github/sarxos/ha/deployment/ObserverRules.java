@@ -1,7 +1,6 @@
 package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.HaDotNames.CHANGED;
-import static com.github.sarxos.ha.deployment.HaDotNames.STATE;
 import static java.util.stream.Collectors.groupingBy;
 
 import java.util.List;
@@ -78,7 +77,7 @@ final class ObserverRules {
 		final var observedType = observed.get();
 		final var actualTypes = candidates
 			.stream()
-			.map(ObserverRules::valueType)
+			.map(EntityTypes::valueOf)
 			.flatMap(Optional::stream)
 			.toList();
 		
@@ -117,15 +116,6 @@ final class ObserverRules {
 			.stream()
 			.map(Type::name)
 			.anyMatch(observedName::equals);
-	}
-
-	private static Optional<Type> valueType(final EntityBuildItem entity) {
-
-		final var type = entity
-			.field()
-			.type();
-
-		return EntityTypes.valueOf(type, STATE);
 	}
 
 	private static List<String> knownIds(final Map<String, List<EntityBuildItem>> byId) {

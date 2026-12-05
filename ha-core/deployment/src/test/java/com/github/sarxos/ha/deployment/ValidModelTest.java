@@ -1,7 +1,7 @@
 package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.api.SensorDeviceClass.TEMPERATURE;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 
@@ -17,7 +17,6 @@ import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityState;
 
-import io.quarkus.runtime.Startup;
 import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
@@ -52,7 +51,7 @@ class ValidModelTest {
 			.sorted()
 			.toList();
 
-		assertEquals(List.of("power", "target", "temperature"), ids);
+		assertThat(ids).isEqualTo(List.of("power", "target", "temperature"));
 	}
 
 	@Test
@@ -60,11 +59,9 @@ class ValidModelTest {
 
 		final var power = heater.power.get();
 
-		assertEquals(15.0, power);
+		assertThat(power).isEqualTo(15.0);
 	}
 
-	@Startup
-	@Singleton
 	@HaDevice(name = "Heater")
 	static class Heater {
 

@@ -1,0 +1,100 @@
+package com.github.sarxos.ha.examples.greenhouse;
+
+import static com.github.sarxos.ha.api.NumericMode.SLIDER;
+import static com.github.sarxos.ha.api.SensorDeviceClass.TEMPERATURE;
+import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
+
+import com.github.sarxos.ha.api.Changed;
+import com.github.sarxos.ha.api.Entity;
+import com.github.sarxos.ha.api.HaDevice;
+import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Sensor;
+import com.github.sarxos.ha.api.State;
+import com.github.sarxos.ha.api.Switch;
+
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
+
+/**
+ * Example 5 - a greenhouse with a fan. The air temperature is a sensor method. The framework calls
+ * it every 30 seconds and publishes the result, so no code writes the value.
+ * <p>
+ * A sensor method fits a value that can be read at any moment, like a thermometer. A
+ * {@link State} field fits a value that comes with an event, like a leak or a command.
+ * <p>
+ * The logic is small, so it stays in the device class, next to the entities it uses. Examples 2 to
+ * 4 keep it in a separate controller.
+ *
+ * @author Bartosz Firyn (sarxos)
+ */
+@HaDevice(
+	id = "greenhouse",
+	name = "Greenhouse",
+	manufacturer = "ha-examples",
+	model = "Example 5")
+public class Greenhouse {
+
+	@Inject
+	AirThermometer thermometer;
+
+	/**
+	 * The fan. ON means it blows hot air out.
+	 */
+	@Switch(name = "Fan")
+	State<Boolean> fan;
+
+	/**
+	 * Temperature above which the fan runs. Set in Home Assistant.
+	 */
+	@Numeric(
+		name = "Max temperature",
+		unit = "°C",
+		min = 15,
+		max = 40,
+		step = 0.5,
+		initial = 28,
+		mode = SLIDER)
+	State<Double> maxTemperature;
+
+	/**
+	 * Air temperature, read from the thermometer every 30 seconds. The method name gives the
+	 * entity identifier {@code air_temperature}, and its return type the value type, here
+	 * {@link Double}.
+	 *
+	 * @return Temperature in degrees Celsius
+	 */
+	@Sensor(
+		name = "Air temperature",
+		unit = "°C",
+		deviceClass = TEMPERATURE,
+		stateClass = MEASUREMENT,
+		every = "30s")
+	double airTemperature() {
+		return thermometer.read();
+	}
+
+	/**
+	 * Runs the fan above the maximum temperature and stops it at or below. A sensor method fires
+	 * {@link Changed} like a field, so this observer does not know where the value comes from. A
+	 * new maximum takes effect with the next reading, at most 30 seconds later.
+	 *
+	 * @param change the change of the {@code air_temperature} entity
+	 */
+	void onAirTemperature(@Observes @Entity("air_temperature") final Changed<Double> change) {
+
+		final var temperature = change.newValue();
+
+		// The value is null until the first reading, and again when a test releases a held value
+		// before any reading.
+
+		if (temperature == null) {
+			return;
+		}
+
+		final var max = maxTemperature.get();
+		final var hot = temperature > max;
+
+		fan.set(hot);
+	}
+}

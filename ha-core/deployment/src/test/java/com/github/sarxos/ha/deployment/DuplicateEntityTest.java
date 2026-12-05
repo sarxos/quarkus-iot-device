@@ -1,6 +1,6 @@
 package com.github.sarxos.ha.deployment;
 
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.fail;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -11,7 +11,6 @@ import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.deployment.errors.DuplicateEntityException;
 
 import io.quarkus.test.QuarkusExtensionTest;
-import jakarta.inject.Singleton;
 
 
 /**
@@ -24,7 +23,7 @@ class DuplicateEntityTest {
 		.withApplicationRoot(root -> root.addClasses(Barrel.class))
 		.assertException(ModelErrors.expect(
 			DuplicateEntityException.class,
-			"Device barrel has 2 fields that map to the same entity liquid_level",
+			"Device barrel has 2 members that map to the same entity liquid_level",
 			"Barrel#liquidLevel",
 			"Barrel#liquid_level"));
 
@@ -33,7 +32,6 @@ class DuplicateEntityTest {
 		fail("The build must fail, so this method is never called.");
 	}
 
-	@Singleton
 	@HaDevice(name = "Barrel")
 	static class Barrel {
 

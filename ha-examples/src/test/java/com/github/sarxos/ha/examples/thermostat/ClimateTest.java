@@ -1,6 +1,6 @@
 package com.github.sarxos.ha.examples.thermostat;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -25,6 +25,8 @@ class ClimateTest {
 
 		final var climate = new Climate(temperature, 21.0, 0.5);
 
-		assertEquals(expected, climate.heating(heating));
+		final var decision = climate.heating(heating);
+
+		assertThat(decision).isEqualTo(expected);
 	}
 }

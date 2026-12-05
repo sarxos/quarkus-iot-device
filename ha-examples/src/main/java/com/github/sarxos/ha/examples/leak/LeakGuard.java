@@ -7,8 +7,6 @@ import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
 
-import io.quarkus.runtime.Startup;
-import jakarta.inject.Singleton;
 import jakarta.validation.constraints.AssertTrue;
 
 
@@ -23,8 +21,6 @@ import jakarta.validation.constraints.AssertTrue;
  * @author Bartosz Firyn (sarxos)
  * @see LeakController
  */
-@Startup
-@Singleton
 @HaDevice(
 	id = "leak_guard",
 	name = "Leak guard",

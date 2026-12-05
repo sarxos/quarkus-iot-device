@@ -2,7 +2,7 @@ package com.github.sarxos.ha.deployment.errors;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
-import org.jboss.jandex.FieldInfo;
+import org.jboss.jandex.AnnotationTarget;
 
 import com.github.sarxos.ha.api.SensorDeviceClass;
 
@@ -19,15 +19,19 @@ public final class IncompatibleUnitException extends ModelException {
 	/**
 	 * Creates the exception.
 	 *
-	 * @param field the sensor field
+	 * @param sensor the sensor field or method
 	 * @param deviceClass the declared device class
 	 * @param unit the declared unit, empty when none
 	 */
-	public IncompatibleUnitException(final FieldInfo field, final SensorDeviceClass deviceClass, final String unit) {
+	public IncompatibleUnitException(
+		final AnnotationTarget sensor,
+		final SensorDeviceClass deviceClass,
+		final String unit) {
+
 		super("""
 			Sensor %s has device class %s, which Home Assistant does not accept %s. \
 			Set the unit to one of %s, or change the device class.""".formatted(
-			describe(field),
+			describe(sensor),
 			deviceClass,
 			describeUnit(unit),
 			String.join(", ", deviceClass.units())));

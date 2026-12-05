@@ -1,7 +1,7 @@
 package com.github.sarxos.ha.testkit;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import java.time.Duration;
 
@@ -119,7 +119,9 @@ public final class DeviceProbe<D> {
 
 		final var result = command(entity, raw);
 
-		assertInstanceOf(CommandResult.Accepted.class, result, () -> describe(entity, raw, "accepted"));
+		assertThat(result)
+			.as(() -> describe(entity, raw, "accepted"))
+			.isInstanceOf(CommandResult.Accepted.class);
 
 		return this;
 	}
@@ -135,7 +137,9 @@ public final class DeviceProbe<D> {
 
 		final var result = command(entity, raw);
 
-		assertInstanceOf(CommandResult.Rejected.class, result, () -> describe(entity, raw, "rejected"));
+		assertThat(result)
+			.as(() -> describe(entity, raw, "rejected"))
+			.isInstanceOf(CommandResult.Rejected.class);
 
 		return this;
 	}
@@ -164,9 +168,13 @@ public final class DeviceProbe<D> {
 		final var actual = state(entity).get();
 
 		if (expected instanceof Number expectedNumber && actual instanceof Number actualNumber) {
-			assertEquals(expectedNumber.doubleValue(), actualNumber.doubleValue(), 1e-9, () -> "Value of " + entity);
+			assertThat(actualNumber.doubleValue())
+				.as(() -> "Value of " + entity)
+				.isCloseTo(expectedNumber.doubleValue(), within(1e-9));
 		} else {
-			assertEquals(expected, actual, () -> "Value of " + entity);
+			assertThat(actual)
+				.as(() -> "Value of " + entity)
+				.isEqualTo(expected);
 		}
 
 		return this;

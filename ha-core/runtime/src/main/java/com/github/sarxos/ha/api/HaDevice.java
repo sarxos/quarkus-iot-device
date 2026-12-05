@@ -7,7 +7,7 @@ import java.lang.annotation.Documented;
 import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
 
-import io.quarkus.runtime.Startup;
+import jakarta.enterprise.context.Eager;
 import jakarta.inject.Singleton;
 
 
@@ -16,8 +16,6 @@ import jakarta.inject.Singleton;
  * annotated with {@link Sensor}, {@link BinarySensor}, {@link Switch} or {@link Numeric}.
  *
  * <pre>
- * &#64;Startup
- * &#64;Singleton
  * &#64;HaDevice(name = "Beczkochron", manufacturer = "DIY", model = "BeczkoChron v1")
  * public class Beczkochron {
  *
@@ -26,9 +24,14 @@ import jakarta.inject.Singleton;
  * }
  * </pre>
  *
- * The device must be a {@link Singleton}, because fields are read directly and no client proxy is
- * allowed. It should also be {@link Startup}, so that its entities are registered before transports
- * announce them.
+ * The extension adds two annotations to every device class at build time, so the class does not
+ * declare them:
+ * <ul>
+ * <li>{@link Singleton}, when the class declares no scope. Fields are read directly, so no client
+ * proxy is allowed. Do not declare another scope.</li>
+ * <li>{@link Eager}, so the container creates the device at start and its entities are registered
+ * before the validation and before transports announce them.</li>
+ * </ul>
  *
  * @author Bartosz Firyn (sarxos)
  */

@@ -16,8 +16,10 @@ import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
 import com.github.sarxos.ha.runtime.EntityKind;
 
+import jakarta.enterprise.context.Eager;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.ObservesAsync;
+import jakarta.enterprise.inject.Produces;
 import tools.jackson.databind.annotation.JsonSerialize;
 
 
@@ -77,6 +79,17 @@ final class HaDotNames {
 	 * Asynchronous observer parameter annotation.
 	 */
 	static final DotName OBSERVES_ASYNC = DotName.createSimple(ObservesAsync.class);
+
+	/**
+	 * Producer annotation. Producer methods of entities carry entity annotations as qualifiers, but
+	 * they are not entities.
+	 */
+	static final DotName PRODUCES = DotName.createSimple(Produces.class);
+
+	/**
+	 * Annotation of beans that the container creates at start (CDI 5).
+	 */
+	static final DotName EAGER = DotName.createSimple(Eager.class);
 
 	/**
 	 * Jackson annotation naming a JSON property. It represents the core Jackson annotations, shared

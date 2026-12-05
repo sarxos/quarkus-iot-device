@@ -3,8 +3,7 @@ package com.github.sarxos.ha.examples.lamp;
 import static java.time.Duration.ofHours;
 import static java.time.Duration.ofMinutes;
 import static java.time.Duration.ofSeconds;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,13 +41,13 @@ class GardenLampTest {
 			.accept("lamp", "ON")
 			.expect("lamp", true);
 
-		assertTrue(relay.isClosed());
+		assertThat(relay.isClosed()).isTrue();
 
 		probe
 			.accept("lamp", "OFF")
 			.expect("lamp", false);
 
-		assertFalse(relay.isClosed());
+		assertThat(relay.isClosed()).isFalse();
 	}
 
 	@Test
@@ -62,7 +61,7 @@ class GardenLampTest {
 			.advance(ofSeconds(1))
 			.expect("lamp", false);
 
-		assertFalse(relay.isClosed());
+		assertThat(relay.isClosed()).isFalse();
 	}
 
 	@Test

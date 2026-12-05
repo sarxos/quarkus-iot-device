@@ -1,7 +1,7 @@
 package com.github.sarxos.ha.deployment;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
 
 import java.util.List;
 
@@ -53,10 +53,9 @@ class ManyErrorsTest {
 			InvalidRangeException.class.getSimpleName(),
 			UnknownEntityException.class.getSimpleName());
 
-		assertEquals(expected, types);
+		assertThat(types).isEqualTo(expected);
 	}
 
-	@Singleton
 	@HaDevice(name = "Heater")
 	static class Heater {
 

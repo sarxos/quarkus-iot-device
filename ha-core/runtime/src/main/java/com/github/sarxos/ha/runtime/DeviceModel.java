@@ -2,6 +2,8 @@ package com.github.sarxos.ha.runtime;
 
 import java.util.List;
 
+import com.github.sarxos.ha.api.EntityAddress;
+
 
 /**
  * Device model computed at build time - descriptors of all entities of all devices. It is a
@@ -38,6 +40,28 @@ public record DeviceModel(List<EntityDescriptor> entities) {
 			.orElseThrow(() -> unknownEntity(beanClass, entityId));
 	}
 
+	/**
+	 * Finds the descriptor of one entity.
+	 *
+	 * @param address device and entity identifiers
+	 * @return Entity descriptor
+	 * @throws IllegalStateException when the build did not find such an entity
+	 */
+	public EntityDescriptor entity(final EntityAddress address) {
+		return entities
+			.stream()
+			.filter(entity -> isEntityAt(entity, address))
+			.findFirst()
+			.orElseThrow(() -> unknownEntity(address));
+	}
+
+	private static boolean isEntityAt(final EntityDescriptor entity, final EntityAddress address) {
+
+		final var entityAddress = entity.address();
+
+		return entityAddress.equals(address);
+	}
+
 	private static boolean isEntityOf(final EntityDescriptor entity, final Class<?> beanClass, final String entityId) {
 
 		final var device = entity.device();
@@ -56,6 +80,18 @@ public record DeviceModel(List<EntityDescriptor> entities) {
 
 		final var device = beanClass.getName();
 
+		return unknownEntity(entityId, device);
+	}
+
+	private static IllegalStateException unknownEntity(final EntityAddress address) {
+
+		final var entityId = address.entity();
+		final var device = address.device();
+
+		return unknownEntity(entityId, device);
+	}
+
+	private static IllegalStateException unknownEntity(final String entityId, final String device) {
 		return new IllegalStateException("""
 			Entity %s of device %s is not in the model built by the extension. \
 			Check that the extension runs, for example that ha-core-deployment is on the build path.\

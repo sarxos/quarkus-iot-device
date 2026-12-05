@@ -1,7 +1,7 @@
 package com.github.sarxos.ha.deployment;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.junit.jupiter.api.Test;
@@ -11,10 +11,8 @@ import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
 import com.github.sarxos.ha.api.State;
 
-import io.quarkus.runtime.Startup;
 import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.enterprise.inject.spi.DefinitionException;
-import jakarta.inject.Singleton;
 
 
 /**
@@ -46,13 +44,15 @@ class ConfiguredInitialTest {
 			.filter(ConfiguredInitialTest::isDefinitionException)
 			.findFirst();
 
-		assertTrue(cause.isPresent(), () -> "Expected DefinitionException in " + failure);
+		assertThat(cause)
+			.as(() -> "Expected DefinitionException in " + failure)
+			.isPresent();
 
 		final var message = cause
 			.get()
 			.getMessage();
 
-		assertTrue(message.contains("Initial value 99.0 of number target is outside its range"), message);
+		assertThat(message).contains("Initial value 99.0 of number target is outside its range");
 	}
 
 	private static boolean isDefinitionException(final Throwable throwable) {
@@ -64,8 +64,6 @@ class ConfiguredInitialTest {
 		return name.equals(DefinitionException.class.getName());
 	}
 
-	@Startup
-	@Singleton
 	@HaDevice(name = "Heater")
 	static class Heater {
 

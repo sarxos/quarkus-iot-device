@@ -1,11 +1,15 @@
 package com.github.sarxos.ha.deployment;
 
+import static com.github.sarxos.ha.deployment.HaDotNames.STATE;
 import static org.jboss.jandex.Type.Kind.CLASS;
 import static org.jboss.jandex.Type.Kind.PARAMETERIZED_TYPE;
+import static org.jboss.jandex.Type.Kind.PRIMITIVE;
 
 import java.util.Optional;
 
 import org.jboss.jandex.DotName;
+import org.jboss.jandex.MethodInfo;
+import org.jboss.jandex.PrimitiveType;
 import org.jboss.jandex.Type;
 
 
@@ -19,6 +23,31 @@ final class EntityTypes {
 
 	private EntityTypes() {
 		// Utils.
+	}
+
+	/**
+	 * Returns the value type of an entity:
+	 * <ul>
+	 * <li>for a field, the type argument of {@code State}, for example {@code Double} for
+	 * {@code State<Double>},</li>
+	 * <li>for a method, the return type, with a primitive type boxed, for example {@code Long} for
+	 * {@code long}.</li>
+	 * </ul>
+	 *
+	 * @param entity the entity
+	 * @return The value type, empty when a field has no class argument of {@code State}
+	 */
+	static Optional<Type> valueOf(final EntityBuildItem entity) {
+
+		if (entity.isMethod()) {
+			return Optional.of(returnType(entity.method()));
+		}
+
+		final var type = entity
+			.field()
+			.type();
+
+		return valueOf(type, STATE);
 	}
 
 	/**
@@ -51,5 +80,20 @@ final class EntityTypes {
 		}
 
 		return Optional.of(argument);
+	}
+
+	/**
+	 * Returns the return type of a method, with a primitive type boxed. Other types, also
+	 * {@code void}, come as declared.
+	 */
+	private static Type returnType(final MethodInfo method) {
+
+		final var type = method.returnType();
+
+		if (type.kind() != PRIMITIVE) {
+			return type;
+		}
+
+		return PrimitiveType.box(type.asPrimitiveType());
 	}
 }

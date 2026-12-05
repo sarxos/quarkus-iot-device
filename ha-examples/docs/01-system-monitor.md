@@ -19,8 +19,6 @@ application. It shows how a device is declared and how values reach Home Assista
 declares the device and nothing else:
 
 ```java
-@Startup
-@Singleton
 @HaDevice(
 	id = "system_monitor",
 	name = "System monitor",
@@ -49,10 +47,11 @@ Line by line:
 - `@HaDevice` makes the class a device. `id` goes into topics and unique identifiers, so it must
   not change once Home Assistant knows the device. `name`, `manufacturer` and `model` are only
   visible in the device page of Home Assistant.
-- `@Singleton` is required: the framework reads the fields directly, so the class must not be
-  hidden behind a proxy.
-- `@Startup` creates the device when the application starts. Without it the device would be
-  created on first use, and its entities would be missing from the discovery sent at start.
+- `@HaDevice` is the only annotation the class needs. The extension makes the class a
+  `@Singleton` bean, because the framework reads the fields directly, so there must be one instance
+  without a proxy. It also makes the class `@Eager`, so the device is created when the application
+  starts. Otherwise it would be created on first use, and its entities would be missing from the
+  discovery sent at start.
 - Each `State<T>` field with an entity annotation is one entity. The framework creates the `State`
   object, so the field is never `null`. There is no `@Inject`: the entity annotations are CDI
   qualifiers, and Quarkus injects every field that has a qualifier.

@@ -2,8 +2,9 @@ package com.github.sarxos.ha.deployment.errors;
 
 import static java.util.stream.Collectors.joining;
 
+import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.ClassInfo;
-import org.jboss.jandex.FieldInfo;
+import org.jboss.jandex.MethodInfo;
 import org.jboss.jandex.MethodParameterInfo;
 import org.jboss.jandex.ParameterizedType;
 import org.jboss.jandex.Type;
@@ -30,26 +31,18 @@ public abstract class ModelException extends DefinitionException {
 	}
 
 	/**
-	 * Describes a field for messages, for example {@code com.example.Lamp#lamp}.
+	 * Describes a field or a method for messages, for example {@code com.example.Lamp#lamp} or
+	 * {@code com.example.Lamp#uptime()}.
 	 *
-	 * @param field the field
-	 * @return Class and field name
+	 * @param member the field or method
+	 * @return Class and member name
 	 */
-	protected static String describe(final FieldInfo field) {
+	protected static String describe(final AnnotationTarget member) {
 
-		final var owner = owner(field).name();
+		final var owner = owner(member).name();
+		final var name = memberName(member);
 
-		return owner + "#" + field.name();
-	}
-
-	/**
-	 * Returns the class declaring a field.
-	 *
-	 * @param field the field
-	 * @return Declaring class
-	 */
-	protected static ClassInfo owner(final FieldInfo field) {
-		return field.declaringClass();
+		return owner + "#" + name;
 	}
 
 	/**
@@ -61,12 +54,39 @@ public abstract class ModelException extends DefinitionException {
 	 */
 	protected static String describe(final MethodParameterInfo parameter) {
 
-		final var method = parameter.method();
-		final var owner = method
-			.declaringClass()
-			.name();
+		final MethodInfo method = parameter.method();
 
-		return owner + "#" + method.name() + "()";
+		return describe(method);
+	}
+
+	/**
+	 * Returns the class declaring a field or a method.
+	 *
+	 * @param member the field or method
+	 * @return Declaring class
+	 */
+	protected static ClassInfo owner(final AnnotationTarget member) {
+		return switch (member.kind()) {
+			case FIELD -> member
+				.asField()
+				.declaringClass();
+			case METHOD -> member
+				.asMethod()
+				.declaringClass();
+			default -> throw new IllegalArgumentException("Not a field nor a method: " + member);
+		};
+	}
+
+	private static String memberName(final AnnotationTarget member) {
+		return switch (member.kind()) {
+			case FIELD -> member
+				.asField()
+				.name();
+			case METHOD -> member
+				.asMethod()
+				.name() + "()";
+			default -> throw new IllegalArgumentException("Not a field nor a method: " + member);
+		};
 	}
 
 	/**

@@ -1,15 +1,24 @@
 package com.github.sarxos.ha.deployment;
 
+import static com.github.sarxos.ha.deployment.HaDotNames.HA_DEVICE;
 import static io.quarkus.core.Phase.STATIC_INIT;
 
 import java.util.List;
 
 import com.github.sarxos.ha.deployment.errors.ModelException;
+import com.github.sarxos.ha.runtime.SamplingSensors;
 import com.github.sarxos.ha.runtime.DeviceModel;
 
+import io.quarkus.arc.deployment.AnnotationsTransformerBuildItem;
+import io.quarkus.arc.deployment.AutoAddScopeBuildItem;
+import io.quarkus.arc.deployment.BeanArchiveIndexBuildItem;
+import io.quarkus.arc.deployment.BeanDiscoveryFinishedBuildItem;
+import io.quarkus.arc.deployment.InvokerFactoryBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
+import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
 import io.quarkus.arc.deployment.ValidationPhaseBuildItem;
 import io.quarkus.arc.deployment.ValidationPhaseBuildItem.ValidationErrorBuildItem;
+import io.quarkus.arc.processor.BuiltinScope;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
@@ -58,7 +67,64 @@ class HaProcessor {
 	}
 
 	/**
-	 * Finds the entity fields of every device, including the fields of its superclasses.
+	 * Makes every device class a singleton bean when it declares no scope. ArC then always knows
+	 * the device bean, which the invokers of sensor methods need.
+	 *
+	 * @return Default scope of device classes
+	 */
+	@BuildStep
+	AutoAddScopeBuildItem doAddSingletonScopeToDevice() {
+		return AutoAddScopeBuildItem
+			.builder()
+			.isAnnotatedWith(HA_DEVICE)
+			.defaultScope(BuiltinScope.SINGLETON)
+			.reason("Device class without a scope")
+			.build();
+	}
+
+	/**
+	 * Makes every device class an eager bean, so the container creates it at start. The entities
+	 * of a device exist only after the device is created, and the validation and the discovery at
+	 * start need all of them.
+	 *
+	 * @return Transformation of device classes
+	 */
+	@BuildStep
+	AnnotationsTransformerBuildItem doAddEagerToDevice() {
+
+		final var transformation = DeviceEagerTransformation.create();
+
+		return new AnnotationsTransformerBuildItem(transformation);
+	}
+
+	/**
+	 * Hides entity annotations of entity methods from ArC, so ArC does not take sensor methods for
+	 * producer methods.
+	 *
+	 * @return Transformation of entity methods
+	 */
+	@BuildStep
+	AnnotationsTransformerBuildItem doHideEntityMethodsFromArc() {
+
+		final var transformation = EntityMethodTransformation.create();
+
+		return new AnnotationsTransformerBuildItem(transformation);
+	}
+
+	/**
+	 * Keeps device beans that nothing injects. ArC removes unused beans, but the framework looks
+	 * devices up by class at runtime, and sensor methods are called on the device bean.
+	 *
+	 * @return Unremovable device beans
+	 */
+	@BuildStep
+	UnremovableBeanBuildItem doRegisterUnremovableDevices() {
+		return UnremovableBeanBuildItem.beanClassAnnotation(HA_DEVICE);
+	}
+
+	/**
+	 * Finds the entities of every device - fields of the device class and its superclasses, and
+	 * methods of these classes and of the interfaces they implement (mixins).
 	 *
 	 * @param combined the index of the application
 	 * @param devices the device classes
@@ -98,7 +164,8 @@ class HaProcessor {
 	 * It is a leaf of the build graph, but Quarkus still runs it. A step with
 	 * {@link ServiceRegistrar} produces service metadata, which the bytecode generator consumes.
 	 * <p>
-	 * The {@link DeviceModel} synthetic bean is created in {@link #doCreateDeviceModelBean}.
+	 * The {@link DeviceModel} synthetic bean is created in
+	 * {@link #doCreateDeviceModelSyntheticBean}.
 	 *
 	 * @param registrar the registrar of startup services
 	 * @param combined the index of the application
@@ -121,7 +188,7 @@ class HaProcessor {
 
 	/**
 	 * Declares {@link DeviceModel} as a synthetic singleton bean. The bean takes its instance from
-	 * the service defined in {@link #doCreateDeviceModelService}. ArC looks the service value up by
+	 * the service defined in {@link #doRecordDeviceModelService}. ArC looks the service value up by
 	 * its type at runtime, on first use of the bean, so this step does not depend on the service
 	 * step.
 	 *
@@ -135,6 +202,48 @@ class HaProcessor {
 			.serviceValue(DeviceModel.class)
 			.unremovable()
 			.done();
+	}
+
+	/**
+	 * Finds the sensor methods the framework can call. Invalid methods are skipped here and
+	 * reported by the validation steps.
+	 *
+	 * @param combined the index of the application
+	 * @param entities the entities of all devices
+	 * @return One build item per callable sensor method
+	 */
+	@BuildStep
+	List<SamplingSensorBuildItem> doFindSamplingSensors(
+		final CombinedIndexBuildItem combined,
+		final List<EntityBuildItem> entities) {
+
+		final var index = combined.getIndex();
+		final var sensors = SamplingSensorScanner.scan(index, entities);
+
+		return sensors;
+	}
+
+	/**
+	 * Declares {@link SamplingSensors} as a synthetic singleton bean with one invoker per sensor
+	 * method. The invokers can be created only after ArC finds all beans, and the synthetic bean
+	 * is still registered in time, because ArC adds synthetic beans after that point.
+	 *
+	 * @param factory the factory of invokers
+	 * @param discovery all beans found by ArC
+	 * @param beanIndex the index ArC works with
+	 * @param sensors the sensor methods the framework can call
+	 * @return Synthetic bean of the sensor methods
+	 */
+	@BuildStep
+	SyntheticBeanBuildItem doCreateSamplingSensorsSyntheticBean(
+		final InvokerFactoryBuildItem factory,
+		final BeanDiscoveryFinishedBuildItem discovery,
+		final BeanArchiveIndexBuildItem beanIndex,
+		final List<SamplingSensorBuildItem> sensors) {
+
+		final var index = beanIndex.getIndex();
+
+		return SamplingSensorsBean.create(factory, discovery, index, sensors);
 	}
 
 	/**

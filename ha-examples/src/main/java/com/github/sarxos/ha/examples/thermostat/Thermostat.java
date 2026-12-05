@@ -12,8 +12,6 @@ import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
 
-import io.quarkus.runtime.Startup;
-import jakarta.inject.Singleton;
 import jakarta.validation.constraints.AssertTrue;
 
 
@@ -35,8 +33,6 @@ import jakarta.validation.constraints.AssertTrue;
  * @author Bartosz Firyn (sarxos)
  * @see ThermostatController
  */
-@Startup
-@Singleton
 @HaDevice(
 	id = Thermostat.ID,
 	name = "Thermostat",

@@ -7,9 +7,6 @@ import com.github.sarxos.ha.api.Numeric;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
 
-import io.quarkus.runtime.Startup;
-import jakarta.inject.Singleton;
-
 
 /**
  * Example 2: a garden lamp switched from Home Assistant, with an optional automatic switch-off.
@@ -22,8 +19,6 @@ import jakarta.inject.Singleton;
  * @author Bartosz Firyn (sarxos)
  * @see LampController
  */
-@Startup
-@Singleton
 @HaDevice(
 	id = "garden_lamp",
 	name = "Garden lamp",

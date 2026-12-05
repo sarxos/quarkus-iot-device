@@ -1,8 +1,8 @@
 package pl.beczkochron;
 
 import static java.time.Duration.ofSeconds;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.util.List;
@@ -55,26 +55,36 @@ class TransportsTest {
 
 		final var pump = published("homeassistant/switch/beczkochron_01/pump/config");
 
-		assertTrue(pump.contains("\"command_topic\":\"home/beczkochron_01/pump/set\""), pump);
-		assertTrue(pump.contains("\"availability_topic\":\"home/beczkochron/availability\""), pump);
+		assertThat(pump).contains("\"command_topic\":\"home/beczkochron_01/pump/set\"");
+		assertThat(pump).contains("\"availability_topic\":\"home/beczkochron/availability\"");
 
 		final var level = published("homeassistant/sensor/beczkochron_01/liquid_level/config");
 
-		assertTrue(level.contains("\"device_class\":\"distance\""), level);
-		assertTrue(level.contains("\"state_class\":\"measurement\""), level);
+		assertThat(level).contains("\"device_class\":\"distance\"");
+		assertThat(level).contains("\"state_class\":\"measurement\"");
 
 		final var tripped = published("homeassistant/binary_sensor/beczkochron_01/pump_tripped/config");
 
-		assertTrue(tripped.contains("\"device_class\":\"problem\""), tripped);
+		assertThat(tripped).contains("\"device_class\":\"problem\"");
 
 		final var upper = published("homeassistant/number/beczkochron_01/upper_level/config");
 
-		assertTrue(upper.contains("\"min\":0.0"), upper);
-		assertTrue(upper.contains("\"max\":200.0"), upper);
+		assertThat(upper).contains("\"min\":0.0");
+		assertThat(upper).contains("\"max\":200.0");
 
 		await()
 			.atMost(ofSeconds(5))
 			.until(() -> sent("home/beczkochron/availability").contains("online"));
+	}
+
+	@Test
+	void test_announcesMixinSensorsToHomeAssistant() {
+
+		final var uptime = published("homeassistant/sensor/beczkochron_01/uptime/config");
+
+		assertThat(uptime).contains("\"device_class\":\"duration\"");
+		assertThat(uptime).contains("\"unit_of_measurement\":\"s\"");
+		assertThat(uptime).contains("\"state_class\":\"total_increasing\"");
 	}
 
 	@Test
@@ -101,22 +111,24 @@ class TransportsTest {
 
 			final var snapshot = messages.poll(5, TimeUnit.SECONDS);
 
-			assertTrue(snapshot != null, "No snapshot received");
-			assertTrue(snapshot.contains("\"type\":\"snapshot\""), snapshot);
-			assertTrue(snapshot.contains("\"id\":\"pump\""), snapshot);
+			assertThat(snapshot)
+				.as("No snapshot received")
+				.isNotNull();
+			assertThat(snapshot).contains("\"type\":\"snapshot\"");
+			assertThat(snapshot).contains("\"id\":\"pump\"");
 
 			connection.sendTextAndAwait("{\"entity\":\"upper_level\",\"value\":\"70\"}");
 
 			final var changed = next(messages, "\"entity\":\"upper_level\"");
 
-			assertTrue(changed.contains("\"value\":70.0"), changed);
+			assertThat(changed).contains("\"value\":70.0");
 			probe.expect("upper_level", 70.0);
 
 			connection.sendTextAndAwait("{\"entity\":\"lower_level\",\"value\":\"95\"}");
 
 			final var rejected = next(messages, "\"type\":\"rejected\"");
 
-			assertTrue(rejected.contains("Dolny poziom musi być niższy niż górny"), rejected);
+			assertThat(rejected).contains("Dolny poziom musi być niższy niż górny");
 			probe.expect("lower_level", 20.0);
 
 		} finally {
