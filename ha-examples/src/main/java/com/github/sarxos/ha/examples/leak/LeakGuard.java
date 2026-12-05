@@ -1,8 +1,7 @@
 package com.github.sarxos.ha.examples.leak;
 
-import static com.github.sarxos.ha.api.BinarySensorDeviceClass.MOISTURE;
-
 import com.github.sarxos.ha.api.BinarySensor;
+import static com.github.sarxos.ha.api.BinarySensorDeviceClass.MOISTURE;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
@@ -22,10 +21,10 @@ import jakarta.validation.constraints.AssertTrue;
  * @see LeakController
  */
 @HaDevice(
-	id = "leak_guard",
-	name = "Leak guard",
-	manufacturer = "ha-examples",
-	model = "Example 4")
+	id = "leak_guardian",
+	name = "Leak Guardian",
+	manufacturer = "Megazord Corp.",
+	model = "EX-004-LG")
 public class LeakGuard {
 
 	private static final boolean CLOSED = false;

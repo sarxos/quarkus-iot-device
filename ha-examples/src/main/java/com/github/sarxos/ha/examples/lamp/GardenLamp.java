@@ -1,9 +1,8 @@
 package com.github.sarxos.ha.examples.lamp;
 
-import static com.github.sarxos.ha.api.NumericMode.SLIDER;
-
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
+import static com.github.sarxos.ha.api.NumericMode.SLIDER;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
 
@@ -21,9 +20,9 @@ import com.github.sarxos.ha.api.Switch;
  */
 @HaDevice(
 	id = "garden_lamp",
-	name = "Garden lamp",
-	manufacturer = "ha-examples",
-	model = "Example 2")
+	name = "Garden Lamp",
+	manufacturer = "Megazord Corp.",
+	model = "EX-002-GL")
 public class GardenLamp {
 
 	private static final boolean ON = true;
@@ -43,7 +42,7 @@ public class GardenLamp {
 		unit = "min",
 		min = 0,
 		max = 240,
-		step = 5,
+		step = 1,
 		initial = 0,
 		mode = SLIDER)
 	State<Integer> autoOff;

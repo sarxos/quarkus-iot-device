@@ -27,7 +27,7 @@ State<Boolean> lamp;
 	unit = "min",
 	min = 0,
 	max = 240,
-	step = 5,
+	step = 1,
 	initial = 0,
 	mode = SLIDER)
 State<Integer> autoOff;

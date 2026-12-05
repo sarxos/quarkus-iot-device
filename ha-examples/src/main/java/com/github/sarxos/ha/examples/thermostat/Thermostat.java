@@ -1,15 +1,14 @@
 package com.github.sarxos.ha.examples.thermostat;
 
-import static com.github.sarxos.ha.api.BinarySensorDeviceClass.RUNNING;
-import static com.github.sarxos.ha.api.NumericMode.SLIDER;
-import static com.github.sarxos.ha.api.SensorDeviceClass.TEMPERATURE;
-import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
-
 import com.github.sarxos.ha.api.BinarySensor;
+import static com.github.sarxos.ha.api.BinarySensorDeviceClass.RUNNING;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
+import static com.github.sarxos.ha.api.NumericMode.SLIDER;
 import com.github.sarxos.ha.api.Sensor;
+import static com.github.sarxos.ha.api.SensorDeviceClass.TEMPERATURE;
 import com.github.sarxos.ha.api.State;
+import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
 import com.github.sarxos.ha.api.Switch;
 
 import jakarta.validation.constraints.AssertTrue;
@@ -36,8 +35,8 @@ import jakarta.validation.constraints.AssertTrue;
 @HaDevice(
 	id = Thermostat.ID,
 	name = "Thermostat",
-	manufacturer = "ha-examples",
-	model = "Example 3")
+	manufacturer = "Kachinka Ltd",
+	model = "KCH-EX-3")
 public class Thermostat {
 
 	/**

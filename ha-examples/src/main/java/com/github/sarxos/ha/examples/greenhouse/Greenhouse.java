@@ -1,15 +1,14 @@
 package com.github.sarxos.ha.examples.greenhouse;
 
-import static com.github.sarxos.ha.api.NumericMode.SLIDER;
-import static com.github.sarxos.ha.api.SensorDeviceClass.TEMPERATURE;
-import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
-
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.Entity;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
+import static com.github.sarxos.ha.api.NumericMode.SLIDER;
 import com.github.sarxos.ha.api.Sensor;
+import static com.github.sarxos.ha.api.SensorDeviceClass.TEMPERATURE;
 import com.github.sarxos.ha.api.State;
+import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
 import com.github.sarxos.ha.api.Switch;
 
 import jakarta.enterprise.event.Observes;
@@ -31,8 +30,8 @@ import jakarta.inject.Inject;
 @HaDevice(
 	id = "greenhouse",
 	name = "Greenhouse",
-	manufacturer = "ha-examples",
-	model = "Example 5")
+	manufacturer = "Megazord Corp.",
+	model = "EX-005-GH")
 public class Greenhouse {
 
 	@Inject

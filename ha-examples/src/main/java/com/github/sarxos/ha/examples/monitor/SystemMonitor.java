@@ -1,14 +1,13 @@
 package com.github.sarxos.ha.examples.monitor;
 
-import static com.github.sarxos.ha.api.SensorDeviceClass.DATA_SIZE;
-import static com.github.sarxos.ha.api.SensorDeviceClass.DURATION;
-import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
-import static com.github.sarxos.ha.api.StateClass.TOTAL_INCREASING;
-
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Sensor;
+import static com.github.sarxos.ha.api.SensorDeviceClass.DATA_SIZE;
+import static com.github.sarxos.ha.api.SensorDeviceClass.DURATION;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.StateClass;
+import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
+import static com.github.sarxos.ha.api.StateClass.TOTAL_INCREASING;
 
 
 /**
@@ -25,9 +24,9 @@ import com.github.sarxos.ha.api.StateClass;
  */
 @HaDevice(
 	id = "system_monitor",
-	name = "System monitor",
-	manufacturer = "ha-examples",
-	model = "Example 1")
+	name = "System Monitor",
+	manufacturer = "Your Lovely Mom",
+	model = "MOM-001-SYSMON")
 public class SystemMonitor {
 
 	/**
