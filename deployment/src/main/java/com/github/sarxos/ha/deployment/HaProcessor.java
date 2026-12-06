@@ -6,6 +6,7 @@ import static io.quarkus.core.Phase.STATIC_INIT;
 import java.util.List;
 
 import com.github.sarxos.ha.deployment.errors.ModelException;
+import com.github.sarxos.ha.runtime.ComputedSensors;
 import com.github.sarxos.ha.runtime.SamplingSensors;
 import com.github.sarxos.ha.runtime.DeviceModel;
 
@@ -244,6 +245,47 @@ class HaProcessor {
 		final var index = beanIndex.getIndex();
 
 		return SamplingSensorsBean.create(factory, discovery, index, sensors);
+	}
+
+	/**
+	 * Finds the computed sensors, the sensor methods without a period. Invalid methods are skipped
+	 * here and reported by the validation steps.
+	 *
+	 * @param combined the index of the application
+	 * @param entities the entities of all devices
+	 * @return One build item per computed sensor
+	 */
+	@BuildStep
+	List<ComputedSensorBuildItem> doFindComputedSensors(
+		final CombinedIndexBuildItem combined,
+		final List<EntityBuildItem> entities) {
+
+		final var index = combined.getIndex();
+		final var sensors = ComputedSensorScanner.scan(index, entities);
+
+		return sensors;
+	}
+
+	/**
+	 * Declares {@link ComputedSensors} as a synthetic singleton bean with one invoker per computed
+	 * sensor. It works like {@link #doCreateSamplingSensorsSyntheticBean}.
+	 *
+	 * @param factory the factory of invokers
+	 * @param discovery all beans found by ArC
+	 * @param beanIndex the index ArC works with
+	 * @param sensors the computed sensors
+	 * @return Synthetic bean of the computed sensors
+	 */
+	@BuildStep
+	SyntheticBeanBuildItem doCreateComputedSensorsSyntheticBean(
+		final InvokerFactoryBuildItem factory,
+		final BeanDiscoveryFinishedBuildItem discovery,
+		final BeanArchiveIndexBuildItem beanIndex,
+		final List<ComputedSensorBuildItem> sensors) {
+
+		final var index = beanIndex.getIndex();
+
+		return ComputedSensorsBean.create(factory, discovery, index, sensors);
 	}
 
 	/**

@@ -17,9 +17,13 @@ import jakarta.inject.Qualifier;
  * Read-only measurement, for example a liquid level. Home Assistant component {@code sensor}.
  * <p>
  * On a {@code State<T>} field of a device, the device sets the value. On a method of a device, or
- * on a method of an interface the device implements, the framework calls the method every
- * {@link #every()} and publishes the result. The method must have no parameters. A {@code default}
- * method of an interface adds the entity to every device that implements the interface (mixin).
+ * on a method of an interface the device implements, the framework calls the method and publishes
+ * the result. The method must have no parameters. A {@code default} method of an interface adds
+ * the entity to every device that implements the interface (mixin).
+ * <p>
+ * A method with {@link #every()} is a sampling sensor. The framework calls it every period, for
+ * example to read a value from hardware. A method without {@link #every()} is a computed sensor.
+ * Its value comes from other entities of the device, for example a volume calculated from a level.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -65,9 +69,9 @@ public @interface Sensor {
 	 * How often the framework calls a sensor method, for example {@code 60s}, {@code 5m} or
 	 * {@code PT1H}. The format is the same as in {@code @Scheduled(every = ...)}. The period is
 	 * rounded down to whole tick periods ({@code ha.tick.period}). Only for methods - a field must
-	 * not set it.
+	 * not set it. A method without it is a computed sensor.
 	 *
-	 * @return Period between calls, empty for a field
+	 * @return Period between calls, empty for a field and a computed sensor
 	 */
 	@Nonbinding
 	String every() default "";

@@ -30,7 +30,10 @@ import com.github.sarxos.ha.api.StateClass;
  * @param step step of the Home Assistant editor, for numbers
  * @param mode mode of the Home Assistant editor, for numbers
  * @param initial initial value declared in the annotation, for numbers
- * @param every period between calls of a sensor method, {@code null} for a field
+ * @param every period between calls of a sensor method, {@code null} for a field and a computed
+ *            sensor
+ * @param computed true for a sensor method without a period, which the framework calculates from
+ *            other entities
  */
 public record EntityDescriptor(
 	DeviceDescriptor device,
@@ -46,7 +49,8 @@ public record EntityDescriptor(
 	Double step,
 	String mode,
 	Double initial,
-	Duration every) {
+	Duration every,
+	boolean computed) {
 
 	/**
 	 * Starts a new descriptor with builder.
@@ -67,12 +71,21 @@ public record EntityDescriptor(
 	}
 
 	/**
-	 * Tells whether the framework calls a method to get the value of this entity.
+	 * Tells whether the framework calls a method every period to get the value of this entity.
 	 *
-	 * @return True for a sensor method, false for a field
+	 * @return True for a sensor method with a period, false for a field and a computed sensor
 	 */
 	public boolean isSampling() {
 		return every != null;
+	}
+
+	/**
+	 * Tells whether the framework calculates the value of this entity from other entities.
+	 *
+	 * @return True for a sensor method without a period, false for a field and a sampling sensor
+	 */
+	public boolean isComputed() {
+		return computed;
 	}
 
 	/**
@@ -95,6 +108,7 @@ public record EntityDescriptor(
 		private String mode;
 		private Double initial;
 		private Duration every;
+		private boolean computed;
 
 		private Builder() {
 			// Created only by EntityDescriptor.builder().
@@ -257,6 +271,18 @@ public record EntityDescriptor(
 		}
 
 		/**
+		 * Marks a sensor method without a period, which the framework calculates from other
+		 * entities.
+		 *
+		 * @param computed true for a computed sensor
+		 * @return This builder
+		 */
+		public Builder computed(final boolean computed) {
+			this.computed = computed;
+			return this;
+		}
+
+		/**
 		 * Creates the descriptor.
 		 *
 		 * @return New descriptor
@@ -270,7 +296,8 @@ public record EntityDescriptor(
 				step,
 				mode,
 				initial,
-				every);
+				every,
+				computed);
 		}
 	}
 }

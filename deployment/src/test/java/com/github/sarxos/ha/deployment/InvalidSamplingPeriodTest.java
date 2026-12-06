@@ -14,8 +14,9 @@ import io.quarkus.test.QuarkusExtensionTest;
 
 
 /**
- * A sensor with a wrong {@code every} fails the build - a sensor method without it, with a text
- * that is not a period, with a negative period, and a sensor field with it.
+ * A sensor with a wrong {@code every} fails the build - a sensor method with a text that is not a
+ * period, with a negative period, and a sensor field with it. A sensor method without
+ * {@code every} is a computed sensor, so it does not fail the build.
  */
 class InvalidSamplingPeriodTest {
 
@@ -24,7 +25,6 @@ class InvalidSamplingPeriodTest {
 		.withApplicationRoot(root -> root.addClasses(Probe.class))
 		.assertException(ModelErrors.expectAll(
 			InvalidSamplingPeriodException.class,
-			"Probe#missing() has no every",
 			"Probe#garbled() has every = \"soon\", which is not a positive period",
 			"Probe#negative() has every = \"-5s\", which is not a positive period",
 			"Probe#level has every = \"60s\", but the framework calls only sensor methods"));
@@ -42,8 +42,8 @@ class InvalidSamplingPeriodTest {
 			every = "60s")
 		State<Double> level;
 
-		@Sensor(name = "Missing")
-		long missing() {
+		@Sensor(name = "Computed")
+		long computed() {
 			return 0;
 		}
 

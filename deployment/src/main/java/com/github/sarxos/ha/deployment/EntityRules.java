@@ -122,8 +122,8 @@ final class EntityRules {
 	}
 
 	/**
-	 * Checks the period of a sensor. A sensor method needs a valid one, a sensor field must not
-	 * have any.
+	 * Checks the period of a sensor. A sensor field must not have one. A sensor method with a
+	 * period must have a valid one. A sensor method without a period is a computed sensor.
 	 */
 	private static Optional<ModelException> period(final EntityBuildItem entity, final EntityAttributes attributes) {
 
@@ -137,12 +137,11 @@ final class EntityRules {
 			return Optional.empty();
 		}
 
-		final var method = entity.method();
-
 		if (!isDeclared) {
-			return Optional.of(InvalidSamplingPeriodException.missing(method));
+			return Optional.empty();
 		}
 
+		final var method = entity.method();
 		final var period = SamplingPeriods.parse(every);
 
 		if (period.isPresent()) {

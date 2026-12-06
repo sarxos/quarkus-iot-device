@@ -171,6 +171,7 @@ public class HaJsonRpcService {
 			descriptor.max(),
 			descriptor.step(),
 			every,
+			descriptor.isComputed(),
 			state.get(),
 			state.overridden());
 	}

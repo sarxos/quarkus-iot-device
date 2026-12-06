@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.deployment;
 
+import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.jboss.jandex.Type.Kind.CLASS;
 
 import java.util.HashMap;
@@ -106,15 +107,19 @@ final class EntityDescriptors {
 
 		// Today only a sensor method has a period. A sensor field is a State set by code. Sampling
 		// of fields (volatile, atomic types) may, or may not, be implemented later. A wrong period
-		// is left out here, the validation steps report it.
+		// is left out here, the validation steps report it. A sensor method without a period is a
+		// computed sensor.
 
 		if (entity.isMethod()) {
 
 			final var every = attributes.every();
+			final var computed = isBlank(every);
 
 			SamplingPeriods
 				.parse(every)
 				.ifPresent(builder::every);
+
+			builder.computed(computed);
 		}
 	}
 

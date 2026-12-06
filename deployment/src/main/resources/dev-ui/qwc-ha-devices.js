@@ -307,6 +307,9 @@ export class QwcHaDevices extends LitElement {
 		if (entity.every) {
 			details.push(`every ${entity.every}`);
 		}
+		if (entity.computed) {
+			details.push('computed');
+		}
 
 		return html`<span class="dim">${details.join(', ')}</span>`;
 	}

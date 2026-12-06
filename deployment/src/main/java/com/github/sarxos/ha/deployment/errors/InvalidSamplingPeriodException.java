@@ -5,8 +5,8 @@ import org.jboss.jandex.MethodInfo;
 
 
 /**
- * A sensor declares a wrong {@code every} - a method has none or an invalid one, or a field has
- * one.
+ * A sensor declares a wrong {@code every} - a method has an invalid one, or a field has one. A
+ * method without {@code every} is valid, it is a computed sensor.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -15,18 +15,6 @@ public final class InvalidSamplingPeriodException extends ModelException {
 
 	private InvalidSamplingPeriodException(final String message) {
 		super(message);
-	}
-
-	/**
-	 * Creates the exception for a sensor method without {@code every}.
-	 *
-	 * @param method the sensor method
-	 * @return New exception
-	 */
-	public static InvalidSamplingPeriodException missing(final MethodInfo method) {
-		return new InvalidSamplingPeriodException("""
-			Sensor method %s has no every, so the framework does not know how often to call it. \
-			Set every, for example @Sensor(every = "60s").""".formatted(describe(method)));
 	}
 
 	/**

@@ -1,6 +1,5 @@
 package com.github.sarxos.ha.deployment;
 
-import java.lang.reflect.Modifier;
 import java.util.List;
 
 import org.jboss.jandex.IndexView;
@@ -32,42 +31,11 @@ final class SamplingSensorScanner {
 			.stream()
 			.filter(EntityBuildItem::isMethod)
 			.filter(EntityItemUtils::isSensorEntity)
-			.filter(SamplingSensorScanner::isNoArgMethod)
-			.filter(SamplingSensorScanner::isAccessible) // not private
+			.filter(EntityItemUtils::isNoArgMethod)
+			.filter(EntityItemUtils::isAccessible) // not private
 			.filter(entity -> hasPeriod(index, entity))
 			.map(SamplingSensorBuildItem::new)
 			.toList();
-	}
-
-	/**
-	 * Tells whether the method has no parameters. The generated invoker calls it without
-	 * arguments.
-	 *
-	 * @param entity the method entity
-	 * @return True when the method has no parameters
-	 */
-	private static boolean isNoArgMethod(final EntityBuildItem entity) {
-
-		final var method = entity.method();
-		final var parameters = method.parametersCount();
-
-		return parameters == 0;
-	}
-
-	/**
-	 * Tells whether the method is not private. ArC refuses to create an invoker for a private
-	 * method.
-	 *
-	 * @param entity the method entity
-	 * @return True when the method is not private
-	 */
-	private static boolean isAccessible(final EntityBuildItem entity) {
-
-		final var method = entity.method();
-		final var flags = method.flags();
-		final var hidden = Modifier.isPrivate(flags);
-
-		return !hidden;
 	}
 
 	private static boolean hasPeriod(final IndexView index, final EntityBuildItem entity) {

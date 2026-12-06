@@ -52,7 +52,8 @@ public final class DevUiMessages {
 	 * @param min lowest accepted value of a number, {@code null} otherwise
 	 * @param max highest accepted value of a number, {@code null} otherwise
 	 * @param step step of a number, {@code null} otherwise
-	 * @param every period of a sampling sensor, {@code null} for a field
+	 * @param every period of a sampling sensor, {@code null} for a field and a computed sensor
+	 * @param computed whether the framework calculates the value from other entities
 	 * @param value current value, {@code null} when there is no value yet
 	 * @param overridden whether the value is overridden
 	 */
@@ -69,6 +70,7 @@ public final class DevUiMessages {
 		Double max,
 		Double step,
 		String every,
+		boolean computed,
 		Object value,
 		boolean overridden) {}
 

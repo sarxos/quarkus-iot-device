@@ -60,7 +60,7 @@ public class SensorSampler {
 	/**
 	 * States of the sensor methods. Set once at startup, read on every tick.
 	 */
-	private volatile List<Registered> registered = List.of();
+	private volatile List<RegisteredSensor> registered = List.of();
 
 	/**
 	 * Creates and registers the states of all sensor methods. They have no value until the first
@@ -89,7 +89,7 @@ public class SensorSampler {
 			.forEach(SensorSampler::sample);
 	}
 
-	private Registered register(final SamplingSensor sensor) {
+	private RegisteredSensor register(final SamplingSensor sensor) {
 
 		final var address = sensor.address();
 		final var descriptor = model.entity(address);
@@ -99,14 +99,14 @@ public class SensorSampler {
 
 		registry.register(state);
 
-		return new Registered(state, every, invoker);
+		return new RegisteredSensor(state, every, invoker);
 	}
 
 	/**
 	 * Tells whether a sensor method is due. The first tick after start calls all methods, so Home
 	 * Assistant gets the values without waiting a full period.
 	 */
-	private static boolean isDue(final Registered sensor, final Tick tick) {
+	private static boolean isDue(final RegisteredSensor sensor, final Tick tick) {
 
 		final var first = tick.sequence() == 1;
 
@@ -121,7 +121,7 @@ public class SensorSampler {
 	 * Calls one sensor method and sets its result. A failed call keeps the last value, so one
 	 * broken sensor does not stop the others.
 	 */
-	private static void sample(final Registered sensor) {
+	private static void sample(final RegisteredSensor sensor) {
 
 		final var state = sensor.state();
 		final var invoker = sensor.invoker();
@@ -144,5 +144,5 @@ public class SensorSampler {
 	 * @param every period between calls
 	 * @param invoker calls the sensor method
 	 */
-	private record Registered(EntityState<Object> state, Duration every, Invoker<Object, Object> invoker) {}
+	private record RegisteredSensor(EntityState<Object> state, Duration every, Invoker<Object, Object> invoker) {}
 }
