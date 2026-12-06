@@ -5,15 +5,17 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.github.sarxos</groupId>
-    <artifactId>quarkus-home-assistant</artifactId>
+    <artifactId>quarkus-home-assistant-parent</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <modules>
-        <module>ha-core</module>
-        <module>ha-testkit</module>
-        <module>ha-beczkochron</module>
-        <module>ha-examples</module>
+        <module>runtime</module>
+        <module>dev</module>
+        <module>deployment</module>
+        <module>testkit</module>
+        <module>examples</module>
+        <module>apps/beczkochron</module>
     </modules>
 
     <properties>
@@ -34,22 +36,22 @@
             </dependency>
             <dependency>
                 <groupId>com.github.sarxos</groupId>
-                <artifactId>ha-core</artifactId>
+                <artifactId>quarkus-home-assistant</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.github.sarxos</groupId>
-                <artifactId>ha-core-dev</artifactId>
+                <artifactId>quarkus-home-assistant-dev</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.github.sarxos</groupId>
-                <artifactId>ha-core-deployment</artifactId>
+                <artifactId>quarkus-home-assistant-deployment</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.github.sarxos</groupId>
-                <artifactId>ha-testkit</artifactId>
+                <artifactId>quarkus-home-assistant-testkit</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

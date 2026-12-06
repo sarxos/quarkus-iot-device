@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Beczkochron</title>
+  <style>
+    :root {
+      --bg:          #0f0f1a;
+      --surface:     #1a1a2e;
+      --surface2:    #16213e;
+      --border:      #2a2a4a;
+      --water:       #1a73e8;
+      --water-dark:  #0d47a1;
+      --pump-on:     #e53935;
+      --pump-off:    #37474f;
+      --success:     #43a047;
+      --warning:     #fb8c00;
+      --text:        #e0e0e0;
+      --text-dim:    #78909c;
+      --radius:      12px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      padding: 1.25rem;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.25rem;
+    }
+    h1 { font-size: 1.5rem; font-weight: 700; }
+    h2 { font-size: 0.72rem; font-weight: 600; text-transform: uppercase;
+         letter-spacing: .1em; color: var(--text-dim); margin-bottom: .9rem; }
+
+    .ws-badge {
+      display: flex; align-items: center; gap: .45rem;
+      font-size: .8rem; color: var(--text-dim);
+    }
+    .ws-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #e53935; transition: background .3s;
+    }
+    .ws-dot.ok { background: var(--success); }
+
+    /* Layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      grid-template-rows: auto auto;
+      gap: 1rem;
+      max-width: 860px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.25rem;
+    }
+
+    /* Tank (spans both rows) */
+    .tank-card {
+      grid-row: 1 / 3;
+      display: flex; flex-direction: column; align-items: center; gap: .9rem;
+    }
+
+    .tank-outer {
+      position: relative;
+      width: 80px; height: 200px;
+    }
+
+    .tank-body {
+      width: 100%; height: 100%;
+      border: 2px solid #3a3a6a;
+      border-radius: 4px 4px 8px 8px;
+      overflow: hidden;
+      position: relative;
+      background: var(--surface2);
+    }
+
+    .tank-fill {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: linear-gradient(to top, var(--water-dark), var(--water));
+      transition: height .7s ease;
+    }
+    .tank-fill.pumping {
+      background: linear-gradient(to top, #b71c1c, var(--pump-on));
+    }
+
+    /* threshold marker lines, positioned from bottom */
+    .t-line {
+      position: absolute; left: -6px; right: -6px;
+      height: 2px; pointer-events: none;
+    }
+    .t-upper { background: var(--pump-on); }
+    .t-lower { background: var(--success); }
+
+    .t-label {
+      position: absolute; right: -42px;
+      font-size: .6rem; color: var(--text-dim);
+      transform: translateY(-50%); white-space: nowrap;
+    }
+
+    .tank-reading {
+      text-align: center;
+    }
+    .tank-value { font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .tank-unit  { font-size: .8rem; color: var(--text-dim); }
+
+    /* manual slider */
+    .manual-row {
+      display: flex; align-items: center; gap: .4rem;
+      font-size: .82rem; cursor: pointer; user-select: none;
+    }
+    input[type="range"] {
+      width: 100%; accent-color: var(--water);
+    }
+    input[type="range"]:disabled { opacity: .35; cursor: not-allowed; }
+    .slider-val { font-size: .78rem; color: var(--text-dim); text-align: center; }
+
+    /* Pump card */
+    .pump-indicator { display: flex; align-items: center; gap: .65rem; margin-bottom: .85rem; }
+    .pump-led {
+      width: 13px; height: 13px; border-radius: 50%;
+      background: var(--pump-off); transition: background .3s, box-shadow .3s;
+      flex-shrink: 0;
+    }
+    .pump-led.on { background: var(--success); box-shadow: 0 0 10px var(--success); }
+    .pump-name { font-size: .95rem; font-weight: 600; }
+    .pump-alarm {
+      display: none; margin-bottom: .85rem; padding: .45rem .6rem;
+      border-radius: 8px; background: rgba(229, 57, 53, .15);
+      color: var(--pump-on); font-size: .8rem; font-weight: 600;
+    }
+    .pump-alarm.on { display: block; }
+
+    .btn {
+      width: 100%; padding: .55rem;
+      border: none; border-radius: 8px;
+      font-size: .88rem; font-weight: 600; cursor: pointer;
+      transition: opacity .15s, transform .1s;
+      background: var(--surface2); color: var(--text);
+    }
+    .btn:hover  { opacity: .82; }
+    .btn:active { transform: scale(.97); }
+    .btn.danger { background: var(--pump-on); }
+    .btn.primary { background: var(--water); }
+
+    /* Params card */
+    .params-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: .65rem;
+      margin-bottom: .85rem;
+    }
+    .field { display: flex; flex-direction: column; gap: .22rem; }
+    .field label { font-size: .72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; }
+    .field input {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 6px; color: var(--text);
+      padding: .42rem .55rem; font-size: .9rem;
+    }
+    .field input:focus { outline: none; border-color: var(--water); }
+
+    /* Log */
+    .log-wrap { margin-top: 1rem; max-width: 860px; }
+    .log-list {
+      list-style: none;
+      display: flex; flex-direction: column; gap: .28rem;
+      max-height: 150px; overflow-y: auto;
+    }
+    .log-list li {
+      font-size: .76rem; font-family: monospace; color: var(--text-dim);
+      border-left: 2px solid var(--border); padding-left: .5rem;
+    }
+    .log-list li.ev-pump { border-color: var(--warning); }
+    .log-list li.ev-ws   { border-color: var(--water); }
+    .log-list li.ev-auto { border-color: #ab47bc; }
+    .log-list li.ev-err  { border-color: var(--pump-on); color: var(--pump-on); }
+
+    @media (max-width: 600px) {
+      .layout { grid-template-columns: 1fr; }
+      .tank-card { grid-row: auto; }
+      .params-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Beczkochron</h1>
+  <div class="ws-badge">
+    <span class="ws-dot" id="ws-dot"></span>
+    <span id="ws-label">Łączenie...</span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- Tank -->
+  <div class="card tank-card">
+    <div class="tank-outer">
+      <div class="tank-body">
+        <div class="tank-fill" id="tank-fill"></div>
+        <div class="t-line t-upper" id="t-upper">
+          <span class="t-label" id="lbl-upper">80 cm</span>
+        </div>
+        <div class="t-line t-lower" id="t-lower">
+          <span class="t-label" id="lbl-lower">20 cm</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tank-reading">
+      <div class="tank-value" id="level-val">--</div>
+      <div class="tank-unit">cm</div>
+    </div>
+
+    <label class="manual-row">
+      <input type="checkbox" id="manual-chk"> Ręczna symulacja
+    </label>
+    <input type="range" id="level-slider" min="0" max="100" step="0.5" value="50" disabled>
+    <div class="slider-val" id="slider-val">50.0 cm</div>
+  </div>
+
+  <!-- Pump -->
+  <div class="card">
+    <h2>Pompa</h2>
+    <div class="pump-indicator">
+      <div class="pump-led" id="pump-led"></div>
+      <span class="pump-name" id="pump-name">WYŁĄCZONA</span>
+    </div>
+    <div class="pump-alarm" id="pump-alarm">AWARIA: przekroczony maksymalny czas pracy. Pompa zablokowana do spadku poziomu poniżej dolnego progu.</div>
+    <button class="btn" id="pump-btn">Włącz / Wyłącz pompę</button>
+  </div>
+
+  <!-- Params -->
+  <div class="card">
+    <h2>Parametry</h2>
+    <div class="params-grid">
+      <div class="field">
+        <label>Górny poziom (cm)</label>
+        <input type="number" id="in-upper" min="0" max="200">
+      </div>
+      <div class="field">
+        <label>Dolny poziom (cm)</label>
+        <input type="number" id="in-lower" min="0" max="200">
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label>Max czas pompy (s)</label>
+        <input type="number" id="in-maxtime" min="1" max="3600">
+      </div>
+    </div>
+    <button class="btn primary" id="apply-btn">Zastosuj</button>
+  </div>
+
+</div>
+
+<!-- Log -->
+<div class="card log-wrap">
+  <h2>Zdarzenia</h2>
+  <ul class="log-list" id="log"></ul>
+</div>
+
+<script>
+  'use strict';
+
+  // Protocol of /ws/device (DeviceSocket of the Home Assistant extension):
+  //   server -> client  {"type":"snapshot","devices":[{"id","name","entities":[{"id","kind","value","overridden",..}]}]}
+  //   server -> client  {"type":"changed","device","entity","value","overridden","source"}
+  //   server -> client  {"type":"rejected","device","entity","reason","value"}
+  //   client -> server  {"entity":"pump","value":"ON"}
+  // Manual simulation overrides the read-only liquid_level sensor (ha.overrides.enabled=true);
+  // an empty value removes the override.
+
+  const $ = id => document.getElementById(id);
+  let ws = null;
+  const values = {};       // entity id -> value
+  const overridden = {};   // entity id -> boolean
+
+  // WebSocket
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws/device`);
+
+    ws.onopen  = () => { setWs(true);  addLog('Połączono z urządzeniem', 'ev-ws'); };
+    ws.onclose = () => { setWs(false); addLog('Utracono połączenie - ponowna próba za 3 s', 'ev-ws'); setTimeout(connect, 3000); };
+    ws.onerror = () => ws.close();
+    ws.onmessage = e => {
+      let msg;
+      try { msg = JSON.parse(e.data); } catch { return; }
+      switch (msg.type) {
+        case 'snapshot':
+          msg.devices.forEach(d => d.entities.forEach(en => {
+            values[en.id] = en.value;
+            overridden[en.id] = en.overridden;
+          }));
+          break;
+        case 'changed':
+          values[msg.entity] = msg.value;
+          overridden[msg.entity] = msg.overridden;
+          if (msg.entity === 'pump')
+            addLog(`Pompa -> ${msg.value ? 'ZAŁĄCZONA' : 'WYŁĄCZONA'} (${msg.source})`, 'ev-pump');
+          if (msg.entity === 'pump_tripped' && msg.value)
+            addLog('AWARIA pompy: przekroczony maksymalny czas pracy', 'ev-err');
+          break;
+        case 'rejected':
+          values[msg.entity] = msg.value;
+          addLog(`Odrzucono ${msg.entity}: ${msg.reason}`, 'ev-err');
+          break;
+      }
+      render();
+    };
+  }
+
+  function send(entity, value) {
+    if (ws?.readyState === WebSocket.OPEN)
+      ws.send(JSON.stringify({ entity, value: value === null ? '' : String(value) }));
+  }
+
+  // Render
+  function render() {
+    const level  = values.liquid_level;
+    const pumpOn = values.pump === true;
+    const upper  = values.upper_level;
+    const lower  = values.lower_level;
+    const manual = overridden.liquid_level === true;
+
+    // Level gauge
+    if (typeof level === 'number') {
+      $('level-val').textContent  = level.toFixed(1);
+      $('tank-fill').style.height = `${Math.min(100, Math.max(0, level))}%`;
+    }
+    $('tank-fill').classList.toggle('pumping', pumpOn);
+
+    // Threshold lines (positioned from bottom as percentage)
+    if (upper !== undefined) { $('t-upper').style.bottom = `${upper}%`; $('lbl-upper').textContent = `${upper} cm`; }
+    if (lower !== undefined) { $('t-lower').style.bottom = `${lower}%`; $('lbl-lower').textContent = `${lower} cm`; }
+
+    // Pump status
+    $('pump-led').classList.toggle('on', pumpOn);
+    $('pump-name').textContent = pumpOn ? 'ZAŁĄCZONA' : 'WYŁĄCZONA';
+    $('pump-btn').classList.toggle('danger', pumpOn);
+    $('pump-alarm').classList.toggle('on', values.pump_tripped === true);
+
+    // Manual simulation
+    $('manual-chk').checked    = manual;
+    $('level-slider').disabled = !manual;
+    if (!manual && typeof level === 'number') {
+      $('level-slider').value     = level;
+      $('slider-val').textContent = `${level.toFixed(1)} cm`;
+    }
+
+    // Param inputs (skip if the user is currently editing them)
+    if (document.activeElement !== $('in-upper'))   $('in-upper').value   = upper ?? '';
+    if (document.activeElement !== $('in-lower'))   $('in-lower').value   = lower ?? '';
+    if (document.activeElement !== $('in-maxtime')) $('in-maxtime').value = values.max_pump_time ?? '';
+  }
+
+  // Controls
+  $('pump-btn').onclick = () => {
+    const next = values.pump === true ? 'OFF' : 'ON';
+    addLog(`Ręczna zmiana pompy -> ${next}`, 'ev-pump');
+    send('pump', next);
+  };
+
+  $('manual-chk').onchange = e => {
+    if (e.target.checked) {
+      const v = parseFloat($('level-slider').value);
+      addLog(`Ręczny poziom: ${v.toFixed(1)} cm`, 'ev-auto');
+      send('liquid_level', v);
+    } else {
+      addLog('Automatyczna symulacja wznowiona', 'ev-auto');
+      send('liquid_level', null);
+    }
+  };
+
+  $('level-slider').oninput = e => {
+    const v = parseFloat(e.target.value);
+    $('slider-val').textContent = `${v.toFixed(1)} cm`;
+    send('liquid_level', v);
+  };
+
+  $('apply-btn').onclick = () => {
+    const upper   = $('in-upper').value;
+    const lower   = $('in-lower').value;
+    const maxtime = $('in-maxtime').value;
+    if (upper)   send('upper_level',   upper);
+    if (lower)   send('lower_level',   lower);
+    if (maxtime) send('max_pump_time', maxtime);
+    addLog(`Parametry: górny=${upper} cm  dolny=${lower} cm  max=${maxtime} s`);
+  };
+
+  // Helpers
+  function setWs(ok) {
+    $('ws-dot').classList.toggle('ok', ok);
+    $('ws-label').textContent = ok ? 'Połączono' : 'Rozłączono';
+  }
+
+  function addLog(msg, cls = '') {
+    const li  = document.createElement('li');
+    const now = new Date().toLocaleTimeString('pl-PL');
+    li.textContent = `${now}  ${msg}`;
+    if (cls) li.className = cls;
+    const list = $('log');
+    list.prepend(li);
+    while (list.children.length > 25) list.removeChild(list.lastChild);
+  }
+
+  connect();
+</script>
+</body>
+</html>
