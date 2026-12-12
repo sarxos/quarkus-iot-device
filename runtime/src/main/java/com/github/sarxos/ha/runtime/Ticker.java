@@ -24,17 +24,35 @@ import jakarta.inject.Singleton;
 @Singleton
 public class Ticker {
 
+	/**
+	 * Number of the last tick. The first tick gets 1. The scheduler thread and a direct call of
+	 * {@link #fire()} (for example from a test) can change it. Each change is under the registry
+	 * lock, and the atomic type makes the number safe to read on each thread.
+	 */
 	private final AtomicLong sequence = new AtomicLong();
 
+	/**
+	 * Sends the ticks to all observers of {@link Tick}, for example the sampling sensors.
+	 */
 	@Inject
 	Event<Tick> ticks;
 
+	/**
+	 * Gives the time of the tick.
+	 */
 	@Inject
 	TimeService time;
 
+	/**
+	 * Gives the lock. Each tick runs in one registry transaction, so it never mixes with commands
+	 * or value changes, and the computed sensors are computed once at the end of the tick.
+	 */
 	@Inject
 	DeviceRegistry registry;
 
+	/**
+	 * Gives the tick period, which goes into each tick.
+	 */
 	@Inject
 	HaConfig config;
 
@@ -54,9 +72,12 @@ public class Ticker {
 	 * Fires the next tick now, under the registry lock.
 	 */
 	public void fire() {
-		registry.atomically(this::fireNext);
+		registry.transaction(this::fireNext);
 	}
 
+	/**
+	 * Makes the next tick and sends it to the observers. Runs inside the registry transaction.
+	 */
 	private void fireNext() {
 
 		final var at = time.now();
@@ -77,19 +98,44 @@ public class Ticker {
 	@Singleton
 	public static class Disabled implements Scheduled.SkipPredicate {
 
+		/**
+		 * True after the last startup observer ran, false again at shutdown. Volatile, because the
+		 * startup thread writes it and the scheduler thread reads it.
+		 */
 		private volatile boolean running;
 
+		/**
+		 * Tells if ticks are enabled. The test kit disables them, so tests fire ticks by hand.
+		 */
 		@Inject
 		HaConfig config;
 
+		/**
+		 * Lets the ticks run. Priority {@code Integer.MAX_VALUE} makes this observer the last at
+		 * startup.
+		 *
+		 * @param event the startup event
+		 */
 		void onStart(@Observes @Priority(Integer.MAX_VALUE) final StartupEvent event) {
 			running = true;
 		}
 
+		/**
+		 * Stops the ticks before other beans shut down. Priority {@code 0} makes this observer run
+		 * before the observers with the default priority.
+		 *
+		 * @param event the shutdown event
+		 */
 		void onStop(@Observes @Priority(0) final ShutdownEvent event) {
 			running = false;
 		}
 
+		/**
+		 * Tells the scheduler to skip the tick.
+		 *
+		 * @param execution the scheduled execution
+		 * @return True when the application does not run or ticks are disabled
+		 */
 		@Override
 		public boolean test(final ScheduledExecution execution) {
 
@@ -100,6 +146,11 @@ public class Ticker {
 			return !tickEnabled();
 		}
 
+		/**
+		 * Reads from the configuration if ticks are enabled.
+		 *
+		 * @return True when ticks are enabled
+		 */
 		private boolean tickEnabled() {
 			return config
 				.tick()

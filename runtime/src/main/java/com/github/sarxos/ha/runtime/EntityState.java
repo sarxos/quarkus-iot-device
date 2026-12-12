@@ -16,6 +16,9 @@ import com.github.sarxos.ha.api.TimeService;
  * <p>
  * A read-only entity can be overridden (simulation). While overridden, {@link #get()} returns the
  * override, and values set by the application are kept aside without firing events.
+ * <p>
+ * Each {@link #get()} is recorded by {@link ReadTracker}, so a computed sensor knows what it reads.
+ * Internal reads use {@link #effective()} and record nothing.
  *
  * @author Bartosz Firyn (sarxos)
  * @param <T> type of the entity value
@@ -73,11 +76,9 @@ public final class EntityState<T> implements State<T> {
 	@Override
 	public T get() {
 
-		if (overridden) {
-			return override;
-		}
+		ReadTracker.record(this);
 
-		return value;
+		return effective();
 	}
 
 	@Override
@@ -107,7 +108,7 @@ public final class EntityState<T> implements State<T> {
 	 * @param source who sets the value
 	 */
 	public void update(final T newValue, final String source) {
-		registry.atomically(() -> assignAndFire(newValue, source));
+		registry.transaction(() -> assignAndFire(newValue, source));
 	}
 
 	/**
@@ -129,7 +130,7 @@ public final class EntityState<T> implements State<T> {
 	 */
 	@SuppressWarnings("unchecked")
 	public void overrideRaw(final Object newValue, final String source) {
-		registry.atomically(() -> overrideAndFire((T) newValue, source));
+		registry.transaction(() -> overrideAndFire((T) newValue, source));
 	}
 
 	/**
@@ -138,7 +139,7 @@ public final class EntityState<T> implements State<T> {
 	 * @param source who removes the override
 	 */
 	public void clearOverride(final String source) {
-		registry.atomically(() -> clearOverrideAndFire(source));
+		registry.transaction(() -> clearOverrideAndFire(source));
 	}
 
 	/**
@@ -162,9 +163,23 @@ public final class EntityState<T> implements State<T> {
 		fireIfChanged((T) oldValue, source);
 	}
 
+	/**
+	 * Returns the value seen by the application, without recording a read.
+	 *
+	 * @return The override while overridden, otherwise the value
+	 */
+	private T effective() {
+
+		if (overridden) {
+			return override;
+		}
+
+		return value;
+	}
+
 	private void assignAndFire(final T newValue, final String source) {
 
-		final var oldValue = get();
+		final var oldValue = effective();
 
 		this.value = newValue;
 
@@ -173,7 +188,7 @@ public final class EntityState<T> implements State<T> {
 
 	private void overrideAndFire(final T newValue, final String source) {
 
-		final var oldValue = get();
+		final var oldValue = effective();
 
 		this.override = newValue;
 		this.overridden = true;
@@ -183,7 +198,7 @@ public final class EntityState<T> implements State<T> {
 
 	private void clearOverrideAndFire(final String source) {
 
-		final var oldValue = get();
+		final var oldValue = effective();
 
 		this.override = null;
 		this.overridden = false;
@@ -193,13 +208,15 @@ public final class EntityState<T> implements State<T> {
 
 	private void fireIfChanged(final T oldValue, final String source) {
 
-		final var newValue = get();
+		final var newValue = effective();
 
 		if (Objects.equals(oldValue, newValue)) {
 			return;
 		}
 
 		changedAt = time.now();
+
+		registry.changed(this);
 
 		final var deviceId = descriptor
 			.device()
@@ -211,6 +228,6 @@ public final class EntityState<T> implements State<T> {
 
 	@Override
 	public String toString() {
-		return address() + "=" + Values.format(get());
+		return address() + "=" + Values.format(effective());
 	}
 }

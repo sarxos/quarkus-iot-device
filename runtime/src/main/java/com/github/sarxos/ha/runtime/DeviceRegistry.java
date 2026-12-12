@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.apache.commons.lang3.Range;
 import org.apache.commons.lang3.concurrent.locks.LockingVisitors;
@@ -57,6 +58,17 @@ public class DeviceRegistry {
 
 	private final ReentrantLockVisitor<Model> model = LockingVisitors.reentrantLockVisitor(new Model());
 
+	/**
+	 * Dependencies of computed sensors. Accessed only under the registry lock.
+	 */
+	private final DependencyGraph graph = new DependencyGraph();
+
+	/**
+	 * How many transactions are open on the thread that holds the lock. Zero when no transaction
+	 * is open. Accessed only under the registry lock.
+	 */
+	private int depth;
+
 	@Inject
 	Validator validator;
 
@@ -64,12 +76,17 @@ public class DeviceRegistry {
 	HaConfig config;
 
 	/**
-	 * Runs the action under the registry lock. Ticks, commands and value changes never interleave.
+	 * Runs the action as one transaction under the registry lock. Ticks, commands and value changes
+	 * never interleave. All writes in the action are grouped - when the outermost transaction ends,
+	 * each computed sensor that read a changed entity is computed again, but only once.
 	 *
 	 * @param action the action to run
 	 */
-	public void atomically(final Runnable action) {
-		model.acceptWriteLocked(m -> action.run());
+	public void transaction(final Runnable action) {
+		write(m -> {
+			action.run();
+			return null;
+		});
 	}
 
 	/**
@@ -120,7 +137,7 @@ public class DeviceRegistry {
 	 */
 	public CommandResult command(final EntityAddress address, final String raw, final String source) {
 
-		final var result = model.applyWriteLocked(m -> dispatch(address, raw, source));
+		final var result = write(m -> dispatch(address, raw, source));
 
 		if (result instanceof CommandResult.Rejected rejected) {
 			Log.warnf("Command %s=%s from %s rejected: %s", address, raw, source, rejected.reason());
@@ -137,7 +154,7 @@ public class DeviceRegistry {
 	 * @return Accepted or rejected with a reason
 	 */
 	public CommandResult restore(final EntityAddress address, final String raw) {
-		return model.applyWriteLocked(m -> restoreValue(address, raw));
+		return write(m -> restoreValue(address, raw));
 	}
 
 	/**
@@ -148,9 +165,78 @@ public class DeviceRegistry {
 	 */
 	void register(final EntityState<?> state) {
 
-		model.acceptWriteLocked(m -> m.add(state));
+		write(m -> {
+			m.add(state);
+			return null;
+		});
 
 		Log.debugf("Registered entity %s (%s)", state.address(), state.descriptor().kind());
+	}
+
+	/**
+	 * Adds a computed sensor. It is computed for the first time at the end of the outermost
+	 * transaction, and again after each change of an entity it reads.
+	 *
+	 * @param sensor the registered state of the computed sensor
+	 * @param evaluation computes the sensor and sets its value
+	 */
+	void compute(final EntityState<?> sensor, final DependencyGraph.Evaluation evaluation) {
+		write(m -> {
+			graph.add(sensor, evaluation);
+			return null;
+		});
+	}
+
+	/**
+	 * Marks dirty the computed sensors that read the entity. Called by the entity when its
+	 * effective value changes, always under the registry lock.
+	 *
+	 * @param state the entity whose value changed
+	 */
+	void changed(final EntityState<?> state) {
+		graph.changed(state);
+	}
+
+	/**
+	 * Runs a transaction under the registry lock. Transactions can be nested. Only the outermost
+	 * one computes the dirty sensors, when its action ends without an exception. The computation
+	 * runs as a nested transaction, so the values it sets do not start a second computation.
+	 * Sensors that become dirty during the computation are computed in the next round.
+	 *
+	 * @param <R> type of the result
+	 * @param action the action to run on the model
+	 * @return The result of the action
+	 */
+	private <R> R write(final Function<Model, R> action) {
+		return model.applyWriteLocked(m -> {
+
+			final var outermost = depth == 0;
+
+			depth++;
+
+			try {
+
+				final var result = action.apply(m);
+
+				if (outermost) {
+					settle();
+				}
+
+				return result;
+
+			} finally {
+				depth--;
+			}
+		});
+	}
+
+	/**
+	 * Computes the dirty sensors until nothing is dirty.
+	 */
+	private void settle() {
+		while (!graph.isSettled()) {
+			graph.recompute();
+		}
 	}
 
 	/**
@@ -159,7 +245,7 @@ public class DeviceRegistry {
 	 * @param event the startup event
 	 */
 	void validateOnStart(@Observes @Priority(VALIDATION_PRIORITY) final StartupEvent event) {
-		atomically(this::validateDevices);
+		transaction(this::validateDevices);
 	}
 
 	private void validateDevices() {
