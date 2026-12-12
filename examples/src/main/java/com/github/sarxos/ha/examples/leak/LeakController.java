@@ -1,5 +1,7 @@
 package com.github.sarxos.ha.examples.leak;
 
+import static com.github.sarxos.ha.examples.leak.LeakGuardMeta.Entities.LEAK;
+
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.Entity;
 import com.github.sarxos.ha.api.Tick;
@@ -41,7 +43,7 @@ public class LeakController {
 	 *
 	 * @param change the change of the {@code leak} entity
 	 */
-	void onLeak(@Observes @Entity("leak") final Changed<Boolean> change) {
+	void onLeak(@Observes @Entity(LEAK) final Changed<Boolean> change) {
 
 		final var leaking = change.newValue();
 

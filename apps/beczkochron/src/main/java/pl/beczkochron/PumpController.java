@@ -1,5 +1,8 @@
 package pl.beczkochron;
 
+import static pl.beczkochron.BeczkochronMeta.Entities.PUMP;
+import static pl.beczkochron.BeczkochronMeta.Entities.PUMP_TRIPPED;
+
 import java.time.Duration;
 import java.util.Set;
 
@@ -26,7 +29,7 @@ public class PumpController {
 	/**
 	 * Entities written by this controller. Their changes are not inputs.
 	 */
-	private static final Set<String> OUTPUTS = Set.of("pump", "pump_tripped");
+	private static final Set<String> OUTPUTS = Set.of(PUMP, PUMP_TRIPPED);
 
 	@Inject
 	Beczkochron device;
@@ -36,7 +39,7 @@ public class PumpController {
 
 	private Pump pump = new Pump.Off();
 
-	void onPumpCommand(@Observes @Entity("pump") final Changed<Boolean> change) {
+	void onPumpCommand(@Observes @Entity(PUMP) final Changed<Boolean> change) {
 		if (change.external()) {
 			apply(PumpLogic.command(pump, change.newValue(), inputs()));
 		}

@@ -1,5 +1,7 @@
 package com.github.sarxos.ha.examples.monitor;
 
+import static com.github.sarxos.ha.examples.monitor.SystemMonitorMeta.Entities.FREE_MEMORY;
+import static com.github.sarxos.ha.examples.monitor.SystemMonitorMeta.Entities.UPTIME;
 import static com.github.sarxos.ha.examples.monitor.SystemSampler.MEMORY_INTERVAL;
 import static java.time.Duration.ofSeconds;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,11 +29,11 @@ class SystemMonitorTest {
 
 		probe.tick();
 
-		final long before = probe.get("uptime");
+		final long before = probe.get(UPTIME);
 
 		probe
 			.advance(ofSeconds(10))
-			.expect("uptime", before + 10);
+			.expect(UPTIME, before + 10);
 	}
 
 	@Test
@@ -39,7 +41,7 @@ class SystemMonitorTest {
 
 		probe.advance(MEMORY_INTERVAL);
 
-		final Long freeMemory = probe.get("free_memory");
+		final Long freeMemory = probe.get(FREE_MEMORY);
 
 		assertThat(freeMemory).isPositive();
 	}

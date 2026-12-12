@@ -1,5 +1,12 @@
 package com.github.sarxos.ha.examples.thermostat;
 
+import static com.github.sarxos.ha.examples.thermostat.ThermostatMeta.Entities.COMFORT_TEMPERATURE;
+import static com.github.sarxos.ha.examples.thermostat.ThermostatMeta.Entities.ECO_MODE;
+import static com.github.sarxos.ha.examples.thermostat.ThermostatMeta.Entities.ECO_TEMPERATURE;
+import static com.github.sarxos.ha.examples.thermostat.ThermostatMeta.Entities.HEATING;
+import static com.github.sarxos.ha.examples.thermostat.ThermostatMeta.Entities.HYSTERESIS;
+import static com.github.sarxos.ha.examples.thermostat.ThermostatMeta.Entities.TEMPERATURE;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,65 +30,65 @@ class ThermostatTest {
 	@BeforeEach
 	void reset() {
 		probe
-			.accept("comfort_temperature", "21")
-			.accept("eco_temperature", "17")
-			.accept("hysteresis", "0.5")
-			.accept("eco_mode", "OFF")
-			.hold("temperature", 25.0)
-			.expect("heating", false);
+			.accept(COMFORT_TEMPERATURE, "21")
+			.accept(ECO_TEMPERATURE, "17")
+			.accept(HYSTERESIS, "0.5")
+			.accept(ECO_MODE, "OFF")
+			.hold(TEMPERATURE, 25.0)
+			.expect(HEATING, false);
 	}
 
 	@AfterEach
 	void releaseSensor() {
-		probe.release("temperature");
+		probe.release(TEMPERATURE);
 	}
 
 	@Test
 	void test_heatsBelowDeadBandAndStopsAboveIt() {
 		probe
-			.hold("temperature", 20.0)
-			.expect("heating", true)
-			.hold("temperature", 21.0)
-			.expect("heating", true)
-			.hold("temperature", 21.5)
-			.expect("heating", false)
-			.hold("temperature", 21.0)
-			.expect("heating", false);
+			.hold(TEMPERATURE, 20.0)
+			.expect(HEATING, true)
+			.hold(TEMPERATURE, 21.0)
+			.expect(HEATING, true)
+			.hold(TEMPERATURE, 21.5)
+			.expect(HEATING, false)
+			.hold(TEMPERATURE, 21.0)
+			.expect(HEATING, false);
 	}
 
 	@Test
 	void test_ecoModeSwitchesToEcoSetpoint() {
 		probe
-			.hold("temperature", 20.0)
-			.expect("heating", true)
-			.accept("eco_mode", "ON")
-			.expect("heating", false)
-			.hold("temperature", 16.5)
-			.expect("heating", true);
+			.hold(TEMPERATURE, 20.0)
+			.expect(HEATING, true)
+			.accept(ECO_MODE, "ON")
+			.expect(HEATING, false)
+			.hold(TEMPERATURE, 16.5)
+			.expect(HEATING, true);
 	}
 
 	@Test
 	void test_newSetpointTakesEffectImmediately() {
 		probe
-			.hold("temperature", 21.0)
-			.expect("heating", false)
-			.accept("comfort_temperature", "23")
-			.expect("heating", true);
+			.hold(TEMPERATURE, 21.0)
+			.expect(HEATING, false)
+			.accept(COMFORT_TEMPERATURE, "23")
+			.expect(HEATING, true);
 	}
 
 	@Test
 	void test_rejectsEcoNotBelowComfort() {
 		probe
-			.reject("eco_temperature", "22")
-			.expect("eco_temperature", 17.0)
-			.reject("comfort_temperature", "17")
-			.expect("comfort_temperature", 21.0);
+			.reject(ECO_TEMPERATURE, "22")
+			.expect(ECO_TEMPERATURE, 17.0)
+			.reject(COMFORT_TEMPERATURE, "17")
+			.expect(COMFORT_TEMPERATURE, 21.0);
 	}
 
 	@Test
 	void test_rejectsCommandsToHeatingIndicator() {
 		probe
-			.reject("heating", "ON")
-			.expect("heating", false);
+			.reject(HEATING, "ON")
+			.expect(HEATING, false);
 	}
 }

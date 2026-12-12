@@ -1,5 +1,7 @@
 package com.github.sarxos.ha.examples.thermostat;
 
+import static com.github.sarxos.ha.examples.thermostat.ThermostatMeta.Entities.HEATING;
+
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.Entity;
 
@@ -25,7 +27,7 @@ public class ThermostatController {
 	/**
 	 * The only entity this controller writes. Its changes are not inputs.
 	 */
-	private static final String OUTPUT = "heating";
+	private static final String OUTPUT = HEATING;
 
 	@Inject
 	Thermostat device;

@@ -2,6 +2,9 @@ package com.github.sarxos.ha.examples.greenhouse;
 
 import static com.github.sarxos.ha.examples.greenhouse.AirThermometerSim.AMPLITUDE;
 import static com.github.sarxos.ha.examples.greenhouse.AirThermometerSim.AVERAGE;
+import static com.github.sarxos.ha.examples.greenhouse.GreenhouseMeta.Entities.AIR_TEMPERATURE;
+import static com.github.sarxos.ha.examples.greenhouse.GreenhouseMeta.Entities.FAN;
+import static com.github.sarxos.ha.examples.greenhouse.GreenhouseMeta.Entities.MAX_TEMPERATURE;
 import static java.time.Duration.ofSeconds;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,24 +32,24 @@ class GreenhouseTest {
 	@BeforeEach
 	void reset() {
 		probe
-			.accept("max_temperature", "28")
-			.hold("air_temperature", 20.0)
-			.expect("fan", false);
+			.accept(MAX_TEMPERATURE, "28")
+			.hold(AIR_TEMPERATURE, 20.0)
+			.expect(FAN, false);
 	}
 
 	@AfterEach
 	void releaseSensor() {
-		probe.release("air_temperature");
+		probe.release(AIR_TEMPERATURE);
 	}
 
 	@Test
 	void test_readsThermometerEvery30Seconds() {
 
 		probe
-			.release("air_temperature")
+			.release(AIR_TEMPERATURE)
 			.advance(ofSeconds(30));
 
-		final Double temperature = probe.get("air_temperature");
+		final Double temperature = probe.get(AIR_TEMPERATURE);
 
 		assertThat(temperature).isBetween(AVERAGE - AMPLITUDE, AVERAGE + AMPLITUDE);
 	}
@@ -54,18 +57,18 @@ class GreenhouseTest {
 	@Test
 	void test_runsFanAboveMaxTemperature() {
 		probe
-			.hold("air_temperature", 28.5)
-			.expect("fan", true)
-			.hold("air_temperature", 28.0)
-			.expect("fan", false);
+			.hold(AIR_TEMPERATURE, 28.5)
+			.expect(FAN, true)
+			.hold(AIR_TEMPERATURE, 28.0)
+			.expect(FAN, false);
 	}
 
 	@Test
 	void test_newMaxTemperatureTakesEffectWithNextReading() {
 		probe
-			.accept("max_temperature", "25")
-			.expect("fan", false)
-			.hold("air_temperature", 26.0)
-			.expect("fan", true);
+			.accept(MAX_TEMPERATURE, "25")
+			.expect(FAN, false)
+			.hold(AIR_TEMPERATURE, 26.0)
+			.expect(FAN, true);
 	}
 }

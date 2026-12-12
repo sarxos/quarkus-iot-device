@@ -19,14 +19,21 @@ import com.github.sarxos.ha.runtime.Ticker;
  * like a transport, moves time and checks entity values.
  *
  * <pre>
+ * import static pl.beczkochron.BeczkochronMeta.Entities.LIQUID_LEVEL;
+ * import static pl.beczkochron.BeczkochronMeta.Entities.PUMP;
+ *
  * &#64;Inject
  * DeviceProbe&lt;Beczkochron&gt; probe;
  *
  * probe
- * 	.hold("liquid_level", 85.0)
+ * 	.hold(LIQUID_LEVEL, 85.0)
  * 	.advance(Duration.ofSeconds(1))
- * 	.expect("pump", true);
+ * 	.expect(PUMP, true);
  * </pre>
+ *
+ * Entity identifiers come from the device metamodel, which the annotation processor generates
+ * (module {@code quarkus-home-assistant-processor}). A plain text like {@code "pump"} also works,
+ * but a typo in it fails only when the test runs.
  *
  * Time moves only through {@link #advance(Duration)} and {@link #tick()}. Time jumps by one tick
  * period and one tick is fired, until the whole duration has passed.

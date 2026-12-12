@@ -1,5 +1,11 @@
 package pl.beczkochron;
 
+import static pl.beczkochron.BeczkochronMeta.Entities.LIQUID_LEVEL;
+import static pl.beczkochron.BeczkochronMeta.Entities.LOWER_LEVEL;
+import static pl.beczkochron.BeczkochronMeta.Entities.MAX_PUMP_TIME;
+import static pl.beczkochron.BeczkochronMeta.Entities.PUMP;
+import static pl.beczkochron.BeczkochronMeta.Entities.UPPER_LEVEL;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,43 +27,43 @@ class DeviceCommandsTest {
 	@BeforeEach
 	void reset() {
 		probe
-			.accept("upper_level", "80")
-			.accept("lower_level", "20")
-			.accept("max_pump_time", "300");
+			.accept(UPPER_LEVEL, "80")
+			.accept(LOWER_LEVEL, "20")
+			.accept(MAX_PUMP_TIME, "300");
 	}
 
 	@Test
 	void test_rejectsLowerThresholdAboveUpper() {
 		probe
-			.reject("lower_level", "90")
-			.expect("lower_level", 20.0)
-			.reject("upper_level", "10")
-			.expect("upper_level", 80.0);
+			.reject(LOWER_LEVEL, "90")
+			.expect(LOWER_LEVEL, 20.0)
+			.reject(UPPER_LEVEL, "10")
+			.expect(UPPER_LEVEL, 80.0);
 	}
 
 	@Test
 	void test_rejectsValuesOutsideRange() {
 		probe
-			.reject("upper_level", "500")
-			.reject("max_pump_time", "0")
-			.expect("max_pump_time", 300);
+			.reject(UPPER_LEVEL, "500")
+			.reject(MAX_PUMP_TIME, "0")
+			.expect(MAX_PUMP_TIME, 300);
 	}
 
 	@Test
 	void test_rejectsMalformedValues() {
 		probe
-			.reject("upper_level", "abc")
-			.reject("pump", "MAYBE")
-			.reject("max_pump_time", "12.5");
+			.reject(UPPER_LEVEL, "abc")
+			.reject(PUMP, "MAYBE")
+			.reject(MAX_PUMP_TIME, "12.5");
 	}
 
 	@Test
 	void test_acceptsNumbersInHomeAssistantFormat() {
 		probe
-			.accept("max_pump_time", "120.0")
-			.expect("max_pump_time", 120)
-			.accept("upper_level", "75.5")
-			.expect("upper_level", 75.5);
+			.accept(MAX_PUMP_TIME, "120.0")
+			.expect(MAX_PUMP_TIME, 120)
+			.accept(UPPER_LEVEL, "75.5")
+			.expect(UPPER_LEVEL, 75.5);
 	}
 
 	@Test
@@ -68,10 +74,10 @@ class DeviceCommandsTest {
 	@Test
 	void test_overridesReadOnlySensorWhenEnabled() {
 		probe
-			.accept("liquid_level", "42")
-			.expect("liquid_level", 42.0)
+			.accept(LIQUID_LEVEL, "42")
+			.expect(LIQUID_LEVEL, 42.0)
 			.tick()
-			.expect("liquid_level", 42.0)
-			.accept("liquid_level", "");
+			.expect(LIQUID_LEVEL, 42.0)
+			.accept(LIQUID_LEVEL, "");
 	}
 }

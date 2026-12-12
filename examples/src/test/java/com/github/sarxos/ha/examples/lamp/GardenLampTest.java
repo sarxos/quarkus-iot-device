@@ -1,5 +1,7 @@
 package com.github.sarxos.ha.examples.lamp;
 
+import static com.github.sarxos.ha.examples.lamp.GardenLampMeta.Entities.AUTO_OFF;
+import static com.github.sarxos.ha.examples.lamp.GardenLampMeta.Entities.LAMP;
 import static java.time.Duration.ofHours;
 import static java.time.Duration.ofMinutes;
 import static java.time.Duration.ofSeconds;
@@ -30,22 +32,22 @@ class GardenLampTest {
 	@BeforeEach
 	void reset() {
 		probe
-			.accept("auto_off", "0")
-			.accept("lamp", "OFF");
+			.accept(AUTO_OFF, "0")
+			.accept(LAMP, "OFF");
 	}
 
 	@Test
 	void test_commandFromHomeAssistantMovesRelay() {
 
 		probe
-			.accept("lamp", "ON")
-			.expect("lamp", true);
+			.accept(LAMP, "ON")
+			.expect(LAMP, true);
 
 		assertThat(relay.isClosed()).isTrue();
 
 		probe
-			.accept("lamp", "OFF")
-			.expect("lamp", false);
+			.accept(LAMP, "OFF")
+			.expect(LAMP, false);
 
 		assertThat(relay.isClosed()).isFalse();
 	}
@@ -54,12 +56,12 @@ class GardenLampTest {
 	void test_switchesOffAfterAutoOffTime() {
 
 		probe
-			.accept("auto_off", "5")
-			.accept("lamp", "ON")
+			.accept(AUTO_OFF, "5")
+			.accept(LAMP, "ON")
 			.advance(ofMinutes(5).minus(ofSeconds(1)))
-			.expect("lamp", true)
+			.expect(LAMP, true)
 			.advance(ofSeconds(1))
-			.expect("lamp", false);
+			.expect(LAMP, false);
 
 		assertThat(relay.isClosed()).isFalse();
 	}
@@ -67,17 +69,17 @@ class GardenLampTest {
 	@Test
 	void test_staysOnWhenAutoOffIsDisabled() {
 		probe
-			.accept("lamp", "ON")
+			.accept(LAMP, "ON")
 			.advance(ofHours(1))
-			.expect("lamp", true);
+			.expect(LAMP, true);
 	}
 
 	@Test
 	void test_rejectsAutoOffOutsideRange() {
 		probe
-			.reject("auto_off", "300")
-			.reject("auto_off", "-5")
-			.reject("lamp", "MAYBE")
-			.expect("auto_off", 0);
+			.reject(AUTO_OFF, "300")
+			.reject(AUTO_OFF, "-5")
+			.reject(LAMP, "MAYBE")
+			.expect(AUTO_OFF, 0);
 	}
 }

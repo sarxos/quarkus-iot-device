@@ -1,14 +1,16 @@
 package com.github.sarxos.ha.examples.greenhouse;
 
+import static com.github.sarxos.ha.api.NumericMode.SLIDER;
+import static com.github.sarxos.ha.api.SensorDeviceClass.TEMPERATURE;
+import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
+import static com.github.sarxos.ha.examples.greenhouse.GreenhouseMeta.Entities.AIR_TEMPERATURE;
+
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.Entity;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
-import static com.github.sarxos.ha.api.NumericMode.SLIDER;
 import com.github.sarxos.ha.api.Sensor;
-import static com.github.sarxos.ha.api.SensorDeviceClass.TEMPERATURE;
 import com.github.sarxos.ha.api.State;
-import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
 import com.github.sarxos.ha.api.Switch;
 
 import jakarta.enterprise.event.Observes;
@@ -80,7 +82,7 @@ public class Greenhouse {
 	 *
 	 * @param change the change of the {@code air_temperature} entity
 	 */
-	void onAirTemperature(@Observes @Entity("air_temperature") final Changed<Double> change) {
+	void onAirTemperature(@Observes @Entity(AIR_TEMPERATURE) final Changed<Double> change) {
 
 		final var temperature = change.newValue();
 

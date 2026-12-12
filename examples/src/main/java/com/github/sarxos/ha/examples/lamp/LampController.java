@@ -1,5 +1,7 @@
 package com.github.sarxos.ha.examples.lamp;
 
+import static com.github.sarxos.ha.examples.lamp.GardenLampMeta.Entities.LAMP;
+
 import java.time.Duration;
 
 import com.github.sarxos.ha.api.Changed;
@@ -40,7 +42,7 @@ public class LampController {
 	 *
 	 * @param change the change, with the old and the new value
 	 */
-	void onLamp(@Observes @Entity("lamp") final Changed<Boolean> change) {
+	void onLamp(@Observes @Entity(LAMP) final Changed<Boolean> change) {
 
 		Log.infof("Lamp %s -> %s, requested by %s", change.oldValue(), change.newValue(), change.source());
 

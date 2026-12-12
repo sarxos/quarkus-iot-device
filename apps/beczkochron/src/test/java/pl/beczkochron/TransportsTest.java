@@ -3,6 +3,8 @@ package pl.beczkochron;
 import static java.time.Duration.ofSeconds;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static pl.beczkochron.BeczkochronMeta.Entities.LOWER_LEVEL;
+import static pl.beczkochron.BeczkochronMeta.Entities.UPPER_LEVEL;
 
 import java.net.URI;
 import java.util.List;
@@ -46,8 +48,8 @@ class TransportsTest {
 	@BeforeEach
 	void reset() {
 		probe
-			.accept("upper_level", "80")
-			.accept("lower_level", "20");
+			.accept(UPPER_LEVEL, "80")
+			.accept(LOWER_LEVEL, "20");
 	}
 
 	@Test
@@ -90,7 +92,7 @@ class TransportsTest {
 	@Test
 	void test_publishesStateChanges() {
 
-		probe.accept("upper_level", "75.5");
+		probe.accept(UPPER_LEVEL, "75.5");
 
 		await()
 			.atMost(ofSeconds(5))
@@ -122,14 +124,14 @@ class TransportsTest {
 			final var changed = next(messages, "\"entity\":\"upper_level\"");
 
 			assertThat(changed).contains("\"value\":70.0");
-			probe.expect("upper_level", 70.0);
+			probe.expect(UPPER_LEVEL, 70.0);
 
 			connection.sendTextAndAwait("{\"entity\":\"lower_level\",\"value\":\"95\"}");
 
 			final var rejected = next(messages, "\"type\":\"rejected\"");
 
 			assertThat(rejected).contains("Dolny poziom musi być niższy niż górny");
-			probe.expect("lower_level", 20.0);
+			probe.expect(LOWER_LEVEL, 20.0);
 
 		} finally {
 			connection.closeAndAwait();

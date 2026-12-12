@@ -1,5 +1,8 @@
 package com.github.sarxos.ha.examples.leak;
 
+import static com.github.sarxos.ha.examples.leak.LeakGuardMeta.Entities.LEAK;
+import static com.github.sarxos.ha.examples.leak.LeakGuardMeta.Entities.WATER_SUPPLY;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,46 +25,46 @@ class LeakGuardTest {
 	@BeforeEach
 	void reset() {
 		probe
-			.release("leak")
-			.accept("water_supply", "ON");
+			.release(LEAK)
+			.accept(WATER_SUPPLY, "ON");
 	}
 
 	@AfterEach
 	void releaseSensor() {
-		probe.release("leak");
+		probe.release(LEAK);
 	}
 
 	@Test
 	void test_dryProbeKeepsWaterFlowing() {
 		probe
 			.tick()
-			.expect("leak", false)
-			.expect("water_supply", true);
+			.expect(LEAK, false)
+			.expect(WATER_SUPPLY, true);
 	}
 
 	@Test
 	void test_closesWaterSupplyOnLeak() {
 		probe
-			.hold("leak", true)
-			.expect("water_supply", false);
+			.hold(LEAK, true)
+			.expect(WATER_SUPPLY, false);
 	}
 
 	@Test
 	void test_refusesToOpenWaterSupplyDuringLeak() {
 		probe
-			.hold("leak", true)
-			.reject("water_supply", "ON")
-			.expect("water_supply", false);
+			.hold(LEAK, true)
+			.reject(WATER_SUPPLY, "ON")
+			.expect(WATER_SUPPLY, false);
 	}
 
 	@Test
 	void test_waterSupplyStaysClosedUntilOpenedByPerson() {
 		probe
-			.hold("leak", true)
-			.release("leak")
-			.expect("leak", false)
-			.expect("water_supply", false)
-			.accept("water_supply", "ON")
-			.expect("water_supply", true);
+			.hold(LEAK, true)
+			.release(LEAK)
+			.expect(LEAK, false)
+			.expect(WATER_SUPPLY, false)
+			.accept(WATER_SUPPLY, "ON")
+			.expect(WATER_SUPPLY, true);
 	}
 }

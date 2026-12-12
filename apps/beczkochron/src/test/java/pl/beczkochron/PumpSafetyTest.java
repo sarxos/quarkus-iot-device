@@ -1,6 +1,12 @@
 package pl.beczkochron;
 
 import static java.time.Duration.ofSeconds;
+import static pl.beczkochron.BeczkochronMeta.Entities.LIQUID_LEVEL;
+import static pl.beczkochron.BeczkochronMeta.Entities.LOWER_LEVEL;
+import static pl.beczkochron.BeczkochronMeta.Entities.MAX_PUMP_TIME;
+import static pl.beczkochron.BeczkochronMeta.Entities.PUMP;
+import static pl.beczkochron.BeczkochronMeta.Entities.PUMP_TRIPPED;
+import static pl.beczkochron.BeczkochronMeta.Entities.UPPER_LEVEL;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,106 +29,106 @@ class PumpSafetyTest {
 	@BeforeEach
 	void reset() {
 		probe
-			.accept("upper_level", "80")
-			.accept("lower_level", "20")
-			.accept("max_pump_time", "300")
-			.hold("liquid_level", 10.0)
+			.accept(UPPER_LEVEL, "80")
+			.accept(LOWER_LEVEL, "20")
+			.accept(MAX_PUMP_TIME, "300")
+			.hold(LIQUID_LEVEL, 10.0)
 			.tick()
-			.expect("pump", false)
-			.expect("pump_tripped", false);
+			.expect(PUMP, false)
+			.expect(PUMP_TRIPPED, false);
 	}
 
 	@Test
 	void test_startsAboveUpperAndStopsBelowLower() {
 		probe
-			.hold("liquid_level", 85.0)
+			.hold(LIQUID_LEVEL, 85.0)
 			.tick()
-			.expect("pump", true)
-			.hold("liquid_level", 50.0)
+			.expect(PUMP, true)
+			.hold(LIQUID_LEVEL, 50.0)
 			.tick()
-			.expect("pump", true)
-			.hold("liquid_level", 19.0)
+			.expect(PUMP, true)
+			.hold(LIQUID_LEVEL, 19.0)
 			.tick()
-			.expect("pump", false);
+			.expect(PUMP, false);
 	}
 
 	@Test
 	void test_tripsAfterMaxRuntimeAndStaysOff() {
 		probe
 			// The pump reacts to the level change immediately, not on the next tick.
-			.hold("liquid_level", 85.0)
-			.expect("pump", true)
+			.hold(LIQUID_LEVEL, 85.0)
+			.expect(PUMP, true)
 			.advance(ofSeconds(299))
-			.expect("pump", true)
+			.expect(PUMP, true)
 			.advance(ofSeconds(1))
-			.expect("pump", false)
-			.expect("pump_tripped", true)
+			.expect(PUMP, false)
+			.expect(PUMP_TRIPPED, true)
 			// Regression. Level is still high, but the pump must not start again.
 			.advance(ofSeconds(60))
-			.expect("pump", false)
-			.expect("pump_tripped", true);
+			.expect(PUMP, false)
+			.expect(PUMP_TRIPPED, true);
 	}
 
 	@Test
 	void test_trippedPumpRefusesManualStart() {
 		probe
-			.hold("liquid_level", 85.0)
+			.hold(LIQUID_LEVEL, 85.0)
 			.tick()
 			.advance(ofSeconds(300))
-			.expect("pump_tripped", true)
-			.accept("pump", "ON")
-			.expect("pump", false);
+			.expect(PUMP_TRIPPED, true)
+			.accept(PUMP, "ON")
+			.expect(PUMP, false);
 	}
 
 	@Test
 	void test_tripResetsWhenLevelDropsBelowLower() {
 		probe
-			.hold("liquid_level", 85.0)
+			.hold(LIQUID_LEVEL, 85.0)
 			.tick()
 			.advance(ofSeconds(300))
-			.expect("pump_tripped", true)
-			.hold("liquid_level", 15.0)
+			.expect(PUMP_TRIPPED, true)
+			.hold(LIQUID_LEVEL, 15.0)
 			.tick()
-			.expect("pump_tripped", false)
-			.expect("pump", false)
-			.hold("liquid_level", 85.0)
+			.expect(PUMP_TRIPPED, false)
+			.expect(PUMP, false)
+			.hold(LIQUID_LEVEL, 85.0)
 			.tick()
-			.expect("pump", true);
+			.expect(PUMP, true);
 	}
 
 	@Test
 	void test_manualStartRunsUntilLowerThreshold() {
 		probe
-			.hold("liquid_level", 50.0)
+			.hold(LIQUID_LEVEL, 50.0)
 			.tick()
-			.expect("pump", false)
-			.accept("pump", "ON")
-			.expect("pump", true)
+			.expect(PUMP, false)
+			.accept(PUMP, "ON")
+			.expect(PUMP, true)
 			.advance(ofSeconds(10))
-			.expect("pump", true)
-			.hold("liquid_level", 19.0)
+			.expect(PUMP, true)
+			.hold(LIQUID_LEVEL, 19.0)
 			.tick()
-			.expect("pump", false);
+			.expect(PUMP, false);
 	}
 
 	@Test
 	void test_manualStartIsAlsoLimitedByMaxRuntime() {
 		probe
-			.hold("liquid_level", 50.0)
+			.hold(LIQUID_LEVEL, 50.0)
 			.tick()
-			.accept("pump", "ON")
+			.accept(PUMP, "ON")
 			.advance(ofSeconds(300))
-			.expect("pump", false)
-			.expect("pump_tripped", true);
+			.expect(PUMP, false)
+			.expect(PUMP_TRIPPED, true);
 	}
 
 	@Test
 	void test_shorterMaxRuntimeFromHomeAssistantTakesEffect() {
 		probe
-			.accept("max_pump_time", "30")
-			.hold("liquid_level", 85.0)
+			.accept(MAX_PUMP_TIME, "30")
+			.hold(LIQUID_LEVEL, 85.0)
 			.tick()
 			.advance(ofSeconds(30))
-			.expect("pump_tripped", true);
+			.expect(PUMP_TRIPPED, true);
 	}
 }
