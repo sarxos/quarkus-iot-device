@@ -61,6 +61,15 @@ final class ReadTracker {
 	}
 
 	/**
+	 * Tells whether a computation runs now on this thread.
+	 *
+	 * @return True inside {@link #track(Callable)}, false outside
+	 */
+	static boolean isTracking() {
+		return CURRENT.isBound();
+	}
+
+	/**
 	 * Runs the computation and records the entities it reads.
 	 *
 	 * @param <T> type of the result

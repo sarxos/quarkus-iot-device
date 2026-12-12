@@ -106,8 +106,12 @@ public final class EntityState<T> implements State<T> {
 	 *
 	 * @param newValue the new value
 	 * @param source who sets the value
+	 * @throws IllegalStateException when a computed sensor computes its value now
 	 */
 	public void update(final T newValue, final String source) {
+
+		checkNotTracking();
+
 		registry.transaction(() -> assignAndFire(newValue, source));
 	}
 
@@ -127,9 +131,13 @@ public final class EntityState<T> implements State<T> {
 	 *
 	 * @param newValue the override, must be of the entity value type
 	 * @param source who overrides the value
+	 * @throws IllegalStateException when a computed sensor computes its value now
 	 */
 	@SuppressWarnings("unchecked")
 	public void overrideRaw(final Object newValue, final String source) {
+
+		checkNotTracking();
+
 		registry.transaction(() -> overrideAndFire((T) newValue, source));
 	}
 
@@ -137,8 +145,12 @@ public final class EntityState<T> implements State<T> {
 	 * Removes an override. The last value set by the application becomes effective again.
 	 *
 	 * @param source who removes the override
+	 * @throws IllegalStateException when a computed sensor computes its value now
 	 */
 	public void clearOverride(final String source) {
+
+		checkNotTracking();
+
 		registry.transaction(() -> clearOverrideAndFire(source));
 	}
 
@@ -161,6 +173,25 @@ public final class EntityState<T> implements State<T> {
 	@SuppressWarnings("unchecked")
 	void commit(final Object oldValue, final String source) {
 		fireIfChanged((T) oldValue, source);
+	}
+
+	/**
+	 * Rejects a change made by a computed sensor method. The method must only read entities. A
+	 * change from it would happen in the middle of a recomputation, and the framework would not
+	 * know which sensor caused it.
+	 *
+	 * @throws IllegalStateException when a computed sensor computes its value now
+	 */
+	private void checkNotTracking() {
+
+		if (!ReadTracker.isTracking()) {
+			return;
+		}
+
+		throw new IllegalStateException("""
+			Entity %s cannot change while a computed sensor computes its value. \
+			A computed sensor method must only read entities. Change the entity \
+			in an observer or in other code of the device.""".formatted(address()));
 	}
 
 	/**
