@@ -28,4 +28,16 @@ public interface TimeService {
 	default Instant plus(final Duration amount) {
 		return now().plus(amount);
 	}
+
+	/**
+	 * Returns a monotonic time in nanoseconds, like {@link System#nanoTime()}. Use it only to
+	 * measure how long something takes - the difference of two values is the duration. The value
+	 * itself has no meaning, and it is not related to {@link #now()}. Unlike {@link #now()}, it
+	 * never jumps when the system clock changes.
+	 *
+	 * @return Monotonic time in nanoseconds
+	 */
+	default long nanoTime() {
+		return System.nanoTime();
+	}
 }

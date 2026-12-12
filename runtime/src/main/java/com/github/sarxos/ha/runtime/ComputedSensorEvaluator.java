@@ -1,6 +1,9 @@
 package com.github.sarxos.ha.runtime;
 
 import static com.github.sarxos.ha.runtime.SensorSampler.REGISTRATION_PRIORITY;
+import static java.time.Duration.ofNanos;
+
+import java.time.Duration;
 
 import com.github.sarxos.ha.api.TimeService;
 import com.github.sarxos.ha.runtime.ComputedSensors.ComputedSensor;
@@ -63,6 +66,9 @@ public class ComputedSensorEvaluator {
 	@Inject
 	TimeService time;
 
+	@Inject
+	HaConfig config;
+
 	/**
 	 * Creates and registers the states of all computed sensors in one transaction. The registry
 	 * computes them when the transaction ends.
@@ -98,16 +104,22 @@ public class ComputedSensorEvaluator {
 	 * Calls one computed sensor method and records what it reads. Only the call is tracked. The
 	 * registry sets the result later, after it links the dependencies, so the reads of the
 	 * observers of the new value are not dependencies of the sensor. A failed call is logged and
-	 * keeps the last value, so one broken sensor does not stop the others.
+	 * keeps the last value, so one broken sensor does not stop the others. A slow call is also
+	 * logged, because the call runs under the registry lock.
 	 *
 	 * @param sensor the registered computed sensor
 	 * @return The value or the exception of the call, with the entities the method read
 	 */
-	private static Tracked<Object> evaluate(final RegisteredSensor sensor) {
+	private Tracked<Object> evaluate(final RegisteredSensor sensor) {
 
 		final var state = sensor.state();
 		final var invoker = sensor.invoker();
+
+		final var start = time.nanoTime();
 		final var tracked = ReadTracker.track(() -> invoker.invoke(null, NO_ARGUMENTS));
+		final var elapsed = elapsedSince(start);
+
+		warnWhenSlow(state, elapsed);
 
 		switch (tracked) {
 			case Success<Object> success -> warnWhenNoReads(state, success);
@@ -115,6 +127,54 @@ public class ComputedSensorEvaluator {
 		}
 
 		return tracked;
+	}
+
+	/**
+	 * Measures the time from the start until now. The time comes from the {@link TimeService},
+	 * so tests can control it.
+	 *
+	 * @param start the monotonic time at the start, from {@link TimeService#nanoTime()}
+	 * @return Duration from the start until now
+	 */
+	private Duration elapsedSince(final long start) {
+
+		final var end = time.nanoTime();
+		final var elapsed = ofNanos(end - start);
+
+		return elapsed;
+	}
+
+	/**
+	 * Warns when a computed sensor method took longer than {@code ha.computed.slow-threshold}.
+	 * The method runs under the registry lock, so all other changes and reads of the registry
+	 * wait for it. The warning comes for each slow call, because a slow call is a real problem
+	 * each time it happens.
+	 *
+	 * @param state the state of the computed sensor
+	 * @param elapsed how long the method took
+	 */
+	private void warnWhenSlow(final EntityState<Object> state, final Duration elapsed) {
+
+		final var threshold = config
+			.computed()
+			.slowThreshold();
+
+		final var isSlow = elapsed.compareTo(threshold) > 0;
+
+		if (!isSlow) {
+			return;
+		}
+
+		final var address = state.address();
+		final var elapsedMillis = elapsed.toMillis();
+		final var thresholdMillis = threshold.toMillis();
+		final var message = """
+			Computed sensor %s took %s ms, more than %s ms. The sensor method runs under \
+			the registry lock, and all other changes wait for it. Make the method fast and \
+			without IO (files, network, hardware). Read IO in a sampling sensor with every."""
+			.formatted(address, elapsedMillis, thresholdMillis);
+
+		Log.warn(message);
 	}
 
 	/**

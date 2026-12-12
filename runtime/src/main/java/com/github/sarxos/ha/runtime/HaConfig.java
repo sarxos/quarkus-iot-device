@@ -185,6 +185,21 @@ public interface HaConfig {
 				Max rounds of computation must be at least 1. \
 				Set ha.computed.max-rounds to a larger number, for example 100.""")
 		int maxRounds();
+
+		/**
+		 * How long one computation can take before the framework warns about it. A computed
+		 * sensor method runs under the registry lock, so a slow method blocks all other changes
+		 * and reads of the registry.
+		 *
+		 * @return Time limit of one computation, at least 1 ms
+		 */
+		@WithDefault("50ms")
+		@DurationMin(
+			millis = 1,
+			message = """
+				Slow threshold of computation must be at least 1 millisecond. \
+				Set ha.computed.slow-threshold to a longer duration, for example 50ms.""")
+		Duration slowThreshold();
 	}
 
 	/**
