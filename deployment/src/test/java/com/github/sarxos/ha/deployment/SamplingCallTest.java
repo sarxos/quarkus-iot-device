@@ -166,13 +166,31 @@ class SamplingCallTest {
 	 */
 	private static void assertErrors(final Throwable failure) {
 
+		// The frame of a lambda has the line of the instruction that creates the lambda. The
+		// compiler gives it the line of the call before it, here the line of of(). The line
+		// numbers are the lines of this file, so they change when the devices above move.
+
+		final var direct = """
+			SamplingCallTest$DirectTank#volume() calls sampling sensor DirectTank#level():
+			\tat com.github.sarxos.ha.deployment.SamplingCallTest$DirectTank.volume(SamplingCallTest.java:54)
+			\tat com.github.sarxos.ha.deployment.SamplingCallTest$DirectTank.level(SamplingCallTest.java:49)""";
+		final var helper = """
+			SamplingCallTest$HelperTank#volume() calls sampling sensor HelperTank#level():
+			\tat com.github.sarxos.ha.deployment.SamplingCallTest$HelperTank.volume(SamplingCallTest.java:73)
+			\tat com.github.sarxos.ha.deployment.SamplingCallTest$HelperTank.liters(SamplingCallTest.java:77)
+			\tat com.github.sarxos.ha.deployment.SamplingCallTest$HelperTank.level(SamplingCallTest.java:68)""";
+		final var lambda = """
+			SamplingCallTest$LambdaTank#volume() calls sampling sensor LambdaTank#level():
+			\tat com.github.sarxos.ha.deployment.SamplingCallTest$LambdaTank.volume(SamplingCallTest.java:97)
+			\tat com.github.sarxos.ha.deployment.SamplingCallTest$LambdaTank.lambda$volume$0(SamplingCallTest.java:98)
+			\tat com.github.sarxos.ha.deployment.SamplingCallTest$LambdaTank.level(SamplingCallTest.java:91)""";
+		final var mixin = """
+			SamplingCallTest$Doubled#doubled() calls sampling sensor MixinTank#level():
+			\tat com.github.sarxos.ha.deployment.SamplingCallTest$Doubled.doubled(SamplingCallTest.java:112)
+			\tat com.github.sarxos.ha.deployment.SamplingCallTest$MixinTank.level(SamplingCallTest.java:127)""";
+
 		ModelErrors
-			.expectAll(
-				SamplingCallException.class,
-				"DirectTank#volume() calls sampling sensor DirectTank#level() (DirectTank#volume() -> DirectTank#level())",
-				"HelperTank#volume() calls sampling sensor HelperTank#level() (HelperTank#volume() -> HelperTank#liters() -> HelperTank#level())",
-				"LambdaTank#volume() calls sampling sensor LambdaTank#level() (LambdaTank#volume() -> lambda in LambdaTank#volume() -> LambdaTank#level())",
-				"Doubled#doubled() calls sampling sensor MixinTank#level() (Doubled#doubled() -> MixinTank#level())")
+			.expectAll(SamplingCallException.class, direct, helper, lambda, mixin)
 			.accept(failure);
 
 		final var errors = ModelErrors

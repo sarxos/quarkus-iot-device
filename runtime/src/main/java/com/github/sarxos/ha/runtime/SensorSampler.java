@@ -42,18 +42,33 @@ public class SensorSampler {
 	 */
 	private static final Object[] NO_ARGUMENTS = {};
 
+	/**
+	 * The sensor methods with their invokers, created at build time.
+	 */
 	@Inject
 	SamplingSensors sensors;
 
+	/**
+	 * The model with the descriptors of all entities.
+	 */
 	@Inject
 	DeviceModel model;
 
+	/**
+	 * The registry, where the states of the sensor methods are registered.
+	 */
 	@Inject
 	DeviceRegistry registry;
 
+	/**
+	 * The bus that sends the changes of the states.
+	 */
 	@Inject
 	ChangeBus bus;
 
+	/**
+	 * The time of the changes.
+	 */
 	@Inject
 	TimeService time;
 
@@ -89,6 +104,12 @@ public class SensorSampler {
 			.forEach(SensorSampler::sample);
 	}
 
+	/**
+	 * Creates the state of one sensor method and registers it.
+	 *
+	 * @param sensor the sensor method with its invoker
+	 * @return The registered state with what is needed to refresh it
+	 */
 	private RegisteredSensor register(final SamplingSensor sensor) {
 
 		final var address = sensor.address();
@@ -105,6 +126,10 @@ public class SensorSampler {
 	/**
 	 * Tells whether a sensor method is due. The first tick after start calls all methods, so Home
 	 * Assistant gets the values without waiting a full period.
+	 *
+	 * @param sensor the sensor method
+	 * @param tick the tick
+	 * @return True when the sensor method must be called on this tick
 	 */
 	private static boolean isDue(final RegisteredSensor sensor, final Tick tick) {
 
@@ -120,6 +145,8 @@ public class SensorSampler {
 	/**
 	 * Calls one sensor method and sets its result. A failed call keeps the last value, so one
 	 * broken sensor does not stop the others.
+	 *
+	 * @param sensor the sensor method
 	 */
 	private static void sample(final RegisteredSensor sensor) {
 
@@ -127,9 +154,13 @@ public class SensorSampler {
 		final var invoker = sensor.invoker();
 		final Object value;
 
+		// A method that calls itself without end overflows the stack. The error is caught like an
+		// exception, so it does not stop the other sensors of the tick. The build finds such
+		// cycles in the device class, but not through other beans or reflection.
+
 		try {
 			value = invoker.invoke(null, NO_ARGUMENTS);
-		} catch (final Exception e) {
+		} catch (final Exception | StackOverflowError e) {
 			Log.warnf(e, "Sensor method of %s failed, the value stays %s", state.address(), state.get());
 			return;
 		}
@@ -144,5 +175,8 @@ public class SensorSampler {
 	 * @param every period between calls
 	 * @param invoker calls the sensor method
 	 */
-	private record RegisteredSensor(EntityState<Object> state, Duration every, Invoker<Object, Object> invoker) {}
+	private record RegisteredSensor(
+		EntityState<Object> state,
+		Duration every,
+		Invoker<Object, Object> invoker) {}
 }

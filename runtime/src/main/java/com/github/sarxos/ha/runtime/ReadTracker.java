@@ -57,10 +57,20 @@ final class ReadTracker {
 	private static final ScopedValue<ReadTracker> CURRENT = ScopedValue.newInstance();
 
 	/**
+	 * Message of the exception that wraps a {@link StackOverflowError} of a computation.
+	 */
+	private static final String OVERFLOW_MESSAGE = """
+		The computation calls itself without end, so the stack overflowed. Look for a cycle of \
+		calls through other beans.""";
+
+	/**
 	 * Entities read by the computation. Only the thread of the computation writes to it.
 	 */
 	private final Set<EntityState<?>> reads = new LinkedHashSet<>();
 
+	/**
+	 * Creates the tracker of one computation. Only {@link #track(Callable)} creates it.
+	 */
 	private ReadTracker() {
 		// Created only by track().
 	}
@@ -96,7 +106,8 @@ final class ReadTracker {
 
 	/**
 	 * Runs the computation and records the entities it reads. An exception of the computation does
-	 * not go to the caller. It goes into the result, together with the entities read before it.
+	 * not go to the caller. It goes into the result, together with the entities read before it. A
+	 * {@link StackOverflowError} goes into the result too, wrapped in an exception.
 	 *
 	 * @param <T> type of the result
 	 * @param computation the computation to run
@@ -116,6 +127,16 @@ final class ReadTracker {
 
 		} catch (final Exception e) {
 			return tracker.failure(e);
+		} catch (final StackOverflowError e) {
+
+			// The computation calls itself without end. The build finds such cycles in the device
+			// class, but not through other beans or reflection. The stack is free again at this
+			// frame, so the error can be handled like an exception. The sensor stays unknown, and
+			// the registry keeps working.
+
+			final var overflow = new IllegalStateException(OVERFLOW_MESSAGE, e);
+
+			return tracker.failure(overflow);
 		}
 	}
 

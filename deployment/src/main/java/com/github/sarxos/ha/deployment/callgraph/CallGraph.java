@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.deployment.callgraph;
 
+import static com.github.sarxos.ha.deployment.callgraph.ClassBytecode.NO_LINE;
 import static java.util.function.Predicate.not;
 
 import java.util.ArrayDeque;
@@ -32,6 +33,14 @@ import com.github.sarxos.ha.deployment.callgraph.ClassBytecode.MethodData;
  * @author Bartosz Firyn (sarxos)
  */
 public final class CallGraph {
+
+	/**
+	 * One call to a method of the device.
+	 *
+	 * @param callee the method of the device that the call runs
+	 * @param line line number of the call in the source of the caller
+	 */
+	private record Edge(MethodRef callee, int line) {}
 
 	/**
 	 * The device class and its superclasses, the device class first.
@@ -111,9 +120,9 @@ public final class CallGraph {
 	 *
 	 * @param from the method where the chain starts
 	 * @param targets the methods where the chain can end
-	 * @return The methods of the chain
+	 * @return The steps of the chain, each with the line of the call
 	 */
-	public Optional<List<MethodRef>> findPath(final MethodRef from, final Set<MethodRef> targets) {
+	public Optional<List<CallFrame>> findPath(final MethodRef from, final Set<MethodRef> targets) {
 
 		// The search is a breadth first search (BFS) on the call graph. The methods are the nodes,
 		// and each call is an edge from the caller to the callee. BFS visits the nodes in layers
@@ -135,51 +144,58 @@ public final class CallGraph {
 		// BFS visits each node once, so a cycle in the graph (a() calls b() and b() calls a())
 		// does not make an infinite loop. The cost is linear in the number of methods and calls.
 		//
-		// The previous map holds, for each visited method, the method from which BFS reached it
-		// first. It marks the visited methods, and path() follows it back to build the chain.
-		// The pending queue holds the methods that BFS reached, but whose calls it did not read
-		// yet.
+		// The previous map holds, for each visited method, the frame of the method from which BFS
+		// reached it first - the caller and the line of the call. It marks the visited methods,
+		// and path() follows it back to build the chain. The pending queue holds the methods that
+		// BFS reached, but whose calls it did not read yet.
 
-		final var previous = new HashMap<MethodRef, MethodRef>();
+		final var previous = new HashMap<MethodRef, CallFrame>();
 		final var pending = new ArrayDeque<MethodRef>();
 
-		// The start points to itself. This marks it as visited, and path() stops when it gets
-		// back to it.
+		// The start points to its own frame. This marks it as visited. The path() stops at the
+		// start, so it never reads this frame.
 
-		previous.put(from, from);
+		previous.put(from, frame(from, NO_LINE));
 		pending.add(from);
 
 		// Each round of the loop takes the oldest method from the queue (current) and reads the
 		// methods it calls (callees). For each callee:
 		//
-		// 1. When BFS visited the callee before, it skips the callee. The first visit was by a
+		// 1. When the callee is a target, the search stops. BFS builds the chain from the start
+		//    to current, adds the callee at the end and returns the chain.
+		// 2. When BFS visited the callee before, it skips the callee. The first visit was by a
 		//    chain that is not longer, so the new chain gives nothing.
-		// 2. Else BFS records that it reached the callee from current.
-		// 3. When the callee is a target, the search stops. BFS builds the chain from the start
-		//    to the callee and returns it.
-		// 4. Else BFS adds the callee to the tail of the queue, to read its calls later.
+		// 3. Else BFS records that it reached the callee from current, and adds the callee to
+		//    the tail of the queue, to read its calls later.
+		//
+		// The target check comes before the visit check. A target can be a visited method - the
+		// start itself, when findCycle() searches a chain back to the start.
 		//
 		// The loop stops when the queue is empty. Then BFS visited all methods the start can
-		// reach, and none of them is a target, so no chain exists.
+		// reach, and none of them calls a target, so no chain exists.
 
 		while (!pending.isEmpty()) {
 
 			final var current = pending.poll();
-			final var callees = callees(current).toList();
+			final var edges = callees(current).toList();
 
-			for (final var callee : callees) {
+			for (final var edge : edges) {
+
+				final var callee = edge.callee();
+				final var caller = frame(current, edge.line());
+				final var isTarget = targets.contains(callee);
+
+				if (isTarget) {
+					return Optional.of(path(previous, from, caller, callee));
+				}
 
 				// The putIfAbsent() gives null only when the method was not visited yet. A method
 				// called from many places, or called again in a loop, is followed once.
 
-				final var isFirstVisit = previous.putIfAbsent(callee, current) == null;
+				final var isFirstVisit = previous.putIfAbsent(callee, caller) == null;
 
 				if (!isFirstVisit) {
 					continue;
-				}
-
-				if (targets.contains(callee)) {
-					return Optional.of(path(previous, from, callee));
 				}
 
 				pending.add(callee);
@@ -190,19 +206,78 @@ public final class CallGraph {
 	}
 
 	/**
-	 * Returns the methods of the device that a method calls. Calls to other classes are skipped.
+	 * Finds the shortest chain of calls from a method back to the same method - a cycle. The first
+	 * and the last method of the chain is the given method, for example {@code [a, b, a]} for
+	 * {@code a() -> b() -> a()}. The result is empty when the method never calls itself.
+	 *
+	 * @param method the method where the cycle starts and ends
+	 * @return The steps of the cycle, each with the line of the call
+	 * @see #findPath(MethodRef, Set)
+	 */
+	public Optional<List<CallFrame>> findCycle(final MethodRef method) {
+
+		final var targets = Set.of(method);
+		final var cycle = findPath(method, targets);
+
+		return cycle;
+	}
+
+	/**
+	 * Returns the calls of a method to other methods of the device. Calls to other classes are
+	 * skipped.
 	 *
 	 * @param method the calling method
-	 * @return Methods of the device that the method calls, in the order of the bytecode
-	 * @see #resolve(Call)
+	 * @return Calls to methods of the device, in the order of the bytecode
+	 * @see #edge(Call)
 	 */
-	private Stream<MethodRef> callees(final MethodRef method) {
+	private Stream<Edge> callees(final MethodRef method) {
 		return methodData(method)
 			.stream()
 			.map(MethodData::calls)
 			.flatMap(List::stream)
-			.map(this::resolve)
+			.map(this::edge)
 			.flatMap(Optional::stream);
+	}
+
+	/**
+	 * Finds the method of the device that a call runs, and keeps the line of the call.
+	 *
+	 * @param call the call from the bytecode
+	 * @return The call to a method of the device, empty when the call goes outside the device
+	 * @see #resolve(Call)
+	 */
+	private Optional<Edge> edge(final Call call) {
+
+		final var line = call.line();
+
+		return resolve(call).map(callee -> new Edge(callee, line));
+	}
+
+	/**
+	 * Creates the frame of a method of the device.
+	 *
+	 * @param method the method
+	 * @param line line number in the source, or {@link ClassBytecode#NO_LINE}
+	 * @return Frame with the source file of the class that declares the method
+	 */
+	private CallFrame frame(final MethodRef method, final int line) {
+
+		final var owner = types.get(method.owner());
+		final var source = owner.source();
+
+		return new CallFrame(method, source, line);
+	}
+
+	/**
+	 * Returns the line where the body of a method starts.
+	 *
+	 * @param method the method
+	 * @return Line of the first instruction, or {@link ClassBytecode#NO_LINE}
+	 */
+	private int firstLine(final MethodRef method) {
+		return methodData(method)
+			.map(MethodData::line)
+			.orElse(NO_LINE);
 	}
 
 	/**
@@ -351,30 +426,44 @@ public final class CallGraph {
 	}
 
 	/**
-	 * Builds the chain from the start to the end. It follows the previous methods back from the
-	 * end until it gets to the start, and adds each method to the head of the list.
+	 * Builds the chain from the start to the target. It starts with the frame of the target at
+	 * the first line of its body. Then it adds the frame of the caller, and follows the previous
+	 * frames back until it gets to the start. Each frame goes to the head of the list. The caller
+	 * can be the start itself, for example in a cycle {@code a() -> a()}.
 	 *
-	 * @param previous the method from which the search reached each visited method
+	 * @param previous the frame from which the search reached each visited method
 	 * @param from the method where the chain starts
-	 * @param to the method where the chain ends
-	 * @return Methods of the chain, the first is {@code from} and the last is {@code to}
+	 * @param caller the frame of the visited method that calls the target, at the line of the call
+	 * @param target the method where the chain ends
+	 * @return Frames of the chain, the first is {@code from} and the last is {@code target}
 	 * @see #findPath(MethodRef, Set)
 	 */
-	private static List<MethodRef> path(
-		final Map<MethodRef, MethodRef> previous,
+	private List<CallFrame> path(
+		final Map<MethodRef, CallFrame> previous,
 		final MethodRef from,
-		final MethodRef to) {
+		final CallFrame caller,
+		final MethodRef target) {
 
-		final var path = new ArrayList<MethodRef>();
+		final var line = firstLine(target);
+		final var path = new ArrayList<CallFrame>();
 
-		var current = to;
+		path.add(frame(target, line));
 
-		while (!current.equals(from)) {
+		var current = caller;
+
+		while (true) {
+
 			path.addFirst(current);
-			current = previous.get(current);
-		}
 
-		path.addFirst(from);
+			final var method = current.method();
+			final var isStart = method.equals(from);
+
+			if (isStart) {
+				break;
+			}
+
+			current = previous.get(method);
+		}
 
 		return List.copyOf(path);
 	}

@@ -37,7 +37,7 @@ public final class SamplingCallException extends ModelException {
 	 *
 	 * @param computed the computed sensor method
 	 * @param sampling the sampling sensor method, for example {@code Tank#level()}
-	 * @param path the chain of calls, for example {@code Tank#volume() -> Tank#level()}
+	 * @param path the chain of calls, one indented line per step like in a stack trace
 	 * @return New exception
 	 */
 	public static SamplingCallException of(
@@ -47,7 +47,9 @@ public final class SamplingCallException extends ModelException {
 
 		final var sensor = describe(computed);
 		final var message = """
-			Computed sensor %s calls sampling sensor %s (%s). The framework computes \
+			Computed sensor %s calls sampling sensor %s:
+			%s
+			The framework computes \
 			a computed sensor again only when a State field it reads changes, so this sensor \
 			does not follow the sampling sensor. Keep the value in a @Sensor State field and \
 			read the field, or add every to the computed sensor.""".formatted(sensor, sampling, path);

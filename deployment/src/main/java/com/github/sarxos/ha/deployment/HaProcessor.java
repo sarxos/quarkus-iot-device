@@ -40,6 +40,9 @@ import jakarta.inject.Singleton;
  */
 class HaProcessor {
 
+	/**
+	 * Name of the feature, listed at startup with the installed features.
+	 */
 	private static final String FEATURE = "home-assistant";
 
 	/**
@@ -370,8 +373,9 @@ class HaProcessor {
 	}
 
 	/**
-	 * Checks that no computed sensor calls a sampling sensor method. The check reads the bytecode
-	 * of the devices, so it finds calls through other methods, in lambdas and in mixins.
+	 * Checks the calls of sensor methods - no computed sensor calls a sampling sensor method, and
+	 * no sensor method calls itself. The check reads the bytecode of the devices, so it finds calls
+	 * through other methods, in lambdas and in mixins.
 	 *
 	 * @param phase the validation phase of ArC, taken only to run in that phase
 	 * @param combined the index of the application
@@ -380,7 +384,7 @@ class HaProcessor {
 	 * @return One error per problem found
 	 */
 	@BuildStep
-	List<ValidationErrorBuildItem> doValidateComputedSensorCalls(
+	List<ValidationErrorBuildItem> doValidateSensorMethodCalls(
 		final ValidationPhaseBuildItem phase,
 		final CombinedIndexBuildItem combined,
 		final List<ComputedSensorBuildItem> computed,
@@ -390,11 +394,17 @@ class HaProcessor {
 		final var loader = Thread
 			.currentThread()
 			.getContextClassLoader();
-		final var problems = ComputedSensorRules.check(index, computed, sampling, loader);
+		final var problems = SensorMethodRules.check(index, computed, sampling, loader);
 
 		return errors(problems);
 	}
 
+	/**
+	 * Turns the problems of the model into validation errors of ArC, one error per problem.
+	 *
+	 * @param problems the problems found by a check
+	 * @return Validation errors
+	 */
 	private static List<ValidationErrorBuildItem> errors(final List<ModelException> problems) {
 		return problems
 			.stream()
