@@ -5,8 +5,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
+
+import com.github.sarxos.ha.runtime.ReadTracker.Tracked;
+import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Failure;
+import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Success;
 
 
 /**
@@ -89,18 +92,42 @@ final class DependencyGraph {
 	}
 
 	/**
-	 * Computes one sensor and replaces its dependencies with what the computation read.
+	 * Computes one sensor and replaces its dependencies with what the computation read. A failed
+	 * computation can stop before it reads all entities it needs. Thus its dependencies are the
+	 * old ones and the entities read before the failure. A change of any of them computes the
+	 * sensor again, so the sensor can get a correct value again.
 	 *
 	 * @param sensor the computed sensor
 	 */
 	private void recompute(final EntityState<?> sensor) {
 
 		final var evaluation = evaluations.get(sensor);
-		final var reads = evaluation.evaluate();
+		final var tracked = evaluation.evaluate();
+		final var reads = switch (tracked) {
+			case Success<?> success -> success.reads();
+			case Failure<?> failure -> withOldDependencies(sensor, failure.reads());
+		};
 
-		// A failed computation reads nothing reliable, so the old dependencies stay.
+		link(sensor, reads);
+	}
 
-		reads.ifPresent(r -> link(sensor, r));
+	/**
+	 * Adds the current dependencies of the sensor to the entities read.
+	 *
+	 * @param sensor the computed sensor
+	 * @param reads the entities read in the last computation
+	 * @return Unmodifiable set of the old dependencies and the entities read
+	 */
+	private Set<EntityState<?>> withOldDependencies(
+		final EntityState<?> sensor,
+		final Set<EntityState<?>> reads) {
+
+		final var old = dependencies.getOrDefault(sensor, Set.of());
+		final var all = new LinkedHashSet<EntityState<?>>(old);
+
+		all.addAll(reads);
+
+		return Set.copyOf(all);
 	}
 
 	/**
@@ -155,10 +182,10 @@ final class DependencyGraph {
 	interface Evaluation {
 
 		/**
-		 * Computes the sensor and sets its value.
+		 * Computes the sensor and sets its value. A failed computation keeps the last value.
 		 *
-		 * @return The entities the computation read, empty when the computation failed
+		 * @return The value or the exception of the computation, with the entities it read
 		 */
-		Optional<Set<EntityState<?>>> evaluate();
+		Tracked<?> evaluate();
 	}
 }

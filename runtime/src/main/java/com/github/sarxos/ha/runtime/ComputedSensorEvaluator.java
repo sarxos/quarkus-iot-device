@@ -2,12 +2,11 @@ package com.github.sarxos.ha.runtime;
 
 import static com.github.sarxos.ha.runtime.SensorSampler.REGISTRATION_PRIORITY;
 
-import java.util.Optional;
-import java.util.Set;
-
 import com.github.sarxos.ha.api.TimeService;
 import com.github.sarxos.ha.runtime.ComputedSensors.ComputedSensor;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked;
+import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Failure;
+import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Success;
 
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
@@ -102,23 +101,21 @@ public class ComputedSensorEvaluator {
 	 * not stop the others.
 	 *
 	 * @param sensor the registered computed sensor
-	 * @return The entities the method read, empty when the call failed
+	 * @return The value or the exception of the call, with the entities the method read
 	 */
-	private static Optional<Set<EntityState<?>>> evaluate(final RegisteredSensor sensor) {
+	private static Tracked<Object> evaluate(final RegisteredSensor sensor) {
 
 		final var state = sensor.state();
 		final var invoker = sensor.invoker();
-		final Tracked<Object> tracked;
+		final var tracked = ReadTracker.track(() -> invoker.invoke(null, NO_ARGUMENTS));
 
-		try {
-			tracked = ReadTracker.track(() -> invoker.invoke(null, NO_ARGUMENTS));
-		} catch (final Exception e) {
-			Log.warnf(e, "Computed sensor %s failed, the value stays %s", state.address(), state.get());
-			return Optional.empty();
+		switch (tracked) {
+			case Success<Object> success -> state.set(success.value());
+			case Failure<Object> failure -> Log.warnf(failure.error(), """
+				Computed sensor %s failed, the value stays %s. The sensor will be computed \
+				again when an entity it read changes.""", state.address(), state.get());
 		}
 
-		state.set(tracked.value());
-
-		return Optional.of(tracked.reads());
+		return tracked;
 	}
 }

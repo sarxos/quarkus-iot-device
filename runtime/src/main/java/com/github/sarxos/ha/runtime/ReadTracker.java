@@ -18,13 +18,38 @@ import java.util.concurrent.Callable;
 final class ReadTracker {
 
 	/**
-	 * Result of a tracked computation.
+	 * Result of a tracked computation. A failed computation also has reads - the entities it read
+	 * before the failure.
 	 *
 	 * @param <T> type of the result
-	 * @param value the result
-	 * @param reads the entities the computation read
 	 */
-	record Tracked<T>(T value, Set<EntityState<?>> reads) {}
+	sealed interface Tracked<T> {
+
+		/**
+		 * Returns the entities the computation read.
+		 *
+		 * @return Unmodifiable set of the entities read, each one time
+		 */
+		Set<EntityState<?>> reads();
+
+		/**
+		 * A computation that ended with a value.
+		 *
+		 * @param <T> type of the result
+		 * @param value the result
+		 * @param reads the entities the computation read
+		 */
+		record Success<T>(T value, Set<EntityState<?>> reads) implements Tracked<T> {}
+
+		/**
+		 * A computation that ended with an exception.
+		 *
+		 * @param <T> type of the result
+		 * @param error the exception of the computation
+		 * @param reads the entities the computation read before the exception
+		 */
+		record Failure<T>(Exception error, Set<EntityState<?>> reads) implements Tracked<T> {}
+	}
 
 	/**
 	 * The tracker of the computation that runs now on this thread, if any.
@@ -70,21 +95,28 @@ final class ReadTracker {
 	}
 
 	/**
-	 * Runs the computation and records the entities it reads.
+	 * Runs the computation and records the entities it reads. An exception of the computation does
+	 * not go to the caller. It goes into the result, together with the entities read before it.
 	 *
 	 * @param <T> type of the result
 	 * @param computation the computation to run
-	 * @return The result of the computation with the entities it read
-	 * @throws Exception when the computation fails
+	 * @return The value or the exception of the computation, with the entities it read
 	 */
-	static <T> Tracked<T> track(final Callable<T> computation) throws Exception {
+	static <T> Tracked<T> track(final Callable<T> computation) {
 
 		final var tracker = new ReadTracker();
-		final T value = ScopedValue
-			.where(CURRENT, tracker)
-			.call(computation::call);
 
-		return tracker.result(value);
+		try {
+
+			final T value = ScopedValue
+				.where(CURRENT, tracker)
+				.call(computation::call);
+
+			return tracker.success(value);
+
+		} catch (final Exception e) {
+			return tracker.failure(e);
+		}
 	}
 
 	/**
@@ -97,18 +129,34 @@ final class ReadTracker {
 	}
 
 	/**
-	 * Makes the result of the computation from its value and the entities it read. The value is a
-	 * parameter, so this method cannot be called before the computation ends. Thus the reads are
-	 * always complete, and nobody can take them too early by mistake.
+	 * Makes the result of a computation that ended with a value. The value is a parameter, so this
+	 * method cannot be called before the computation ends. Thus the reads are always complete,
+	 * and nobody can take them too early by mistake.
 	 *
 	 * @param <T> type of the result
 	 * @param value the value of the computation
 	 * @return The value with an unmodifiable copy of the entities read
 	 */
-	private <T> Tracked<T> result(final T value) {
+	private <T> Tracked<T> success(final T value) {
 
 		final var copy = Set.copyOf(reads);
-		final var tracked = new Tracked<>(value, copy);
+		final var tracked = new Tracked.Success<>(value, copy);
+
+		return tracked;
+	}
+
+	/**
+	 * Makes the result of a computation that ended with an exception. The exception is a
+	 * parameter for the same reason as the value in {@link #success(Object)}.
+	 *
+	 * @param <T> type of the result
+	 * @param error the exception of the computation
+	 * @return The exception with an unmodifiable copy of the entities read before it
+	 */
+	private <T> Tracked<T> failure(final Exception error) {
+
+		final var copy = Set.copyOf(reads);
+		final var tracked = new Tracked.Failure<T>(error, copy);
 
 		return tracked;
 	}
