@@ -6,6 +6,7 @@ import com.github.sarxos.ha.api.TimeService;
 import com.github.sarxos.ha.runtime.ComputedSensors.ComputedSensor;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Failure;
+import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Success;
 
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
@@ -108,12 +109,49 @@ public class ComputedSensorEvaluator {
 		final var invoker = sensor.invoker();
 		final var tracked = ReadTracker.track(() -> invoker.invoke(null, NO_ARGUMENTS));
 
-		if (tracked instanceof Failure<Object> failure) {
-			Log.warnf(failure.error(), """
-				Computed sensor %s failed, the value stays %s. The sensor will be computed \
-				again when an entity it read changes.""", state.address(), state.get());
+		switch (tracked) {
+			case Success<Object> success -> warnWhenNoReads(state, success);
+			case Failure<Object> failure -> warnFailure(state, failure);
 		}
 
 		return tracked;
+	}
+
+	/**
+	 * Warns when a computed sensor read no entity. Nothing can make such a sensor dirty, so it
+	 * never changes. The warning comes only once for each sensor, because a sensor without
+	 * dependencies is computed only once, at registration.
+	 *
+	 * @param state the state of the computed sensor
+	 * @param success the result of the computation
+	 */
+	private static void warnWhenNoReads(
+		final EntityState<Object> state,
+		final Success<Object> success) {
+
+		final var reads = success.reads();
+
+		if (!reads.isEmpty()) {
+			return;
+		}
+
+		final var message = """
+			Computed sensor %s read no entity, so its value %s never changes. \
+			Read a State field in the sensor method, or add every to the sensor \
+			to call the method periodically.""".formatted(state.address(), success.value());
+
+		Log.warn(message);
+	}
+
+	/**
+	 * Warns that a computed sensor method failed. The sensor keeps its last value.
+	 *
+	 * @param state the state of the computed sensor
+	 * @param failure the result of the computation
+	 */
+	private static void warnFailure(final EntityState<Object> state, final Failure<Object> failure) {
+		Log.warnf(failure.error(), """
+			Computed sensor %s failed, the value stays %s. The sensor will be computed \
+			again when an entity it read changes.""", state.address(), state.get());
 	}
 }
