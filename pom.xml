@@ -14,6 +14,7 @@
         <module>dev</module>
         <module>deployment</module>
         <module>testkit</module>
+        <module>processor</module>
         <module>examples</module>
         <module>apps/beczkochron</module>
     </modules>
@@ -52,6 +53,11 @@
             <dependency>
                 <groupId>com.github.sarxos</groupId>
                 <artifactId>quarkus-home-assistant-testkit</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.sarxos</groupId>
+                <artifactId>quarkus-home-assistant-processor</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

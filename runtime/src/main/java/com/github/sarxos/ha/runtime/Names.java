@@ -4,6 +4,7 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.commons.lang3.StringUtils.lowerCase;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import com.github.sarxos.ha.api.HaDevice;
 
@@ -14,6 +15,27 @@ import com.github.sarxos.ha.api.HaDevice;
  * @author Bartosz Firyn (sarxos)
  */
 public final class Names {
+
+	/**
+	 * Place between a lower case letter or a digit and an upper case letter, for example
+	 * {@code liquid|Level} or {@code level2|Max}. The look-behind {@code (?<=...)} checks the
+	 * character before the place, the look-ahead {@code (?=...)} checks the character after it.
+	 */
+	private static final String AFTER_LOWER_CASE = "(?<=[a-z0-9])(?=[A-Z])";
+
+	/**
+	 * Place at the end of an abbreviation in upper case, when a new word follows, for example
+	 * {@code HTTP|Server}. Before the place is an upper case letter, after it an upper case letter
+	 * and a lower case letter.
+	 */
+	private static final String AFTER_ABBREVIATION = "(?<=[A-Z])(?=[A-Z][a-z])";
+
+	/**
+	 * Place where a new word of a camel case name starts. The pattern matches no characters, only
+	 * the place between them, so a replacement adds {@code _} and removes nothing.
+	 */
+	private static final Pattern WORD_START = Pattern.compile(
+		AFTER_LOWER_CASE + "|" + AFTER_ABBREVIATION);
 
 	private Names() {
 		// Utility class with static methods only, never instantiated.
@@ -28,9 +50,9 @@ public final class Names {
 	 */
 	public static String snake(final String camel) {
 
-		final var snake = camel
-			.replaceAll("([a-z0-9])([A-Z])", "$1_$2")
-			.replaceAll("([A-Z]+)([A-Z][a-z])", "$1_$2");
+		final var snake = WORD_START
+			.matcher(camel)
+			.replaceAll("_");
 
 		return lowerCase(snake, Locale.ROOT);
 	}
