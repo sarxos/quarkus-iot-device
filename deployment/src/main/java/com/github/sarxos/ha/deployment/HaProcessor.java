@@ -369,6 +369,32 @@ class HaProcessor {
 		return errors(problems);
 	}
 
+	/**
+	 * Checks that no computed sensor calls a sampling sensor method. The check reads the bytecode
+	 * of the devices, so it finds calls through other methods, in lambdas and in mixins.
+	 *
+	 * @param phase the validation phase of ArC, taken only to run in that phase
+	 * @param combined the index of the application
+	 * @param computed the computed sensors of all devices
+	 * @param sampling the sampling sensors of all devices
+	 * @return One error per problem found
+	 */
+	@BuildStep
+	List<ValidationErrorBuildItem> doValidateComputedSensorCalls(
+		final ValidationPhaseBuildItem phase,
+		final CombinedIndexBuildItem combined,
+		final List<ComputedSensorBuildItem> computed,
+		final List<SamplingSensorBuildItem> sampling) {
+
+		final var index = combined.getIndex();
+		final var loader = Thread
+			.currentThread()
+			.getContextClassLoader();
+		final var problems = ComputedSensorRules.check(index, computed, sampling, loader);
+
+		return errors(problems);
+	}
+
 	private static List<ValidationErrorBuildItem> errors(final List<ModelException> problems) {
 		return problems
 			.stream()

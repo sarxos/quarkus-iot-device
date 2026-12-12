@@ -56,6 +56,10 @@
             <artifactId>quarkus-messaging-mqtt-deployment</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.ow2.asm</groupId>
+            <artifactId>asm</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.github.sarxos</groupId>
             <artifactId>quarkus-home-assistant-testkit</artifactId>
             <scope>test</scope>

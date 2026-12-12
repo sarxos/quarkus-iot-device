@@ -4,8 +4,6 @@ import static com.github.sarxos.ha.deployment.HaDotNames.ENTITY_ANNOTATIONS;
 import static com.github.sarxos.ha.deployment.HaDotNames.ENTITY_KINDS;
 import static com.github.sarxos.ha.deployment.HaDotNames.PRODUCES;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -15,7 +13,6 @@ import java.util.stream.Stream;
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.ClassInfo;
-import org.jboss.jandex.DotName;
 import org.jboss.jandex.FieldInfo;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
@@ -90,8 +87,9 @@ final class EntityScanner {
 
 	private static Stream<EntityBuildItem> entitiesOf(final IndexView index, final DeviceClassBuildItem device) {
 
-		final var classes = classes(index, device.type());
-		final var interfaces = interfaces(index, classes);
+		final var hierarchy = DeviceHierarchy.of(index, device.type());
+		final var classes = hierarchy.classes();
+		final var interfaces = hierarchy.interfaces();
 		final var fields = fields(classes);
 		final var methods = methods(classes, interfaces);
 
@@ -99,66 +97,6 @@ final class EntityScanner {
 			.<AnnotationTarget> concat(fields, methods)
 			.map(target -> entity(device, target))
 			.flatMap(Optional::stream);
-	}
-
-	/**
-	 * Returns the device class and all its superclasses, the device class first.
-	 */
-	private static List<ClassInfo> classes(final IndexView index, final ClassInfo type) {
-
-		final var classes = new ArrayList<ClassInfo>();
-
-		var current = type;
-
-		while (current != null) {
-			classes.add(current);
-			current = index.getClassByName(current.superName());
-		}
-
-		return classes;
-	}
-
-	/**
-	 * Returns all interfaces the classes implement, also through other interfaces. Each interface
-	 * comes once, in the order it is found. Interfaces outside the index are skipped.
-	 */
-	private static List<ClassInfo> interfaces(final IndexView index, final List<ClassInfo> classes) {
-
-		final var found = new ArrayList<ClassInfo>();
-		final var pending = new ArrayDeque<DotName>();
-
-		// Names already visited, so an interface reached in two ways is read once.
-
-		final var visited = new HashSet<DotName>();
-
-		classes
-			.stream()
-			.map(ClassInfo::interfaceNames)
-			.forEach(pending::addAll);
-
-		while (!pending.isEmpty()) {
-
-			final var name = pending.poll();
-			final var first = visited.add(name);
-
-			if (!first) {
-				continue;
-			}
-
-			final var type = index.getClassByName(name);
-
-			// The interface is missing when it comes from a library outside the index, for
-			// example java.io.Serializable.
-
-			if (type == null) {
-				continue;
-			}
-
-			found.add(type);
-			pending.addAll(type.interfaceNames());
-		}
-
-		return found;
 	}
 
 	private static Stream<FieldInfo> fields(final List<ClassInfo> classes) {
