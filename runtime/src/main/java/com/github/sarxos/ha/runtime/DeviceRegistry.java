@@ -69,6 +69,12 @@ public class DeviceRegistry {
 	 */
 	private int depth;
 
+	/**
+	 * True when all startup observers have run. Before that a loop of computed sensors fails the
+	 * start. After that it is only logged, so the transports and the scheduler continue to work.
+	 */
+	private volatile boolean started;
+
 	@Inject
 	Validator validator;
 
@@ -178,7 +184,7 @@ public class DeviceRegistry {
 	 * transaction, and again after each change of an entity it reads.
 	 *
 	 * @param sensor the registered state of the computed sensor
-	 * @param evaluation computes the sensor and sets its value
+	 * @param evaluation computes the sensor
 	 */
 	void compute(final EntityState<?> sensor, final DependencyGraph.Evaluation evaluation) {
 		write(m -> {
@@ -201,7 +207,8 @@ public class DeviceRegistry {
 	 * Runs a transaction under the registry lock. Transactions can be nested. Only the outermost
 	 * one computes the dirty sensors, when its action ends without an exception. The computation
 	 * runs as a nested transaction, so the values it sets do not start a second computation.
-	 * Sensors that become dirty during the computation are computed in the next round.
+	 * Sensors that become dirty during the computation are computed in the next round. The number
+	 * of rounds has a limit, see {@link #settle()}.
 	 *
 	 * @param <R> type of the result
 	 * @param action the action to run on the model
@@ -231,12 +238,66 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Computes the dirty sensors until nothing is dirty.
+	 * Computes the dirty sensors until nothing is dirty. When the sensors are still dirty after
+	 * {@code ha.computed.max-rounds} rounds, there is a loop, and the computation stops. The
+	 * changes of the transaction stay.
 	 */
 	private void settle() {
-		while (!graph.isSettled()) {
+
+		final var limit = config
+			.computed()
+			.maxRounds();
+
+		for (var round = 0; !graph.isSettled(); round++) {
+
+			if (round == limit) {
+				stopLoop(limit);
+				return;
+			}
+
 			graph.recompute();
 		}
+	}
+
+	/**
+	 * Stops a loop of computed sensors. The dirty sensors keep the values of the last round.
+	 * Before the end of the start, the loop is an error in the device model, so it fails the
+	 * start. After the start, the loop is only logged. An exception would go to the code that
+	 * changed an entity, for example a transport or the scheduler, and could stop it.
+	 *
+	 * @param limit the max number of rounds
+	 * @throws IllegalStateException when the application did not start yet
+	 */
+	private void stopLoop(final int limit) {
+
+		final var sensors = graph
+			.clearDirty()
+			.stream()
+			.map(EntityState::address)
+			.map(EntityAddress::toString)
+			.collect(joining(", "));
+
+		final var message = """
+			Computed sensors %s still change after %s rounds of computation. \
+			An observer of a computed sensor probably changes an entity that the sensor reads. \
+			Remove this loop, or set a larger ha.computed.max-rounds when the chain \
+			is long but has an end.""".formatted(sensors, limit);
+
+		if (!started) {
+			throw new IllegalStateException(message);
+		}
+
+		Log.error(message);
+	}
+
+	/**
+	 * Marks the end of the start. Priority {@code Integer.MAX_VALUE} makes this observer the last
+	 * at startup, after the registration of the computed sensors and the validation.
+	 *
+	 * @param event the startup event
+	 */
+	void onStarted(@Observes @Priority(Integer.MAX_VALUE) final StartupEvent event) {
+		started = true;
 	}
 
 	/**

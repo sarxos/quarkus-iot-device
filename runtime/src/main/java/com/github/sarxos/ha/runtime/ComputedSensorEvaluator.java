@@ -6,7 +6,6 @@ import com.github.sarxos.ha.api.TimeService;
 import com.github.sarxos.ha.runtime.ComputedSensors.ComputedSensor;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Failure;
-import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Success;
 
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
@@ -95,10 +94,10 @@ public class ComputedSensorEvaluator {
 	}
 
 	/**
-	 * Calls one computed sensor method, records what it reads and sets its result. Only the call
-	 * is tracked. The observers of the new value run after it, so their reads are not
-	 * dependencies of the sensor. A failed call keeps the last value, so one broken sensor does
-	 * not stop the others.
+	 * Calls one computed sensor method and records what it reads. Only the call is tracked. The
+	 * registry sets the result later, after it links the dependencies, so the reads of the
+	 * observers of the new value are not dependencies of the sensor. A failed call is logged and
+	 * keeps the last value, so one broken sensor does not stop the others.
 	 *
 	 * @param sensor the registered computed sensor
 	 * @return The value or the exception of the call, with the entities the method read
@@ -109,9 +108,8 @@ public class ComputedSensorEvaluator {
 		final var invoker = sensor.invoker();
 		final var tracked = ReadTracker.track(() -> invoker.invoke(null, NO_ARGUMENTS));
 
-		switch (tracked) {
-			case Success<Object> success -> state.set(success.value());
-			case Failure<Object> failure -> Log.warnf(failure.error(), """
+		if (tracked instanceof Failure<Object> failure) {
+			Log.warnf(failure.error(), """
 				Computed sensor %s failed, the value stays %s. The sensor will be computed \
 				again when an entity it read changes.""", state.address(), state.get());
 		}

@@ -10,6 +10,7 @@ import com.github.sarxos.ha.api.Tick;
 
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
@@ -42,6 +43,13 @@ public interface HaConfig {
 	 * @return Override settings
 	 */
 	OverridesConfig overrides();
+
+	/**
+	 * Settings of computed sensors.
+	 *
+	 * @return Computed sensor settings
+	 */
+	ComputedConfig computed();
 
 	/**
 	 * Per entity settings, keyed by entity identifier, for example
@@ -156,6 +164,27 @@ public interface HaConfig {
 		 */
 		@WithDefault("false")
 		boolean enabled();
+	}
+
+	/**
+	 * Settings of computed sensors.
+	 */
+	interface ComputedConfig {
+
+		/**
+		 * How many rounds of computation one transaction can have. A round computes all dirty
+		 * sensors. A synchronous observer can make a sensor dirty again, which needs one more
+		 * round. More rounds than this limit mean a loop, so the registry stops the computation.
+		 *
+		 * @return Max number of rounds, at least 1
+		 */
+		@WithDefault("100")
+		@Min(
+			value = 1,
+			message = """
+				Max rounds of computation must be at least 1. \
+				Set ha.computed.max-rounds to a larger number, for example 100.""")
+		int maxRounds();
 	}
 
 	/**

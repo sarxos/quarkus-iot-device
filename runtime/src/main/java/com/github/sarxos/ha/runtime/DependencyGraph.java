@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Failure;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Success;
@@ -51,7 +52,7 @@ final class DependencyGraph {
 	 * yet.
 	 *
 	 * @param sensor the state of the computed sensor
-	 * @param evaluation computes the sensor and sets its value
+	 * @param evaluation computes the sensor
 	 */
 	void add(final EntityState<?> sensor, final Evaluation evaluation) {
 		evaluations.put(sensor, evaluation);
@@ -80,6 +81,21 @@ final class DependencyGraph {
 	}
 
 	/**
+	 * Removes all sensors from the dirty set. Used when the registry stops the computation, so
+	 * the next transaction does not continue it.
+	 *
+	 * @return The sensors that were dirty, in the order they became dirty
+	 */
+	Set<EntityState<?>> clearDirty() {
+
+		final var sensors = new LinkedHashSet<EntityState<?>>(dirty);
+
+		dirty.clear();
+
+		return sensors;
+	}
+
+	/**
 	 * Computes again all dirty sensors, each once. A sensor that becomes dirty during this round,
 	 * for example through a synchronous observer, waits for the next round.
 	 */
@@ -92,10 +108,11 @@ final class DependencyGraph {
 	}
 
 	/**
-	 * Computes one sensor and replaces its dependencies with what the computation read. A failed
-	 * computation can stop before it reads all entities it needs. Thus its dependencies are the
-	 * old ones and the entities read before the failure. A change of any of them computes the
-	 * sensor again, so the sensor can get a correct value again.
+	 * Computes one sensor, replaces its dependencies with what the computation read, and then
+	 * sets the new value. A failed computation can stop before it reads all entities it needs.
+	 * Thus its dependencies are the old ones and the entities read before the failure. A change of
+	 * any of them computes the sensor again, so the sensor can get a correct value again. A failed
+	 * computation keeps the last value.
 	 *
 	 * @param sensor the computed sensor
 	 */
@@ -108,7 +125,15 @@ final class DependencyGraph {
 			case Failure<?> failure -> withOldDependencies(sensor, failure.reads());
 		};
 
+		// The dependencies must be linked before the value is set. Synchronous observers of the
+		// new value can change an entity that the sensor reads. Only a linked dependency makes
+		// the sensor dirty again, so it is computed again in the next round.
+
 		link(sensor, reads);
+
+		if (tracked instanceof Success<?> success) {
+			sensor.updateRaw(success.value(), Changed.INTERNAL);
+		}
 	}
 
 	/**
@@ -176,13 +201,14 @@ final class DependencyGraph {
 	}
 
 	/**
-	 * Computes one sensor and sets its value.
+	 * Computes one sensor.
 	 */
 	@FunctionalInterface
 	interface Evaluation {
 
 		/**
-		 * Computes the sensor and sets its value. A failed computation keeps the last value.
+		 * Computes the sensor. Does not set its value, the graph does it after it links the
+		 * dependencies.
 		 *
 		 * @return The value or the exception of the computation, with the entities it read
 		 */
