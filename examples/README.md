@@ -67,6 +67,13 @@ maps to one Home Assistant component:
 The entity identifier is the field name in snake case: `comfortTemperature` becomes
 `comfort_temperature`. The device identifier is `@HaDevice(id)`, or the class name in snake case.
 
+You do not type the entity identifiers as strings. The annotation processor of the extension
+generates a metamodel class for every device, with one constant per entity: `ThermostatMeta` has
+`ThermostatMeta.Entities.COMFORT_TEMPERATURE` with the value `"comfort_temperature"`. The examples
+import the constants statically, so a typo is a compilation error, and the IDE completes the names.
+The processor must be listed in `annotationProcessorPaths` of the compiler plugin, as in
+[`pom.xml`](pom.xml). See [Device metamodel](../docs/metamodel.md).
+
 `State<T>` has four methods: `get()` and `set(value)` for the value, `id()` for the identifier and
 `age()` for the time since the value last changed.
 
@@ -91,8 +98,10 @@ The event is fired twice:
 To observe one entity, qualify the observer with `@Entity`:
 
 ```java
-void onLamp(@Observes @Entity("lamp") Changed<Boolean> change) { ... }
+void onLamp(@Observes @Entity(LAMP) Changed<Boolean> change) { ... }
 ```
+
+`LAMP` is the constant `GardenLampMeta.Entities.LAMP`, imported statically.
 
 Without the qualifier an observer receives changes of all entities of all devices.
 
@@ -191,10 +200,10 @@ DeviceProbe<GardenLamp> probe;
 @Test
 void test_switchesOffAfterAutoOffTime() {
 	probe
-		.accept("auto_off", "5")              // Sends a command that must be accepted.
-		.accept("lamp", "ON")
-		.advance(Duration.ofMinutes(5))       // Moves time tick by tick.
-		.expect("lamp", false);               // Checks the value.
+		.accept(AUTO_OFF, "5")          // Sends a command that must be accepted.
+		.accept(LAMP, "ON")
+		.advance(Duration.ofMinutes(5)) // Moves time tick by tick.
+		.expect(LAMP, false);           // Checks the value.
 }
 ```
 

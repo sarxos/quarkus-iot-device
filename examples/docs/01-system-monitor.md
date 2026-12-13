@@ -150,13 +150,17 @@ void test_uptimeGrowsWithTime() {
 
 	probe.tick();
 
-	final long before = probe.get("uptime");
+	final long before = probe.get(UPTIME);
 
 	probe
 		.advance(ofSeconds(10))
-		.expect("uptime", before + 10);
+		.expect(UPTIME, before + 10);
 }
 ```
+
+`UPTIME` is a constant of `SystemMonitorMeta.Entities`, which the annotation processor generates
+from the device class. Its value is the entity identifier `"uptime"`. A typo in the name is a
+compilation error. See [Device metamodel](../../docs/metamodel.md).
 
 `advance(ofSeconds(10))` moves the test clock one second and fires one tick, ten times. The uptime
 grows by exactly ten. Nothing sleeps, so the test takes milliseconds and never flickers.

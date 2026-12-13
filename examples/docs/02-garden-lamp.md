@@ -67,7 +67,7 @@ Assistant toggle jumps back, and the reason is logged.
 [`LampController`](../src/main/java/com/github/sarxos/ha/examples/lamp/LampController.java):
 
 ```java
-void onLamp(@Observes @Entity("lamp") final Changed<Boolean> change) {
+void onLamp(@Observes @Entity(LAMP) final Changed<Boolean> change) {
 
 	Log.infof("Lamp %s -> %s, requested by %s", change.oldValue(), change.newValue(), change.source());
 
@@ -81,7 +81,7 @@ void onLamp(@Observes @Entity("lamp") final Changed<Boolean> change) {
 }
 ```
 
-`@Entity("lamp")` selects the changes of the `lamp` entity. The observer runs for every effective
+`@Entity(LAMP)` selects the changes of the `lamp` entity. The observer runs for every effective
 change, whoever caused it: Home Assistant, the web UI, a test, or the application itself. That is
 the important design decision of this example: **the hardware follows the entity**. There is one
 place that moves the relay, so the relay can never disagree with what Home Assistant shows.
@@ -161,12 +161,12 @@ so `onLamp` opens the relay and the MQTT transport publishes `OFF`. Nothing else
 void test_switchesOffAfterAutoOffTime() {
 
 	probe
-		.accept("auto_off", "5")
-		.accept("lamp", "ON")
+		.accept(AUTO_OFF, "5")
+		.accept(LAMP, "ON")
 		.advance(ofMinutes(5).minus(ofSeconds(1)))
-		.expect("lamp", true)
+		.expect(LAMP, true)
 		.advance(ofSeconds(1))
-		.expect("lamp", false);
+		.expect(LAMP, false);
 
 	assertFalse(relay.isClosed());
 }

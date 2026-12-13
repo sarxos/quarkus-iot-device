@@ -75,10 +75,17 @@ class MetamodelProcessorTest {
 
 
 			/**
-			 * Metamodel of the device {@code Tank}. The annotation processor generates this
-			 * class, do not edit it.
+			 * Metamodel for the device {@link Tank}, with the identifiers of its entities.
+			 * <p>
+			 * The annotation processor generates this class from {@link Tank} when javac
+			 * compiles the device. Do not edit this class, because the next compilation overwrites
+			 * every change. To change the metamodel, change the device class.
+			 *
+			 * @see Tank
 			 */
-			@Generated("com.github.sarxos.ha.processor.MetamodelProcessor")
+			@Generated(
+				value = "com.github.sarxos.ha.processor.MetamodelProcessor",
+				comments = "Generated from com.example.Tank")
 			public final class TankMeta {
 
 				/**
@@ -162,13 +169,13 @@ class MetamodelProcessorTest {
 		final var mixin = """
 			package com.example;
 
-			import com.github.sarxos.ha.api.BinarySensor;
+			import com.github.sarxos.ha.api.Sensor;
 
 			public interface Leaking {
 
-				@BinarySensor(name = "Leak")
-				default boolean leak() {
-					return false;
+				@Sensor(name = "Leak rate")
+				default double leakRate() {
+					return 0;
 				}
 			}
 			""";
@@ -202,13 +209,13 @@ class MetamodelProcessorTest {
 		assertThat(source).contains(
 			"Sensor entity, declared by {@link GardenTank#level}.",
 			"Sensor entity, declared by {@link BaseTank#temperature}.",
-			"Binary sensor entity, declared by {@link Leaking#leak()}.",
+			"Sensor entity, declared by {@link Leaking#leakRate()}.",
 			"Sensor entity, declared by {@link com.github.sarxos.ha.api.Diagnostics#uptime()}.");
 		assertThat(constants).containsOnly(
 			entry("LEVEL", "level"),
 			entry("TEMPERATURE", "temperature"),
 			entry("PRESSURE", "pressure"),
-			entry("LEAK", "leak"),
+			entry("LEAK_RATE", "leak_rate"),
 			entry("UPTIME", "uptime"),
 			entry("FREE_MEMORY", "free_memory"));
 	}
@@ -342,7 +349,11 @@ class MetamodelProcessorTest {
 		assertThat(tank).hasSize(5);
 		assertThat(lamp).containsOnly(entry("LAMP", "lamp"));
 		assertThat(soil).containsOnly(entry("MOISTURE", "moisture"));
-		assertThat(soilSource).contains("Sensor entity, declared by {@link Garden.Soil#moisture}.");
+		assertThat(soilSource).contains(
+			"Metamodel for the device {@link Garden.Soil}, with the identifiers of its entities.",
+			"@see Garden.Soil",
+			"comments = \"Generated from com.example.garden.Garden.Soil\")",
+			"Sensor entity, declared by {@link Garden.Soil#moisture}.");
 	}
 
 	@Test

@@ -182,12 +182,12 @@ simulated room does not interfere:
 @Test
 void test_ecoModeSwitchesToEcoSetpoint() {
 	probe
-		.hold("temperature", 20.0)
-		.expect("heating", true)
-		.accept("eco_mode", "ON")
-		.expect("heating", false)
-		.hold("temperature", 16.5)
-		.expect("heating", true);
+		.hold(TEMPERATURE, 20.0)
+		.expect(HEATING, true)
+		.accept(ECO_MODE, "ON")
+		.expect(HEATING, false)
+		.hold(TEMPERATURE, 16.5)
+		.expect(HEATING, true);
 }
 ```
 

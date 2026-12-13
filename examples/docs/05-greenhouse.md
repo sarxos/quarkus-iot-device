@@ -65,7 +65,7 @@ without `every`, a method with parameters, or a method that returns `void`.
 The device class also runs the fan. It observes its own sensor:
 
 ```java
-void onAirTemperature(@Observes @Entity("air_temperature") final Changed<Double> change) {
+void onAirTemperature(@Observes @Entity(AIR_TEMPERATURE) final Changed<Double> change) {
 
 	final var temperature = change.newValue();
 
@@ -119,10 +119,10 @@ checks the reading and the fan:
 void test_readsThermometerEvery30Seconds() {
 
 	probe
-		.release("air_temperature")
+		.release(AIR_TEMPERATURE)
 		.advance(ofSeconds(30));
 
-	final Double temperature = probe.get("air_temperature");
+	final Double temperature = probe.get(AIR_TEMPERATURE);
 
 	assertNotNull(temperature);
 }
@@ -130,10 +130,10 @@ void test_readsThermometerEvery30Seconds() {
 @Test
 void test_runsFanAboveMaxTemperature() {
 	probe
-		.hold("air_temperature", 28.5)
-		.expect("fan", true)
-		.hold("air_temperature", 28.0)
-		.expect("fan", false);
+		.hold(AIR_TEMPERATURE, 28.5)
+		.expect(FAN, true)
+		.hold(AIR_TEMPERATURE, 28.0)
+		.expect(FAN, false);
 }
 ```
 

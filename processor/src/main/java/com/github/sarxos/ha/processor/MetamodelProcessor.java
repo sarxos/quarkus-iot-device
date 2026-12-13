@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.processor;
 
+import static com.github.sarxos.ha.processor.ElementNames.typeReference;
 import static javax.lang.model.element.ElementKind.CLASS;
 import static javax.tools.Diagnostic.Kind.ERROR;
 import static org.apache.commons.lang3.StringUtils.isEmpty;
@@ -14,6 +15,7 @@ import javax.annotation.processing.SupportedAnnotationTypes;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.util.Elements;
 
 
 /**
@@ -31,7 +33,7 @@ import javax.lang.model.element.TypeElement;
  *
  * @author Bartosz Firyn (sarxos)
  */
-@SupportedAnnotationTypes(EntityScanner.HA_DEVICE)
+@SupportedAnnotationTypes(ApiNames.HA_DEVICE)
 public final class MetamodelProcessor extends AbstractProcessor {
 
 	/**
@@ -95,18 +97,32 @@ public final class MetamodelProcessor extends AbstractProcessor {
 		final var packageName = packageName(device);
 		final var className = className(device);
 		final var qualifiedName = qualifiedName(packageName, className);
-		final var deviceName = device
-			.getSimpleName()
-			.toString();
+		final var deviceReference = typeReference(device, packageName);
+		final var deviceSource = ElementNames.qualifiedName(device);
 
-		final var entities = EntityScanner.scan(device);
-		final var source = MetamodelSource.of(packageName, className, deviceName, entities);
+		final var members = EntityScanner.scan(device);
+		final var entities = EntityConstants.of(device, members);
+		final var source = MetamodelSource.of(
+			packageName,
+			className,
+			deviceReference,
+			deviceSource,
+			entities);
 
 		try {
 			write(device, qualifiedName, source);
 		} catch (final IOException e) {
 			error(device, qualifiedName, e);
 		}
+	}
+
+	/**
+	 * Returns the element utilities of javac.
+	 *
+	 * @return The element utilities
+	 */
+	private Elements elements() {
+		return processingEnv.getElementUtils();
 	}
 
 	/**
@@ -155,8 +171,7 @@ public final class MetamodelProcessor extends AbstractProcessor {
 	 * @return The package name, empty for the unnamed package
 	 */
 	private String packageName(final TypeElement device) {
-		return processingEnv
-			.getElementUtils()
+		return elements()
 			.getPackageOf(device)
 			.getQualifiedName()
 			.toString();

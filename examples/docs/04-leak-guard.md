@@ -46,7 +46,7 @@ void sample(@Observes final Tick tick) {
 and closes the valve when the leak appears:
 
 ```java
-void onLeak(@Observes @Entity("leak") final Changed<Boolean> change) {
+void onLeak(@Observes @Entity(LEAK) final Changed<Boolean> change) {
 
 	final var leaking = change.newValue();
 
@@ -135,20 +135,20 @@ Keep overrides disabled, which is the default, wherever a sensor protects someth
 @Test
 void test_refusesToOpenWaterSupplyDuringLeak() {
 	probe
-		.hold("leak", true)
-		.reject("water_supply", "ON")
-		.expect("water_supply", false);
+		.hold(LEAK, true)
+		.reject(WATER_SUPPLY, "ON")
+		.expect(WATER_SUPPLY, false);
 }
 
 @Test
 void test_waterSupplyStaysClosedUntilOpenedByPerson() {
 	probe
-		.hold("leak", true)
-		.release("leak")
-		.expect("leak", false)
-		.expect("water_supply", false)
-		.accept("water_supply", "ON")
-		.expect("water_supply", true);
+		.hold(LEAK, true)
+		.release(LEAK)
+		.expect(LEAK, false)
+		.expect(WATER_SUPPLY, false)
+		.accept(WATER_SUPPLY, "ON")
+		.expect(WATER_SUPPLY, true);
 }
 ```
 

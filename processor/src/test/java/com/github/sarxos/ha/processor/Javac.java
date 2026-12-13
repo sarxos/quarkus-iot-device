@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 
@@ -42,16 +43,26 @@ final class Javac {
 	record Result(List<Diagnostic<? extends JavaFileObject>> diagnostics, Path classes, Path sources) {
 
 		/**
-		 * Returns the errors of the compilation as text.
+		 * Returns the messages of the compilation errors, without file names and lines.
 		 *
-		 * @return One line per error, empty when the compilation passed
+		 * @return One message per error, empty when the compilation passed
 		 */
 		List<String> errors() {
 			return diagnostics
 				.stream()
 				.filter(Result::isError)
-				.map(Diagnostic::toString)
+				.map(Result::message)
 				.toList();
+		}
+
+		/**
+		 * Returns the message of a diagnostic.
+		 *
+		 * @param diagnostic the diagnostic
+		 * @return The message in the root locale
+		 */
+		private static String message(final Diagnostic<? extends JavaFileObject> diagnostic) {
+			return diagnostic.getMessage(Locale.ROOT);
 		}
 
 		/**

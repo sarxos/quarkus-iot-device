@@ -29,7 +29,9 @@ final class MetamodelSource {
 	 * The template of the whole class. Placeholders:
 	 * <ul>
 	 * <li>{@code package} - the package line, empty for the unnamed package,</li>
-	 * <li>{@code device} - the simple name of the device class,</li>
+	 * <li>{@code device} - the javadoc reference to the device class, for example
+	 * {@code Garden.Soil},</li>
+	 * <li>{@code source} - the qualified name of the device class,</li>
 	 * <li>{@code processor} - the name of the processor class,</li>
 	 * <li>{@code class} - the simple name of the metamodel class,</li>
 	 * <li>{@code constants} - the source code of all entity constants, a blank line between them.</li>
@@ -42,10 +44,17 @@ final class MetamodelSource {
 
 
 		/**
-		 * Metamodel of the device {@code ${device}}. The annotation processor generates this
-		 * class, do not edit it.
+		 * Metamodel for the device {@link ${device}}, with the identifiers of its entities.
+		 * <p>
+		 * The annotation processor generates this class from {@link ${device}} when javac
+		 * compiles the device. Do not edit this class, because the next compilation overwrites
+		 * every change. To change the metamodel, change the device class.
+		 *
+		 * @see ${device}
 		 */
-		@Generated("${processor}")
+		@Generated(
+			value = "${processor}",
+			comments = "Generated from ${source}")
 		public final class ${class} {
 
 			/**
@@ -105,7 +114,8 @@ final class MetamodelSource {
 	 *
 	 * @param packageName the package of the device, empty for the unnamed package
 	 * @param className the simple name of the metamodel class, for example {@code BeczkochronMeta}
-	 * @param device the simple name of the device class, for example {@code Beczkochron}
+	 * @param device the javadoc reference to the device class, for example {@code Garden.Soil}
+	 * @param source the qualified name of the device class, for example {@code com.example.Tank}
 	 * @param entities the entity constants of the device
 	 * @return The Java source code of the metamodel class
 	 */
@@ -113,6 +123,7 @@ final class MetamodelSource {
 		final String packageName,
 		final String className,
 		final String device,
+		final String source,
 		final List<EntityConstant> entities) {
 
 		final var packageLine = packageLine(packageName);
@@ -129,6 +140,7 @@ final class MetamodelSource {
 		final var values = Map.of(
 			"package", packageLine,
 			"device", device,
+			"source", source,
 			"processor", processor,
 			"class", className,
 			"constants", constants);

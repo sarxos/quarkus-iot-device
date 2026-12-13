@@ -56,9 +56,9 @@ class EntityNamesTest {
 	@Test
 	void test_annotationNamesMatchApi() {
 
-		assertThat(EntityScanner.HA_DEVICE).isEqualTo(HaDevice.class.getName());
-		assertThat(EntityScanner.PRODUCES).isEqualTo(Produces.class.getName());
-		assertThat(EntityScanner.ENTITY_KINDS).containsOnlyKeys(
+		assertThat(ApiNames.HA_DEVICE).isEqualTo(HaDevice.class.getName());
+		assertThat(ApiNames.PRODUCES).isEqualTo(Produces.class.getName());
+		assertThat(ApiNames.ENTITY_ANNOTATIONS).containsExactly(
 			Sensor.class.getName(),
 			BinarySensor.class.getName(),
 			Switch.class.getName(),
