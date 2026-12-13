@@ -3,14 +3,18 @@ package com.github.sarxos.ha.runtime;
 import static com.github.sarxos.ha.utils.EntityUtils.isNumericEntity;
 import static com.github.sarxos.ha.utils.EntityUtils.isWritableEntity;
 import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toSet;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
+import java.time.Duration;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 import org.apache.commons.lang3.Range;
@@ -20,7 +24,8 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
-import com.github.sarxos.ha.utils.EntityUtils;
+import com.github.sarxos.ha.api.Tick;
+import com.github.sarxos.ha.api.TimeService;
 
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ClientProxy;
@@ -70,6 +75,11 @@ public class DeviceRegistry {
 	private int depth;
 
 	/**
+	 * Command buffers by device identifier. While a device has a buffer, its commands wait in it.
+	 */
+	private final Map<String, CommandBuffer> buffers = new ConcurrentHashMap<>();
+
+	/**
 	 * True when all startup observers have run. Before that a loop of computed sensors fails the
 	 * start. After that it is only logged, so the transports and the scheduler continue to work.
 	 */
@@ -80,6 +90,9 @@ public class DeviceRegistry {
 
 	@Inject
 	HaConfig config;
+
+	@Inject
+	TimeService time;
 
 	/**
 	 * Runs the action as one transaction under the registry lock. Ticks, commands and value changes
@@ -134,14 +147,68 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Applies a command from a transport.
+	 * Applies a command from a transport. When the device of the entity has a
+	 * {@link CommandBuffer}, the command waits in it, and takes effect when the buffer is flushed.
+	 * <p>
+	 * Do not call it inside a transaction. The buffer is checked before the registry lock is
+	 * taken, so that a flush on another thread and this command never wait for each other.
 	 *
 	 * @param address entity address, its device may be {@code null} when the entity is unique
 	 * @param raw value in wire format, for example {@code ON} or {@code 42.5}
 	 * @param source transport identifier, becomes {@link Changed#source()}
-	 * @return Accepted or rejected with a reason
+	 * @return Accepted, rejected with a reason, or queued
 	 */
 	public CommandResult command(final EntityAddress address, final String raw, final String source) {
+
+		final var buffer = bufferOf(address);
+
+		if (buffer.isPresent() && buffer.get().offer(address, raw, source)) {
+			Log.debugf("Command %s=%s from %s waits until the device is ready",
+				address, raw, source);
+			return CommandResult.queued();
+		}
+
+		return execute(address, raw, source);
+	}
+
+	/**
+	 * Makes the commands of a device wait in a buffer, until the buffer is flushed or closed. Use
+	 * it when the device is not ready yet, for example while it restores its values after a
+	 * restart. When the device already has a buffer, that buffer is returned.
+	 *
+	 * @param deviceId device identifier
+	 * @param timeout how long the commands wait at most - at this time the registry flushes the
+	 *        buffer, also when nobody closed it
+	 * @return The buffer, close it when the device is ready
+	 */
+	public CommandBuffer bufferCommands(final String deviceId, final Duration timeout) {
+
+		final var deadline = time.plus(timeout);
+
+		return buffers.computeIfAbsent(deviceId, id -> new CommandBuffer(this, id, deadline));
+	}
+
+	/**
+	 * Returns the command buffer of a device. Null fits try-with-resources, which closes only a
+	 * resource that is not null.
+	 *
+	 * @param deviceId device identifier
+	 * @return The buffer, or null when the commands of the device do not wait
+	 */
+	public CommandBuffer findCommandBuffer(final String deviceId) {
+		return buffers.get(deviceId);
+	}
+
+	/**
+	 * Applies a command at once, without the buffer. Used for new commands of devices without a
+	 * buffer, and by {@link CommandBuffer#flush()} for the commands that waited.
+	 *
+	 * @param address entity address, its device may be {@code null} when the entity is unique
+	 * @param raw value in wire format
+	 * @param source transport identifier
+	 * @return Accepted or rejected with a reason
+	 */
+	CommandResult execute(final EntityAddress address, final String raw, final String source) {
 
 		final var result = write(m -> dispatch(address, raw, source));
 
@@ -153,14 +220,45 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Restores a writable entity value retained by the broker. Invalid values are rejected.
+	 * Restores values retained by the broker, all together. Each value is parsed and range checked
+	 * alone. Then all values are assigned, and each device is validated once. One value alone can
+	 * break a rule of the device that all values together keep, for example an eco temperature
+	 * above the initial comfort temperature. Thus all values take effect, or none of them does.
+	 * Observers get {@link Changed} only after all values are assigned, so they never see a mix of
+	 * restored and initial values.
 	 *
-	 * @param address entity address
-	 * @param raw value in wire format
-	 * @return Accepted or rejected with a reason
+	 * @param values values in wire format by entity, usually all entities of one device
+	 * @return Accepted when all values took effect, rejected with a reason when none did
 	 */
-	public CommandResult restore(final EntityAddress address, final String raw) {
-		return write(m -> restoreValue(address, raw));
+	public CommandResult restore(final Map<EntityState<?>, String> values) {
+		return write(m -> restoreValues(values));
+	}
+
+	/**
+	 * Removes a buffer that the flush emptied. Later commands of its device take effect at once.
+	 *
+	 * @param buffer the buffer
+	 */
+	void removeBuffer(final CommandBuffer buffer) {
+		buffers.remove(buffer.deviceId(), buffer);
+	}
+
+	/**
+	 * Flushes the buffers whose deadline has passed. This happens when nobody closed the buffer,
+	 * for example because the broker did not send all retained values.
+	 *
+	 * @param tick the tick
+	 */
+	void onTick(@Observes final Tick tick) {
+
+		final var at = tick.at();
+		final var expired = buffers
+			.values()
+			.stream()
+			.filter(buffer -> buffer.isExpired(at))
+			.toList();
+
+		expired.forEach(this::flushExpired);
 	}
 
 	/**
@@ -329,6 +427,35 @@ public class DeviceRegistry {
 		Log.infof("Device %s ready with entities %s", device.id(), entityIds);
 	}
 
+	/**
+	 * Flushes a buffer at its deadline, with a warning. Runs inside the tick transaction, so the
+	 * commands of the buffer take effect as nested transactions of the tick.
+	 */
+	private void flushExpired(final CommandBuffer buffer) {
+
+		Log.warnf("""
+			Commands of device %s waited until the timeout, because the device did not get ready. \
+			The commands take effect now.""", buffer.deviceId());
+
+		buffer.flush();
+	}
+
+	/**
+	 * Finds the buffer of the device of the entity. The address may have no device, when the entity
+	 * is unique, so the device is taken from the entity.
+	 */
+	private Optional<CommandBuffer> bufferOf(final EntityAddress address) {
+
+		if (buffers.isEmpty()) {
+			return Optional.empty();
+		}
+
+		return find(address)
+			.map(EntityState::address)
+			.map(EntityAddress::device)
+			.map(buffers::get);
+	}
+
 	private CommandResult dispatch(final EntityAddress address, final String raw, final String source) {
 
 		final var found = find(address);
@@ -349,54 +476,118 @@ public class DeviceRegistry {
 		return CommandResult.rejected("Entity " + state.id() + " is read-only");
 	}
 
-	private CommandResult restoreValue(final EntityAddress address, final String raw) {
-		return find(address)
-			.filter(EntityUtils::isWritableEntity)
-			.map(state -> apply(state, raw, RESTORE))
-			.orElseGet(() -> CommandResult.rejected("Nothing to restore for " + address));
+	private CommandResult restoreValues(final Map<EntityState<?>, String> values) {
+
+		final var parsed = new LinkedHashMap<EntityState<?>, Object>();
+
+		for (final var entry : values.entrySet()) {
+
+			final var state = entry.getKey();
+			final var raw = entry.getValue();
+
+			if (!isWritableEntity(state)) {
+				return CommandResult.rejected("Entity %s is read-only".formatted(state.id()));
+			}
+
+			try {
+				parsed.put(state, parse(state.descriptor(), raw));
+			} catch (final IllegalArgumentException e) {
+				return CommandResult.rejected("%s - %s".formatted(state.id(), e.getMessage()));
+			}
+		}
+
+		return assignValidated(parsed, RESTORE);
 	}
 
 	private CommandResult apply(final EntityState<?> state, final String raw, final String source) {
 
-		final var descriptor = state.descriptor();
 		final Object value;
 
 		try {
-			value = Values.parse(raw, descriptor.valueType());
+			value = parse(state.descriptor(), raw);
 		} catch (final IllegalArgumentException e) {
 			return CommandResult.rejected(e.getMessage());
 		}
 
-		if (isOutOfRange(descriptor, value)) {
-			return CommandResult.rejected("Value " + raw + " of " + descriptor.id() + " is outside range "
-				+ rangeOf(descriptor));
-		}
+		final var values = Map.<EntityState<?>, Object> of(state, value);
 
-		return assignValidated(state, value, source);
+		return assignValidated(values, source);
 	}
 
 	/**
-	 * Assigns the value, validates the whole device and either commits the value or reverts it.
+	 * Assigns the values, validates each device once, and either commits all values or reverts
+	 * all of them. The old values are kept in a {@link LinkedHashMap}, because an entity may have
+	 * no value yet, and the commits go in the order of the given values.
 	 */
-	private CommandResult assignValidated(final EntityState<?> state, final Object value, final String source) {
+	private CommandResult assignValidated(
+		final Map<EntityState<?>, Object> values,
+		final String source) {
 
-		final var oldValue = state.get();
+		final var oldValues = new LinkedHashMap<EntityState<?>, Object>();
 
-		state.assignRaw(value);
+		values.forEach((state, value) -> {
+			oldValues.put(state, state.get());
+			state.assignRaw(value);
+		});
 
-		final var device = state
-			.descriptor()
-			.device();
-		final var violations = validate(device);
+		final Set<ConstraintViolation<Object>> violations;
+
+		try {
+			violations = validateDevicesOf(values.keySet());
+		} catch (final RuntimeException e) {
+			// The validation itself failed, so the values are not committed. They must not stay
+			// in the entities without a commit and without a Changed event.
+			oldValues.forEach(EntityState::assignRaw);
+			throw e;
+		}
 
 		if (!violations.isEmpty()) {
-			state.assignRaw(oldValue);
+			oldValues.forEach(EntityState::assignRaw);
 			return CommandResult.rejected(messages(violations));
 		}
 
-		state.commit(oldValue, source);
+		oldValues.forEach((state, oldValue) -> state.commit(oldValue, source));
 
 		return CommandResult.accepted();
+	}
+
+	/**
+	 * Validates each device of the entities once.
+	 *
+	 * @param entities the entities, from one or more devices
+	 * @return Violations of all devices, empty when all devices are valid
+	 */
+	private Set<ConstraintViolation<Object>> validateDevicesOf(
+		final Collection<EntityState<?>> entities) {
+		return entities
+			.stream()
+			.map(EntityState::descriptor)
+			.map(EntityDescriptor::device)
+			.distinct()
+			.map(this::validate)
+			.flatMap(Set::stream)
+			.collect(toSet());
+	}
+
+	/**
+	 * Parses a value in wire format, and checks the range when the entity is a number.
+	 *
+	 * @throws IllegalArgumentException when the value has a wrong format or is outside the range
+	 */
+	private static Object parse(final EntityDescriptor descriptor, final String raw) {
+
+		final var value = Values.parse(raw, descriptor.valueType());
+
+		if (isOutOfRange(descriptor, value)) {
+
+			final var id = descriptor.id();
+			final var range = rangeOf(descriptor);
+			final var message = "Value %s of %s is outside range %s".formatted(raw, id, range);
+
+			throw new IllegalArgumentException(message);
+		}
+
+		return value;
 	}
 
 	private CommandResult override(final EntityState<?> state, final String raw, final String source) {

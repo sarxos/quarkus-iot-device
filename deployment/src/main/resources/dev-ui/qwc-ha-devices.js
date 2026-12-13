@@ -319,13 +319,22 @@ export class QwcHaDevices extends LitElement {
 	}
 
 	/**
-	 * Sends a command. An accepted command comes back as a change in the stream. A rejected one
-	 * shows the reason and puts the current value back into the control.
+	 * Sends a command. An accepted command comes back as a change in the stream. A queued one
+	 * waits until the device is ready, for example until its values are restored after a
+	 * restart. The control shows the current value again, because the command can still be
+	 * rejected, and then no change comes. When the command takes effect, it comes back as a
+	 * change. A rejected one shows the reason and puts the current value back into the control.
 	 */
 	_send(device, entity, value) {
 		this.jsonRpc
 			.command({ device: device.id, entity: entity.id, value: value })
 			.then(response => {
+
+				if (response.result.queued) {
+					notifier.showInfoMessage('The command waits until the device is ready');
+					this._update(device.id, entity.id, current => ({ ...current }));
+					return;
+				}
 
 				if (response.result.accepted) {
 					return;

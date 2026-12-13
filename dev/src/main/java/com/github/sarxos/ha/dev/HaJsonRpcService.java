@@ -41,7 +41,7 @@ public class HaJsonRpcService {
 	public static final String SOURCE = "dev-ui";
 
 	/**
-	 * Value of {@link CommandResultDto#accepted()} for an applied command.
+	 * Value of {@link CommandResultDto#accepted()} for a command that is not rejected.
 	 */
 	private static final boolean ACCEPTED = true;
 
@@ -49,6 +49,16 @@ public class HaJsonRpcService {
 	 * Value of {@link CommandResultDto#accepted()} for a rejected command.
 	 */
 	private static final boolean REJECTED = false;
+
+	/**
+	 * Value of {@link CommandResultDto#queued()} for a command that waits.
+	 */
+	private static final boolean QUEUED = true;
+
+	/**
+	 * Value of {@link CommandResultDto#queued()} for a command that does not wait.
+	 */
+	private static final boolean NOT_QUEUED = false;
 
 	/**
 	 * Changes of entity values. A broadcast processor drops changes when no card listens.
@@ -88,7 +98,7 @@ public class HaJsonRpcService {
 	 * @param device device identifier
 	 * @param entity entity identifier
 	 * @param value value in wire format, for example {@code ON} or {@code 42.5}
-	 * @return Accepted, or rejected with a reason
+	 * @return Accepted, queued, or rejected with a reason
 	 */
 	@JsonRpcDescription("Sets the value of a Home Assistant entity, like a command from Home Assistant")
 	public CommandResultDto command(
@@ -100,10 +110,14 @@ public class HaJsonRpcService {
 		final var result = registry.command(address, value, SOURCE);
 
 		if (result instanceof CommandResult.Rejected rejected) {
-			return new CommandResultDto(REJECTED, rejected.reason());
+			return new CommandResultDto(REJECTED, NOT_QUEUED, rejected.reason());
 		}
 
-		return new CommandResultDto(ACCEPTED, null);
+		if (result instanceof CommandResult.Queued) {
+			return new CommandResultDto(ACCEPTED, QUEUED, null);
+		}
+
+		return new CommandResultDto(ACCEPTED, NOT_QUEUED, null);
 	}
 
 	void onChange(@ObservesAsync final Changed<?> change) {
