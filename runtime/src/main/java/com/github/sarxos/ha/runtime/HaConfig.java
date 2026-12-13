@@ -148,6 +148,28 @@ public interface HaConfig {
 		 */
 		@WithDefault("3s")
 		Duration restoreWindow();
+
+		/**
+		 * Whether to remove entities that are no longer in the code from Home Assistant. At
+		 * start, the retained discovery configs are collected until the restore window ends. A
+		 * config is an orphan when its availability topic is the one of this application, and
+		 * its topic belongs to no entity in the code - the entity or its device was removed, or
+		 * the entity changed its type. Each orphan gets an empty retained config, so Home
+		 * Assistant removes it, and an empty retained state. A warning lists the orphans.
+		 * <p>
+		 * The availability topic contains {@code quarkus.application.name}. Thus give each
+		 * application a unique name within the topic root, otherwise one application removes
+		 * the entities of the other. After a rename, the configs with the old name are not
+		 * recognized as own, so entities removed in the same release stay in Home Assistant and
+		 * must be deleted there by hand.
+		 * <p>
+		 * Only the configs that come within the restore window are checked. When the connection
+		 * to the broker is late, the orphans stay until the next start.
+		 *
+		 * @return True to remove orphans, the default
+		 */
+		@WithDefault("true")
+		boolean removeOrphans();
 	}
 
 	/**

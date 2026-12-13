@@ -159,6 +159,7 @@ these topics:
 | Topic | Direction | Content |
 |-------|-----------|---------|
 | `homeassistant/switch/garden_lamp/lamp/config` | out, retained | discovery: name, device, topics, unit, range |
+| `homeassistant/+/+/+/config` | in, at start | retained configs read back to remove orphans, see below |
 | `home/garden_lamp/lamp/state` | out, retained | current value, `ON`/`OFF` or a number |
 | `home/garden_lamp/lamp/set` | in | commands from Home Assistant |
 | `home/ha-examples/availability` | out, retained | `online`, or `offline` set by the broker when the application dies |
@@ -169,6 +170,18 @@ retained states back for a few seconds (`ha.mqtt.restore-window`, three seconds 
 restores numbers. A threshold set in Home Assistant therefore survives a restart of the
 application. Switches are not restored: they start OFF, because a lamp, a pump or a valve should
 not switch itself on just because the application restarted.
+
+In the same window the application reads back the retained discovery configs. A config that has
+the availability topic of this application, but belongs to no entity in the code, is an orphan:
+the entity or its device was removed, or the entity changed its type. The application publishes
+an empty retained config for it, so Home Assistant removes the entity, and an empty retained
+state. A warning in the log lists the removed entities. Set `ha.mqtt.remove-orphans` to `false`
+to keep them. The availability topic contains `quarkus.application.name`, so give each
+application on the same broker its own name, otherwise one application removes the entities of
+the other. After a rename, configs with the old name are not recognized, so entities removed in
+the same release must be deleted in Home Assistant by hand. Configs that come after the window,
+for example when the broker starts at the same time as the application, are not checked, and the
+orphans stay until the next start.
 
 Every minute (`ha.mqtt.heartbeat`) the application publishes availability and all states again,
 in case the broker lost them.
@@ -182,6 +195,8 @@ in case the broker lost them.
 | `ha.mqtt.root` | `home` | first level of state and command topics |
 | `ha.mqtt.discovery-prefix` | `homeassistant` | discovery prefix configured in Home Assistant |
 | `ha.mqtt.heartbeat` | `60s` | how often everything is published again |
+| `ha.mqtt.restore-window` | `3s` | how long retained states and discovery configs are read back at start |
+| `ha.mqtt.remove-orphans` | `true` | remove from Home Assistant the entities that are no longer in the code |
 | `ha.tick.period` | `1s` | time between ticks |
 | `ha.entities.<entity>.initial` | annotation | initial value of a number, before anything is restored |
 | `ha.overrides.enabled` | `false` | let commands hold read-only sensors at a value, for testing without hardware |

@@ -1,8 +1,12 @@
 package com.github.sarxos.ha.deployment;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
+
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import org.eclipse.microprofile.reactive.messaging.Message;
+import org.eclipse.microprofile.reactive.messaging.Metadata;
 
 import io.netty.handler.codec.mqtt.MqttProperties;
 import io.netty.handler.codec.mqtt.MqttQoS;
@@ -14,17 +18,20 @@ import io.vertx.mutiny.mqtt.messages.MqttPublishMessage;
 
 
 /**
- * Retained states sent by the broker to the application, and states the application publishes,
- * for the restore tests. Works with the in-memory testing connector.
+ * Retained states and discovery configs sent by the broker to the application, and messages the
+ * application publishes, for the restore and orphan tests. Works with the in-memory testing
+ * connector.
  */
 final class RetainedStates {
 
 	private static final String RESTORE_CHANNEL = "ha-restore";
+	private static final String DISCOVERY_CHANNEL = "ha-discovery";
 	private static final String OUT_CHANNEL = "ha-out";
 
 	private static final int MESSAGE_ID = 0;
 	private static final boolean IS_DUPLICATE = false;
 	private static final boolean IS_RETAINED = true;
+	private static final long ACK_TIMEOUT_SECONDS = 5;
 
 	/**
 	 * Utility class, no instances.
@@ -47,21 +54,40 @@ final class RetainedStates {
 		final String payload) {
 
 		final var topic = topic(deviceId, entityId);
-		final var buffer = Buffer.buffer(payload);
-		final var properties = new MqttProperties();
-		final var message = MqttPublishMessage.create(
-			MESSAGE_ID,
-			MqttQoS.AT_LEAST_ONCE,
-			IS_DUPLICATE,
-			IS_RETAINED,
-			topic,
-			buffer,
-			properties);
-		final var metadata = new ReceivingMqttMessageMetadata(message);
+		final var metadata = metadata(topic, payload);
 
 		mqtt
 			.<String> incoming(RESTORE_CHANNEL)
 			.deliver(payload, metadata);
+	}
+
+	/**
+	 * Delivers a retained discovery config, as the broker does right after the application
+	 * subscribes. Waits until the application has processed it, because nothing else shows when
+	 * a config is collected.
+	 *
+	 * @param mqtt the testing connector
+	 * @param topic the discovery topic
+	 * @param payload the config, JSON
+	 */
+	static void deliverConfig(final TestingConnector mqtt, final String topic, final String payload) {
+
+		final var metadata = metadata(topic, payload);
+		final var acked = new CompletableFuture<Void>();
+		final var message = Message.of(payload, Metadata.of(metadata), () -> {
+			acked.complete(null);
+			return CompletableFuture.completedFuture(null);
+		});
+
+		// The testing connector passes a message as it is, so the acknowledgement comes back.
+
+		mqtt
+			.<Message<String>> incoming(DISCOVERY_CHANNEL)
+			.deliver(message);
+
+		acked
+			.orTimeout(ACK_TIMEOUT_SECONDS, SECONDS)
+			.join();
 	}
 
 	/**
@@ -77,8 +103,17 @@ final class RetainedStates {
 		final String deviceId,
 		final String entityId) {
 
-		final var topic = topic(deviceId, entityId);
+		return publishedTo(mqtt, topic(deviceId, entityId));
+	}
 
+	/**
+	 * Returns the messages the application published to a topic.
+	 *
+	 * @param mqtt the testing connector
+	 * @param topic the topic
+	 * @return Published payloads, oldest first
+	 */
+	static List<String> publishedTo(final TestingConnector mqtt, final String topic) {
 		return mqtt
 			.<String> outgoing(OUT_CHANNEL)
 			.sent()
@@ -86,6 +121,22 @@ final class RetainedStates {
 			.filter(message -> isSentTo(message, topic))
 			.map(Message::getPayload)
 			.toList();
+	}
+
+	private static ReceivingMqttMessageMetadata metadata(final String topic, final String payload) {
+
+		final var buffer = Buffer.buffer(payload);
+		final var properties = new MqttProperties();
+		final var message = MqttPublishMessage.create(
+			MESSAGE_ID,
+			MqttQoS.AT_LEAST_ONCE,
+			IS_DUPLICATE,
+			IS_RETAINED,
+			topic,
+			buffer,
+			properties);
+
+		return new ReceivingMqttMessageMetadata(message);
 	}
 
 	private static String topic(final String deviceId, final String entityId) {

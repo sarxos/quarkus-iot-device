@@ -1,0 +1,124 @@
+package com.github.sarxos.ha.deployment;
+
+import static com.github.sarxos.ha.deployment.testdevice.TestBoiler.COMFORT;
+import static com.github.sarxos.ha.deployment.testdevice.TestBoiler.ECO;
+import static com.github.sarxos.ha.deployment.testdevice.TestBoiler.ID;
+import static org.apache.commons.lang3.StringUtils.EMPTY;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.logging.Level;
+
+import org.eclipse.microprofile.reactive.messaging.spi.Connector;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+
+import com.github.sarxos.ha.deployment.testdevice.TestBoiler;
+import com.github.sarxos.ha.mqtt.MqttTransport;
+import com.github.sarxos.ha.mqtt.Topics;
+import com.github.sarxos.ha.testkit.DeviceProbe;
+
+import io.quarkus.test.QuarkusExtensionTest;
+import io.smallrye.reactive.messaging.memory.TestingConnector;
+import jakarta.inject.Inject;
+
+
+/**
+ * The broker keeps discovery configs of entities that are no longer in the code - an entity that
+ * was removed, and the eco temperature that was a sensor before it became a number. When the
+ * restore window ends, they are removed from Home Assistant with an empty config, and a warning
+ * lists them. The state of the removed entity is cleared too, but the state of the eco
+ * temperature is not, because the number still uses it. The configs of another application and
+ * of the entities in the code are not touched. A config that is not JSON is ignored, and does
+ * not stop the collection.
+ */
+class OrphanRemovalTest {
+
+	private static final Duration RESTORE_WINDOW = Duration.ofSeconds(3);
+
+	private static final String SENSOR = "sensor";
+	private static final String NUMBER = "number";
+	private static final String REMOVED = "old_probe";
+	private static final String FOREIGN = "foreign";
+	private static final String BROKEN = "broken";
+
+	private static final String REMOVED_CONFIG = config(SENSOR, REMOVED);
+	private static final String REMOVED_STATE = state(REMOVED);
+	private static final String OLD_ECO_CONFIG = config(SENSOR, ECO);
+	private static final String ECO_STATE = state(ECO);
+	private static final String FOREIGN_CONFIG = config(SENSOR, FOREIGN);
+	private static final String FOREIGN_STATE = state(FOREIGN);
+	private static final String FOREIGN_AVAILABILITY = "home/other/availability";
+	private static final String COMFORT_CONFIG = config(NUMBER, COMFORT);
+	private static final String COMFORT_STATE = state(COMFORT);
+	private static final String BROKEN_CONFIG = config(SENSOR, BROKEN);
+
+	@RegisterExtension
+	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
+		.withApplicationRoot(root -> root.addClasses(TestBoiler.class, RetainedStates.class))
+		.setLogRecordPredicate(record -> MqttTransport.class
+			.getName()
+			.equals(record.getLoggerName()))
+		.assertLogRecords(records -> assertThat(records)
+			.filteredOn(record -> Level.WARNING.equals(record.getLevel()))
+			.singleElement()
+			.extracting(record -> Arrays.toString(record.getParameters()))
+			.asString()
+			.contains(REMOVED_CONFIG, OLD_ECO_CONFIG)
+			.doesNotContain(FOREIGN_CONFIG, COMFORT_CONFIG, BROKEN_CONFIG));
+
+	@Inject
+	@Connector(TestingConnector.CONNECTOR)
+	TestingConnector mqtt;
+
+	@Inject
+	DeviceProbe<TestBoiler> probe;
+
+	@Inject
+	Topics topics;
+
+	@Test
+	void test_removesEntitiesThatAreNoLongerInCode() {
+
+		final var availability = topics.availability();
+		final var foreign = payload(FOREIGN_AVAILABILITY, FOREIGN_STATE);
+
+		RetainedStates.deliverConfig(mqtt, REMOVED_CONFIG, payload(availability, REMOVED_STATE));
+		RetainedStates.deliverConfig(mqtt, OLD_ECO_CONFIG, payload(availability, ECO_STATE));
+		RetainedStates.deliverConfig(mqtt, FOREIGN_CONFIG, foreign);
+		RetainedStates.deliverConfig(mqtt, COMFORT_CONFIG, payload(availability, COMFORT_STATE));
+
+		// A failure to parse would not acknowledge the message, and the delivery would time out.
+
+		RetainedStates.deliverConfig(mqtt, BROKEN_CONFIG, "not JSON");
+
+		// Nothing is removed before the restore window ends.
+
+		assertThat(RetainedStates.publishedTo(mqtt, REMOVED_CONFIG)).isEmpty();
+
+		probe.advance(RESTORE_WINDOW);
+
+		assertThat(RetainedStates.publishedTo(mqtt, REMOVED_CONFIG)).containsExactly(EMPTY);
+		assertThat(RetainedStates.publishedTo(mqtt, REMOVED_STATE)).containsExactly(EMPTY);
+		assertThat(RetainedStates.publishedTo(mqtt, OLD_ECO_CONFIG)).containsExactly(EMPTY);
+		assertThat(RetainedStates.published(mqtt, ID, ECO)).doesNotContain(EMPTY);
+		assertThat(RetainedStates.publishedTo(mqtt, FOREIGN_CONFIG)).isEmpty();
+		assertThat(RetainedStates.publishedTo(mqtt, FOREIGN_STATE)).isEmpty();
+		assertThat(RetainedStates.publishedTo(mqtt, COMFORT_CONFIG)).doesNotContain(EMPTY);
+		assertThat(RetainedStates.publishedTo(mqtt, BROKEN_CONFIG)).isEmpty();
+	}
+
+	private static String config(final String component, final String entityId) {
+		return String.join("/", "homeassistant", component, ID, entityId, "config");
+	}
+
+	private static String state(final String entityId) {
+		return String.join("/", "home", ID, entityId, "state");
+	}
+
+	private static String payload(final String availability, final String state) {
+		return """
+			{"availability_topic": "%s", "state_topic": "%s"}""".formatted(availability, state);
+	}
+}

@@ -3,6 +3,9 @@ package com.github.sarxos.ha.mqtt;
 import static com.github.sarxos.ha.runtime.DeviceRegistry.VALIDATION_PRIORITY;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toSet;
+import static org.apache.commons.lang3.StringUtils.EMPTY;
+import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.commons.lang3.StringUtils.trim;
 
 import java.time.Duration;
@@ -21,6 +24,7 @@ import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.Tick;
 import com.github.sarxos.ha.api.TimeService;
+import com.github.sarxos.ha.mqtt.OrphanDetector.DiscoveredEntity;
 import com.github.sarxos.ha.runtime.CommandBuffer;
 import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
@@ -40,6 +44,8 @@ import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 
@@ -47,7 +53,8 @@ import tools.jackson.databind.ObjectMapper;
  * Home Assistant over MQTT: discovery, retained states, availability with last will, commands,
  * announcing again when Home Assistant comes online, and restoring {@code number} values retained
  * by the broker after a restart. The values of one device are restored together, see
- * {@link RestorationCoordinator}.
+ * {@link RestorationCoordinator}. Entities that are no longer in the code are removed from Home
+ * Assistant, see {@link OrphanDetector}.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -66,6 +73,16 @@ public class MqttTransport {
 	private static final String COMMAND_SUFFIX = "set";
 
 	/**
+	 * Field of a discovery config with the availability topic, which tells the owner.
+	 */
+	private static final String AVAILABILITY_TOPIC = "availability_topic";
+
+	/**
+	 * Field of a discovery config with the state topic.
+	 */
+	private static final String STATE_TOPIC = "state_topic";
+
+	/**
 	 * How much longer than the restore window the commands wait at most. After that the registry
 	 * flushes the buffer, also when the restore did not end, so the commands never wait without
 	 * end.
@@ -77,6 +94,12 @@ public class MqttTransport {
 	 * so far.
 	 */
 	private final RestorationCoordinator restorationCoordinator = new RestorationCoordinator();
+
+	/**
+	 * Retained discovery configs of the application, received at start, also before the startup
+	 * event, to find the entities that are no longer in the code.
+	 */
+	private final OrphanDetector orphanDetector = new OrphanDetector();
 
 	@Inject
 	@Channel("ha-out")
@@ -118,7 +141,10 @@ public class MqttTransport {
 			.mqtt()
 			.restoreWindow();
 
-		restorationCoordinator.start(numbers, time.plus(restoreWindow));
+		final var deadline = time.plus(restoreWindow);
+
+		restorationCoordinator.start(numbers, deadline);
+		orphanDetector.start(deadline);
 
 		announce();
 	}
@@ -231,7 +257,8 @@ public class MqttTransport {
 	/**
 	 * Ends the restore window and publishes the heartbeat. When the window is over, the values
 	 * received so far are restored, also for devices that did not get all of them. Number entities
-	 * that got no retained value from the broker publish their own value.
+	 * that got no retained value from the broker publish their own value. Then the entities that
+	 * are no longer in the code are removed from Home Assistant.
 	 *
 	 * @param tick the tick
 	 */
@@ -239,6 +266,22 @@ public class MqttTransport {
 
 		if (restorationCoordinator.isOver(tick.at())) {
 			endRestoration();
+		}
+
+		if (orphanDetector.isOver(tick.at())) {
+			try {
+				removeOrphans();
+			} catch (final RuntimeException e) {
+
+				// Without the cancel, the detection stays over, so each tick fails here again and
+				// the heartbeat below never runs.
+
+				orphanDetector.cancel();
+
+				Log.errorf(e, """
+					Some entities that are no longer in the code could not be removed from Home \
+					Assistant. They stay until the next start.""");
+			}
 		}
 
 		final var heartbeat = config
@@ -277,6 +320,112 @@ public class MqttTransport {
 
 	private Consumer<EntityAddress> executeCommand(final String payload) {
 		return address -> execute(address, payload);
+	}
+
+	/**
+	 * Receives retained discovery configs from {@code <discovery>/+/+/+/config}. The broker
+	 * delivers them right after subscription, which happens at start. The configs of the
+	 * application are collected until the restore window ends, to find the entities that are no
+	 * longer in the code. A config of another application, a config that is not JSON, or an empty
+	 * one of an entity that was already removed, is ignored. After the window, messages are
+	 * ignored without parsing - they are own publications, or configs of other integrations.
+	 * <p>
+	 * Configs that come after the window are not collected. Thus when the connection to the
+	 * broker is late, for example the broker starts at the same time, the orphans stay until the
+	 * next start. The restore of values has the same limit.
+	 * <p>
+	 * Blocking, because the payload is parsed. All configs on the broker come here at start.
+	 * <p>
+	 * Public, because SmallRye Reactive Messaging calls it from a generated class. In dev mode
+	 * that class has a different class loader, and it cannot call a package-private method.
+	 *
+	 * @param payload the discovery config, JSON
+	 * @param metadata MQTT metadata with the discovery topic
+	 */
+	@Blocking
+	@Incoming("ha-discovery")
+	public void onRetainedDiscovery(
+		final String payload,
+		final ReceivingMqttMessageMetadata metadata) {
+
+		final var isRemoveOrphans = config
+			.mqtt()
+			.removeOrphans();
+
+		if (!isRemoveOrphans || !orphanDetector.isCollecting() || isBlank(payload)) {
+			return;
+		}
+
+		final var topic = metadata.getTopic();
+		final JsonNode json;
+
+		try {
+			json = mapper.readTree(payload);
+		} catch (final JacksonException e) {
+			Log.debugf("Discovery config on %s is not JSON, so it is ignored", topic);
+			return;
+		}
+
+		final var availability = json
+			.path(AVAILABILITY_TOPIC)
+			.stringValue(null);
+		final var state = json
+			.path(STATE_TOPIC)
+			.stringValue(null);
+
+		final var entity = new DiscoveredEntity(topic, availability, state);
+
+		if (entity.isOwnedBy(topics.availability())) {
+			orphanDetector.collect(entity);
+		}
+	}
+
+	/**
+	 * Removes from Home Assistant the entities that are no longer in the code, when the restore
+	 * window is over. Each orphan gets an empty retained config, so Home Assistant removes the
+	 * entity, and an empty retained state, so the broker forgets its last value. The state is not
+	 * cleared when an entity in the code uses the same state topic. This happens when an entity
+	 * changed its type - the old config is under the old component, but the state topic is the
+	 * same.
+	 */
+	private void removeOrphans() {
+
+		final var entities = registry.entities();
+		final var knownConfigTopics = entities
+			.stream()
+			.map(EntityState::descriptor)
+			.map(topics::discovery)
+			.collect(toSet());
+		final var knownStateTopics = entities
+			.stream()
+			.map(EntityState::address)
+			.map(topics::state)
+			.collect(toSet());
+		final var orphans = orphanDetector.drain(knownConfigTopics);
+
+		if (orphans.isEmpty()) {
+			return;
+		}
+
+		final var orphanTopics = orphans
+			.stream()
+			.map(DiscoveredEntity::configTopic)
+			.collect(joining(", "));
+
+		Log.warnf("""
+			Removing entities from Home Assistant, because they are no longer in the code - %s. \
+			Set ha.mqtt.remove-orphans to false to keep them.""", orphanTopics);
+
+		for (final var orphan : orphans) {
+
+			final var stateTopic = orphan.stateTopic();
+
+			publish(orphan.configTopic(), EMPTY);
+
+			if (stateTopic != null && !knownStateTopics.contains(stateTopic)) {
+				publish(stateTopic, EMPTY);
+			}
+		}
 	}
 
 	/**
