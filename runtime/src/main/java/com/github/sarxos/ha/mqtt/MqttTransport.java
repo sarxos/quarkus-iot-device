@@ -46,10 +46,11 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Home Assistant over MQTT: discovery, retained states, availability with last will, commands,
- * announcing again when Home Assistant comes online, and restoring {@code number} values retained
- * by the broker after a restart. The registry restores the values, see
- * {@link DeviceRegistry#startRestore}. Entities that are no longer in the code are removed from
- * Home Assistant, see {@link OrphanDetector}. Rejected commands are shown in Home Assistant, see
+ * announcing again when Home Assistant comes online or the connection to the broker comes back (see
+ * {@link StatusSubscriptionWatcher}), and restoring {@code number} values retained by the broker
+ * after a restart. The registry restores the values, see {@link DeviceRegistry#startRestore}.
+ * Entities that are no longer in the code are removed from Home Assistant, see
+ * {@link OrphanDetector}. Rejected commands are shown in Home Assistant, see
  * {@link RejectedCommands}. Messages go out through {@link MqttPublisher}.
  *
  * @author Bartosz Firyn (sarxos)
@@ -84,6 +85,18 @@ public class MqttTransport {
 	 */
 	private final OrphanDetector orphanDetector = new OrphanDetector();
 
+	/**
+	 * True when {@link #onStart} has started the restore and is about to announce the entities.
+	 * <p>
+	 * The connector subscribes to the Home Assistant status at about the same time as the
+	 * application starts, so {@link #onStatusSubscribed} can be called before {@link #onStart}. It
+	 * must not announce then. The restore has not started yet, so the number entities would publish
+	 * their initial values over the values that the broker retains for them, and these values would
+	 * be lost. While this flag is false, {@link #onStatusSubscribed} does nothing, and the entities
+	 * are announced by {@link #onStart}.
+	 */
+	private volatile boolean isStarted;
+
 	@Inject
 	MqttPublisher publisher;
 
@@ -112,16 +125,17 @@ public class MqttTransport {
 	 */
 	void onStart(@Observes @Priority(VALIDATION_PRIORITY + 100) final StartupEvent event) {
 
-		final var numbers = registry
-			.entities()
-			.stream()
+		final var entities = registry.entities();
+		final var numbers = entities.stream()
 			.filter(EntityUtils::isNumericEntity)
 			.toList();
-		final var restoreWindow = config
-			.mqtt()
-			.restoreWindow();
 
-		// Only a tick ends the restore window. In tests the test kit fires the ticks itself.
+		final var mqttConfig = config.mqtt();
+		final var restoreWindow = mqttConfig.restoreWindow();
+
+		// The restore waits for the values retained by the broker until the restore window is over.
+		// The registry checks the end of the window only on a tick, so without ticks the restore
+		// never ends. In tests ticks are disabled in the config, but the test kit fires them itself.
 
 		if (isTicking()) {
 			registry.startRestore(numbers, restoreWindow);
@@ -133,6 +147,16 @@ public class MqttTransport {
 			registry.skipRestore();
 			orphanDetector.cancel();
 		}
+
+		// The restore has started, so from now on the subscription to the Home Assistant status
+		// can announce (when the connector subscribes to the status topic, onStatusSubscribed
+		// publishes discovery, availability and states of all entities again). When the
+		// connection to the broker is not there yet, the messages of the announce below are lost.
+		// Then the subscription, which comes when the connection is there, announces again. The
+		// flag is set before the announce below, and not after it. If it were set after, a
+		// subscription that comes during the announce would do nothing.
+
+		isStarted = true;
 
 		announce();
 	}
@@ -210,6 +234,25 @@ public class MqttTransport {
 	public void onHomeAssistantStatus(final String payload) {
 		if (isOnlineMessage(payload)) {
 			Log.info("Home Assistant is online, announcing again");
+			announce();
+		}
+	}
+
+	/**
+	 * Announces all entities again when the application subscribed to the Home Assistant status,
+	 * for example after a reconnection to the broker. The broker can have lost the retained
+	 * discovery configs and states, and the messages published while the connection was down are
+	 * not delivered.
+	 * <p>
+	 * When the subscription comes before {@link #onStart}, nothing is announced here. Then
+	 * {@link #onStart} announces the entities, after it starts the restore, see {@link #isStarted}.
+	 *
+	 * @param subscribed the event
+	 * @see StatusSubscriptionWatcher
+	 */
+	void onStatusSubscribed(@ObservesAsync final StatusSubscribedEvent subscribed) {
+		if (isStarted) {
+			Log.info("Subscribed to the Home Assistant status, announcing again");
 			announce();
 		}
 	}

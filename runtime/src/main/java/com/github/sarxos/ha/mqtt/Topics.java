@@ -24,6 +24,7 @@ import jakarta.inject.Singleton;
  * &lt;root&gt;/&lt;device&gt;/&lt;event&gt;/event      events of a device, not retained
  * &lt;root&gt;/&lt;application&gt;/availability   online / offline (last will)
  * &lt;discovery&gt;/&lt;component&gt;/&lt;device&gt;/&lt;entity&gt;/config
+ * &lt;discovery&gt;/status                  online / offline of Home Assistant
  * </pre>
  *
  * @author Bartosz Firyn (sarxos)
@@ -109,12 +110,17 @@ public class Topics {
 	 * @return Discovery topic
 	 */
 	public String discovery(final String component, final String deviceId, final String objectId) {
+		return String.join(SEPARATOR, discoveryPrefix(), component, deviceId, objectId, "config");
+	}
 
-		final var discoveryPrefix = config
-			.mqtt()
-			.discoveryPrefix();
-
-		return String.join(SEPARATOR, discoveryPrefix, component, deviceId, objectId, "config");
+	/**
+	 * Returns the status topic of Home Assistant. Home Assistant publishes {@code online} to it
+	 * when it starts and when it connects to the broker again.
+	 *
+	 * @return Status topic
+	 */
+	public String status() {
+		return String.join(SEPARATOR, discoveryPrefix(), "status");
 	}
 
 	/**
@@ -136,6 +142,7 @@ public class Topics {
 
 		// Below the root, entity topic has exactly three levels - device, entity and suffix.
 		// Anything else, for example the availability topic, does not address an entity.
+
 		if (levels.length != 3) {
 			return Optional.empty();
 		}
@@ -155,5 +162,11 @@ public class Topics {
 		return config
 			.mqtt()
 			.root();
+	}
+
+	private String discoveryPrefix() {
+		return config
+			.mqtt()
+			.discoveryPrefix();
 	}
 }
