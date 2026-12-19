@@ -64,7 +64,7 @@ class ComputedSensorTest {
 	void test_calculatesComputedSensorAtStart() {
 
 		final var volume = registry
-			.find(VOLUME)
+			.findEntity(VOLUME)
 			.orElseThrow();
 
 		// The level starts at 40 cm, and one centimeter of the tank holds 2.5 liters.

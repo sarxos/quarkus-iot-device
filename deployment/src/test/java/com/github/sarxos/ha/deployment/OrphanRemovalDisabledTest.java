@@ -32,7 +32,9 @@ class OrphanRemovalDisabledTest {
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
-		.withApplicationRoot(root -> root.addClasses(TestBoiler.class, RetainedStates.class))
+		.withApplicationRoot(root -> root
+			.addClasses(TestBoiler.class, RetainedStates.class)
+			.addAsResource(RetainedStates.RESTORE_CONFIG, RetainedStates.CONFIG_RESOURCE))
 		.overrideConfigKey("ha.mqtt.remove-orphans", "false")
 		.setLogRecordPredicate(record -> MqttTransport.class
 			.getName()

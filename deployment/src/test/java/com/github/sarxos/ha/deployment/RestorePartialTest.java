@@ -37,10 +37,12 @@ class RestorePartialTest {
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
-		.withApplicationRoot(root -> root.addClasses(
-			TestBoiler.class,
-			TestLamp.class,
-			RetainedStates.class));
+		.withApplicationRoot(root -> root
+			.addClasses(
+				TestBoiler.class,
+				TestLamp.class,
+				RetainedStates.class)
+			.addAsResource(RetainedStates.RESTORE_CONFIG, RetainedStates.CONFIG_RESOURCE));
 
 	@Inject
 	@Connector(TestingConnector.CONNECTOR)

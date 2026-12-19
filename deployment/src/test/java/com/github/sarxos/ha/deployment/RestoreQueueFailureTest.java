@@ -2,65 +2,67 @@ package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.testdevice.TestGauge.ID;
 import static com.github.sarxos.ha.deployment.testdevice.TestGauge.LEVEL;
+import static java.time.Duration.ofSeconds;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
-import java.time.Duration;
 import java.util.logging.Level;
 
+import org.eclipse.microprofile.reactive.messaging.spi.Connector;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.deployment.testdevice.TestGauge;
-import com.github.sarxos.ha.runtime.CommandBuffer;
 import com.github.sarxos.ha.runtime.CommandResult;
-import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.testkit.DeviceProbe;
 
 import io.quarkus.test.QuarkusExtensionTest;
+import io.smallrye.reactive.messaging.memory.TestingConnector;
 import jakarta.inject.Inject;
 
 
 /**
- * A command waits in the buffer, and fails with an exception when the buffer is flushed, because
- * a validation method of the device throws. The failure is logged, and the next commands from
- * the buffer still take effect. Then the buffer closes, and new commands take effect at once.
+ * Commands wait while the gauge restores its value. When the value comes, the waiting commands
+ * take effect. The first one fails with an exception, because a validation method of the gauge
+ * throws. The failure is logged, and the next command still takes effect. Then the gauge runs,
+ * and new commands take effect at once.
  */
-class CommandBufferFailureTest {
+class RestoreQueueFailureTest {
 
-	private static final Duration TIMEOUT = Duration.ofSeconds(5);
+	private static final String RESTORING = "com.github.sarxos.ha.runtime.Restoring";
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
-		.withApplicationRoot(root -> root.addClasses(TestGauge.class))
-		.setLogRecordPredicate(record -> CommandBuffer.class
-			.getName()
-			.equals(record.getLoggerName()))
+		.withApplicationRoot(root -> root
+			.addClasses(TestGauge.class, RetainedStates.class)
+			.addAsResource(RetainedStates.RESTORE_CONFIG, RetainedStates.CONFIG_RESOURCE))
+		.setLogRecordPredicate(record -> RESTORING.equals(record.getLoggerName()))
 		.assertLogRecords(records -> assertThat(records)
 			.filteredOn(record -> Level.SEVERE.equals(record.getLevel()))
 			.singleElement()
 			.satisfies(record -> assertThat(record.getParameters()).contains("13")));
 
 	@Inject
-	DeviceRegistry registry;
+	@Connector(TestingConnector.CONNECTOR)
+	TestingConnector mqtt;
 
 	@Inject
 	DeviceProbe<TestGauge> probe;
 
 	@Test
-	void test_flushContinuesAfterFailedCommand() {
-
-		final var buffer = registry.bufferCommands(ID, TIMEOUT);
+	void test_queueContinuesAfterFailedCommand() {
 
 		assertThat(probe.command(LEVEL, "13")).isInstanceOf(CommandResult.Queued.class);
 		assertThat(probe.command(LEVEL, "20")).isInstanceOf(CommandResult.Queued.class);
 
-		buffer.close();
+		RetainedStates.deliver(mqtt, ID, LEVEL, "15");
+
+		await()
+			.atMost(ofSeconds(5))
+			.until(() -> probe.<Double> get(LEVEL) == 20.0);
 
 		probe
-			.expect(LEVEL, 20.0)
 			.accept(LEVEL, "30")
 			.expect(LEVEL, 30.0);
-
-		assertThat(registry.findCommandBuffer(ID)).isNull();
 	}
 }

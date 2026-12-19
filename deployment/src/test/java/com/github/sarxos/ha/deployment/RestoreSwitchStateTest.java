@@ -25,10 +25,10 @@ import jakarta.inject.Inject;
 
 /**
  * The broker has a retained state only for the switch of the heater, and no value for its number
- * entity, for example because the number is new in this version. The switch is not restored, so
- * its state must not start the command buffer of the heater. Otherwise nothing would close the
- * buffer when the restore window ends, because the heater got no value to restore, and the
- * commands would wait until the buffer timeout.
+ * entity, for example because the number is new in this version. The switch is not restored, and
+ * its state does not end the restore of the heater. The commands of the heater wait until the
+ * restore window ends, because the number got no value. Then they take effect, and the number
+ * keeps its initial value.
  */
 class RestoreSwitchStateTest {
 
@@ -39,10 +39,12 @@ class RestoreSwitchStateTest {
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
-		.withApplicationRoot(root -> root.addClasses(
-			TestHeater.class,
-			TestLamp.class,
-			RetainedStates.class));
+		.withApplicationRoot(root -> root
+			.addClasses(
+				TestHeater.class,
+				TestLamp.class,
+				RetainedStates.class)
+			.addAsResource(RetainedStates.RESTORE_CONFIG, RetainedStates.CONFIG_RESOURCE));
 
 	@Inject
 	@Connector(TestingConnector.CONNECTOR)
@@ -55,7 +57,7 @@ class RestoreSwitchStateTest {
 	DeviceProbe<TestLamp> lamp;
 
 	@Test
-	void test_switchStateDoesNotBufferCommands() {
+	void test_switchStateDoesNotEndRestore() {
 
 		RetainedStates.deliver(mqtt, ID, POWER, "ON");
 		RetainedStates.deliver(mqtt, TestLamp.ID, TestLamp.BRIGHTNESS, "80");
@@ -67,15 +69,16 @@ class RestoreSwitchStateTest {
 			.atMost(ofSeconds(5))
 			.until(() -> lamp.<Double> get(TestLamp.BRIGHTNESS) == 80.0);
 
-		// The switch state is not restored, and the commands of the heater do not wait.
+		// The switch state is not restored, and the commands of the heater wait.
 
 		heater.expect(POWER, false);
 
-		assertThat(heater.command(POWER, "ON")).isInstanceOf(CommandResult.Accepted.class);
+		assertThat(heater.command(POWER, "ON")).isInstanceOf(CommandResult.Queued.class);
 
 		heater
-			.expect(POWER, true)
+			.expect(POWER, false)
 			.advance(RESTORE_WINDOW)
+			.expect(POWER, true)
 			.expect(LEVEL, 50.0);
 
 		assertThat(RetainedStates.published(mqtt, ID, LEVEL)).containsOnly("50");

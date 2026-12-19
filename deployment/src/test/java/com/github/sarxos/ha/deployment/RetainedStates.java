@@ -7,6 +7,7 @@ import java.util.concurrent.CompletableFuture;
 
 import org.eclipse.microprofile.reactive.messaging.Message;
 import org.eclipse.microprofile.reactive.messaging.Metadata;
+import org.jboss.shrinkwrap.api.asset.StringAsset;
 
 import io.netty.handler.codec.mqtt.MqttProperties;
 import io.netty.handler.codec.mqtt.MqttQoS;
@@ -23,6 +24,21 @@ import io.vertx.mutiny.mqtt.messages.MqttPublishMessage;
  * connector.
  */
 final class RetainedStates {
+
+	/**
+	 * Path of the config that {@link #RESTORE_CONFIG} goes to in the test application.
+	 */
+	static final String CONFIG_RESOURCE = "META-INF/microprofile-config.properties";
+
+	/**
+	 * Config that turns the restore on, with the default window of 3 seconds. The test kit turns
+	 * the restore off with config ordinal 275, above application.properties, so
+	 * {@code overrideConfigKey} cannot turn it on again. This config has a higher ordinal.
+	 */
+	static final StringAsset RESTORE_CONFIG = new StringAsset("""
+		config_ordinal=300
+		ha.mqtt.restore-window=3s
+		""");
 
 	private static final String RESTORE_CHANNEL = "ha-restore";
 	private static final String DISCOVERY_CHANNEL = "ha-discovery";

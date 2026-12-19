@@ -178,7 +178,7 @@ class SensorOverflowTest {
 	 */
 	private EntityState<?> entity(final EntityAddress address) {
 		return registry
-			.find(address)
+			.findEntity(address)
 			.orElseThrow();
 	}
 }

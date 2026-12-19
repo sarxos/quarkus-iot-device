@@ -38,7 +38,7 @@ class EagerDeviceTest {
 
 		final var created = Lamp.created;
 		final var registered = registry
-			.find(LAMP)
+			.findEntity(LAMP)
 			.isPresent();
 
 		assertThat(created)

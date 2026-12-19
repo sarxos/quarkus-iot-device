@@ -41,8 +41,8 @@ import jakarta.inject.Inject;
  * rejected. And the restore would then overwrite the command with the older value from the
  * broker, without a message.
  * <p>
- * The rule. From the first retained value of a device until its restore, the commands of the
- * device wait in a buffer. After the restore, they take effect one by one, each in its own
+ * The rule. From the start until the restore of a device, the commands of the device wait in
+ * a queue. After the restore, they take effect one by one, each in its own
  * transaction, in the order they came. The time is the natural order - the retained values are
  * from before the restart, the commands are newer. A command that the device rejects only gets a
  * warning in the log, and the next command still takes effect.
@@ -56,10 +56,12 @@ class RestoreAfterCommandTest {
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
-		.withApplicationRoot(root -> root.addClasses(
-			TestBoiler.class,
-			TestLamp.class,
-			RetainedStates.class))
+		.withApplicationRoot(root -> root
+			.addClasses(
+				TestBoiler.class,
+				TestLamp.class,
+				RetainedStates.class)
+			.addAsResource(RetainedStates.RESTORE_CONFIG, RetainedStates.CONFIG_RESOURCE))
 		.setLogRecordPredicate(record -> DeviceRegistry.class
 			.getName()
 			.equals(record.getLoggerName()))
@@ -84,9 +86,9 @@ class RestoreAfterCommandTest {
 		RetainedStates.deliver(mqtt, ID, ECO, "16");
 		RetainedStates.deliver(mqtt, TestLamp.ID, TestLamp.BRIGHTNESS, "80");
 
-		// The buffer of the boiler starts with its first retained value, which the application
-		// takes on another thread. The lamp value comes after it, so when the lamp is restored,
-		// the commands of the boiler already wait.
+		// The application takes the retained values on another thread. The lamp value comes after
+		// the eco value, so when the lamp is restored, the boiler already has its eco value. The
+		// commands of the boiler wait from the start.
 
 		await()
 			.atMost(ofSeconds(5))

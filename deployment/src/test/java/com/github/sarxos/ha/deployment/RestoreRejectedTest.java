@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.deployment.testdevice.TestBoiler;
-import com.github.sarxos.ha.mqtt.MqttTransport;
 import com.github.sarxos.ha.testkit.DeviceProbe;
 
 import io.quarkus.test.QuarkusExtensionTest;
@@ -31,12 +30,14 @@ import jakarta.inject.Inject;
  */
 class RestoreRejectedTest {
 
+	private static final String RESTORING = "com.github.sarxos.ha.runtime.Restoring";
+
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
-		.withApplicationRoot(root -> root.addClasses(TestBoiler.class, RetainedStates.class))
-		.setLogRecordPredicate(record -> MqttTransport.class
-			.getName()
-			.equals(record.getLoggerName()))
+		.withApplicationRoot(root -> root
+			.addClasses(TestBoiler.class, RetainedStates.class)
+			.addAsResource(RetainedStates.RESTORE_CONFIG, RetainedStates.CONFIG_RESOURCE))
+		.setLogRecordPredicate(record -> RESTORING.equals(record.getLoggerName()))
 		.assertLogRecords(records -> assertThat(records)
 			.filteredOn(record -> Level.WARNING.equals(record.getLevel()))
 			.singleElement()

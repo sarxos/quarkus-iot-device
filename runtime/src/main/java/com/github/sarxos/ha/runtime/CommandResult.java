@@ -21,9 +21,9 @@ public sealed interface CommandResult {
 	record Rejected(String reason) implements CommandResult {}
 
 	/**
-	 * The command waits in a {@link CommandBuffer}, because its device is not ready yet, for
-	 * example because it restores its values after a restart. The command takes effect later, or
-	 * it is rejected later, with a warning in the log.
+	 * The command waits in the queue of its device, because the device is not ready yet - it
+	 * restores its values after a restart, see {@link Restoring}. The command takes effect when the
+	 * device is ready. If it fails then, the failure is logged.
 	 */
 	record Queued() implements CommandResult {}
 
@@ -47,7 +47,7 @@ public sealed interface CommandResult {
 	}
 
 	/**
-	 * Creates a result of a command that waits in a buffer.
+	 * Creates a result of a command that waits until its device is ready.
 	 *
 	 * @return Queued result
 	 */

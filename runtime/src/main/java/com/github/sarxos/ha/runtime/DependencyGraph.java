@@ -21,7 +21,7 @@ import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Success;
  * Dependencies are dynamic. Each computation records again what it reads, so a sensor with an
  * {@code if} depends only on the branch that ran the last time.
  * <p>
- * WARNING! NOT THREAD-SAFE! The registry uses it only under its lock.
+ * WARNING! NOT THREAD-SAFE! Must be used under {@link DeviceRegistry} lock!
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -33,7 +33,9 @@ final class DependencyGraph {
 	private final Map<EntityState<?>, Evaluation> evaluations = new LinkedHashMap<>();
 
 	/**
-	 * Entities read by each computed sensor in its last computation, by sensor.
+	 * Entities read by each computed sensor in its last computation, by sensor. Entity that is a
+	 * key of this map depends on a set of entities stored as value. A sensor that reads an entity
+	 * becomes dependent on it.
 	 */
 	private final Map<EntityState<?>, Set<EntityState<?>>> dependencies = new HashMap<>();
 
@@ -48,8 +50,7 @@ final class DependencyGraph {
 	private final Set<EntityState<?>> dirty = new LinkedHashSet<>();
 
 	/**
-	 * Adds a computed sensor. It is dirty until its first computation, because it has no value
-	 * yet.
+	 * Adds a computed sensor. It is dirty until its first computation, because it has no value yet.
 	 *
 	 * @param sensor the state of the computed sensor
 	 * @param evaluation computes the sensor
@@ -81,8 +82,8 @@ final class DependencyGraph {
 	}
 
 	/**
-	 * Removes all sensors from the dirty set. Used when the registry stops the computation, so
-	 * the next transaction does not continue it.
+	 * Removes all sensors from the dirty set. Used when the registry stops the computation, so the
+	 * next transaction does not continue it.
 	 *
 	 * @return The sensors that were dirty, in the order they became dirty
 	 */
@@ -108,10 +109,10 @@ final class DependencyGraph {
 	}
 
 	/**
-	 * Computes one sensor, replaces its dependencies with what the computation read, and then
-	 * sets the new value. A failed computation can stop before it reads all entities it needs.
-	 * Thus its dependencies are the old ones and the entities read before the failure. A change of
-	 * any of them computes the sensor again, so the sensor can get a correct value again. A failed
+	 * Computes one sensor, replaces its dependencies with what the computation read, and then sets
+	 * the new value. A failed computation can stop before it reads all entities it needs. Thus its
+	 * dependencies are the old ones and the entities read before the failure. A change of any of
+	 * them computes the sensor again, so the sensor can get a correct value again. A failed
 	 * computation keeps the last value.
 	 *
 	 * @param sensor the computed sensor
@@ -172,8 +173,8 @@ final class DependencyGraph {
 	}
 
 	/**
-	 * Removes the sensor from the dependents of the entity. An entity without dependents is
-	 * removed from the map, so the map does not keep entities no sensor reads.
+	 * Removes the sensor from the dependents of the entity. An entity without dependents is removed
+	 * from the map, so the map does not keep entities no sensor reads.
 	 *
 	 * @param state the entity the sensor read before
 	 * @param sensor the computed sensor
@@ -190,14 +191,14 @@ final class DependencyGraph {
 	}
 
 	/**
-	 * Returns the computed sensors that read the entity. Creates an empty set on the first call
-	 * for the entity, so the caller can add a sensor to it.
+	 * Returns the computed sensors that read the entity. Creates an empty set on the first call for
+	 * the entity, so the caller can add a sensor to it.
 	 *
 	 * @param state the entity
 	 * @return Modifiable set of the sensors that read the entity
 	 */
 	private Set<EntityState<?>> dependentsOf(final EntityState<?> state) {
-		return dependents.computeIfAbsent(state, s -> new LinkedHashSet<>());
+		return dependents.computeIfAbsent(state, _ -> new LinkedHashSet<>());
 	}
 
 	/**

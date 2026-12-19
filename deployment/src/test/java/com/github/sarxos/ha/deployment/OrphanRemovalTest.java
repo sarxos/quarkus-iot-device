@@ -56,7 +56,9 @@ class OrphanRemovalTest {
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
-		.withApplicationRoot(root -> root.addClasses(TestBoiler.class, RetainedStates.class))
+		.withApplicationRoot(root -> root
+			.addClasses(TestBoiler.class, RetainedStates.class)
+			.addAsResource(RetainedStates.RESTORE_CONFIG, RetainedStates.CONFIG_RESOURCE))
 		.setLogRecordPredicate(record -> MqttTransport.class
 			.getName()
 			.equals(record.getLoggerName()))
@@ -95,9 +97,11 @@ class OrphanRemovalTest {
 
 		// Nothing is removed before the restore window ends.
 
+		probe.advance(RESTORE_WINDOW.minusSeconds(1));
+
 		assertThat(RetainedStates.publishedTo(mqtt, REMOVED_CONFIG)).isEmpty();
 
-		probe.advance(RESTORE_WINDOW);
+		probe.advance(Duration.ofSeconds(1));
 
 		assertThat(RetainedStates.publishedTo(mqtt, REMOVED_CONFIG)).containsExactly(EMPTY);
 		assertThat(RetainedStates.publishedTo(mqtt, REMOVED_STATE)).containsExactly(EMPTY);

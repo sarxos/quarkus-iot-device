@@ -79,6 +79,8 @@ public interface HaConfig {
 
 		/**
 		 * Whether the scheduler fires ticks. Disabled by the test kit, which fires ticks itself.
+		 * Keep it enabled in production - ticks drive sampling sensors, the heartbeat and the end
+		 * of the restore window. Without ticks values are not restored from the broker.
 		 *
 		 * @return True when ticks are fired by the scheduler
 		 */
@@ -142,7 +144,9 @@ public interface HaConfig {
 		Duration heartbeat();
 
 		/**
-		 * How long to wait for retained {@code number} states from the broker after start.
+		 * How long to wait for retained {@code number} states from the broker after start. Until
+		 * all values of a device come, or until the window ends, the commands of the device wait.
+		 * Zero turns the restore off - the devices run at once with their initial values.
 		 *
 		 * @return Restore window
 		 */

@@ -156,7 +156,7 @@ public class HaJsonRpcService {
 
 	private boolean isOverridden(final EntityAddress address) {
 		return registry
-			.find(address)
+			.findEntity(address)
 			.map(EntityState::overridden)
 			.orElse(false);
 	}

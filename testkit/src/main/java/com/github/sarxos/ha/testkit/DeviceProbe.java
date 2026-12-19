@@ -235,7 +235,7 @@ public final class DeviceProbe<D> {
 
 	private EntityState<?> state(final String entity) {
 		return registry
-			.find(address(entity))
+			.findEntity(address(entity))
 			.orElseThrow(() -> new AssertionError("Device " + device.id() + " has no entity " + entity));
 	}
 

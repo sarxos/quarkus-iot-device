@@ -128,7 +128,7 @@ class ComputedSensorWriteTest {
 
 	private Object value(final EntityAddress address) {
 		return registry
-			.find(address)
+			.findEntity(address)
 			.orElseThrow()
 			.get();
 	}

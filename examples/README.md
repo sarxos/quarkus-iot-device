@@ -168,8 +168,10 @@ these topics:
 State is retained, so the broker remembers the last value. At start the application reads the
 retained states back for a few seconds (`ha.mqtt.restore-window`, three seconds by default) and
 restores numbers. A threshold set in Home Assistant therefore survives a restart of the
-application. Switches are not restored: they start OFF, because a lamp, a pump or a valve should
-not switch itself on just because the application restarted.
+application. Until a device gets its values back, or until the window ends, its commands wait and
+then take effect in the order they came, on top of the restored values. Switches are not restored:
+they start OFF, because a lamp, a pump or a valve should not switch itself on just because the
+application restarted.
 
 In the same window the application reads back the retained discovery configs. A config that has
 the availability topic of this application, but belongs to no entity in the code, is an orphan:
@@ -235,6 +237,11 @@ void test_switchesOffAfterAutoOffTime() {
 
 All `@QuarkusTest` classes of a module share one application, so reset the values you rely on in
 `@BeforeEach`, and release held sensors in `@AfterEach`.
+
+The test kit turns the restore from the broker off (`ha.mqtt.restore-window=0s`), so commands
+take effect at once. Its config has a higher ordinal than `application.properties`, so to test the
+restore set the window as a system property, or in a config source with `config_ordinal` above
+275.
 
 ## Running the examples
 
