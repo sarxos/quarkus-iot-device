@@ -19,9 +19,9 @@ import io.vertx.mutiny.mqtt.messages.MqttPublishMessage;
 
 
 /**
- * Retained states and discovery configs sent by the broker to the application, and messages the
- * application publishes, for the restore and orphan tests. Works with the in-memory testing
- * connector.
+ * Retained states and discovery configs sent by the broker to the application, commands from Home
+ * Assistant, and messages the application publishes, for the MQTT tests. Works with the in-memory
+ * testing connector.
  */
 final class RetainedStates {
 
@@ -41,12 +41,14 @@ final class RetainedStates {
 		""");
 
 	private static final String RESTORE_CHANNEL = "ha-restore";
+	private static final String COMMAND_CHANNEL = "ha-commands";
 	private static final String DISCOVERY_CHANNEL = "ha-discovery";
 	private static final String OUT_CHANNEL = "ha-out";
 
 	private static final int MESSAGE_ID = 0;
 	private static final boolean IS_DUPLICATE = false;
 	private static final boolean IS_RETAINED = true;
+	private static final boolean IS_NOT_RETAINED = false;
 	private static final long ACK_TIMEOUT_SECONDS = 5;
 
 	/**
@@ -70,10 +72,32 @@ final class RetainedStates {
 		final String payload) {
 
 		final var topic = topic(deviceId, entityId);
-		final var metadata = metadata(topic, payload);
+		final var metadata = metadata(topic, payload, IS_RETAINED);
 
 		mqtt
 			.<String> incoming(RESTORE_CHANNEL)
+			.deliver(payload, metadata);
+	}
+
+	/**
+	 * Delivers a command from Home Assistant to an entity, as the broker does, not retained.
+	 *
+	 * @param mqtt the testing connector
+	 * @param deviceId the device identifier
+	 * @param entityId the entity identifier
+	 * @param payload the value in wire format
+	 */
+	static void deliverCommand(
+		final TestingConnector mqtt,
+		final String deviceId,
+		final String entityId,
+		final String payload) {
+
+		final var topic = String.join("/", "home", deviceId, entityId, "set");
+		final var metadata = metadata(topic, payload, IS_NOT_RETAINED);
+
+		mqtt
+			.<String> incoming(COMMAND_CHANNEL)
 			.deliver(payload, metadata);
 	}
 
@@ -88,7 +112,7 @@ final class RetainedStates {
 	 */
 	static void deliverConfig(final TestingConnector mqtt, final String topic, final String payload) {
 
-		final var metadata = metadata(topic, payload);
+		final var metadata = metadata(topic, payload, IS_RETAINED);
 		final var acked = new CompletableFuture<Void>();
 		final var message = Message.of(payload, Metadata.of(metadata), () -> {
 			acked.complete(null);
@@ -130,16 +154,45 @@ final class RetainedStates {
 	 * @return Published payloads, oldest first
 	 */
 	static List<String> publishedTo(final TestingConnector mqtt, final String topic) {
+		return sentTo(mqtt, topic)
+			.stream()
+			.map(Message::getPayload)
+			.toList();
+	}
+
+	/**
+	 * Returns the messages the application sent to a topic, with their metadata.
+	 *
+	 * @param mqtt the testing connector
+	 * @param topic the topic
+	 * @return Sent messages, oldest first
+	 */
+	static List<? extends Message<String>> sentTo(final TestingConnector mqtt, final String topic) {
 		return mqtt
 			.<String> outgoing(OUT_CHANNEL)
 			.sent()
 			.stream()
 			.filter(message -> isSentTo(message, topic))
-			.map(Message::getPayload)
 			.toList();
 	}
 
-	private static ReceivingMqttMessageMetadata metadata(final String topic, final String payload) {
+	/**
+	 * Tells whether the application sent a message as retained.
+	 *
+	 * @param message the sent message
+	 * @return True when the broker keeps the message as the last value of the topic
+	 */
+	static boolean isRetained(final Message<?> message) {
+		return message
+			.getMetadata(SendingMqttMessageMetadata.class)
+			.map(SendingMqttMessageMetadata::isRetain)
+			.orElse(false);
+	}
+
+	private static ReceivingMqttMessageMetadata metadata(
+		final String topic,
+		final String payload,
+		final boolean isRetained) {
 
 		final var buffer = Buffer.buffer(payload);
 		final var properties = new MqttProperties();
@@ -147,7 +200,7 @@ final class RetainedStates {
 			MESSAGE_ID,
 			MqttQoS.AT_LEAST_ONCE,
 			IS_DUPLICATE,
-			IS_RETAINED,
+			isRetained,
 			topic,
 			buffer,
 			properties);

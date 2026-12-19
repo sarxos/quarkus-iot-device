@@ -30,8 +30,10 @@ import jakarta.inject.Inject;
  * restore window ends, they are removed from Home Assistant with an empty config, and a warning
  * lists them. The state of the removed entity is cleared too, but the state of the eco
  * temperature is not, because the number still uses it. The configs of another application and
- * of the entities in the code are not touched. A config that is not JSON is ignored, and does
- * not stop the collection.
+ * of the entities in the code are not touched, nor is the config of the rejected command entity,
+ * which the transport adds to each device. The rejected command entity of a device that is no
+ * longer in the code is removed. A config that is not JSON is ignored, and does not stop the
+ * collection.
  */
 class OrphanRemovalTest {
 
@@ -42,6 +44,8 @@ class OrphanRemovalTest {
 	private static final String REMOVED = "old_probe";
 	private static final String FOREIGN = "foreign";
 	private static final String BROKEN = "broken";
+	private static final String EVENT = "event";
+	private static final String REJECTED = "rejected_command";
 
 	private static final String REMOVED_CONFIG = config(SENSOR, REMOVED);
 	private static final String REMOVED_STATE = state(REMOVED);
@@ -53,6 +57,11 @@ class OrphanRemovalTest {
 	private static final String COMFORT_CONFIG = config(NUMBER, COMFORT);
 	private static final String COMFORT_STATE = state(COMFORT);
 	private static final String BROKEN_CONFIG = config(SENSOR, BROKEN);
+	private static final String REJECTED_CONFIG = config(EVENT, REJECTED);
+	private static final String REJECTED_EVENTS = "home/boiler/rejected_command/event";
+	private static final String OLD_DEVICE = "old_device";
+	private static final String OLD_REJECTED_CONFIG = config(EVENT, OLD_DEVICE, REJECTED);
+	private static final String OLD_REJECTED_EVENTS = "home/old_device/rejected_command/event";
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
@@ -67,8 +76,8 @@ class OrphanRemovalTest {
 			.singleElement()
 			.extracting(record -> Arrays.toString(record.getParameters()))
 			.asString()
-			.contains(REMOVED_CONFIG, OLD_ECO_CONFIG)
-			.doesNotContain(FOREIGN_CONFIG, COMFORT_CONFIG, BROKEN_CONFIG));
+			.contains(REMOVED_CONFIG, OLD_ECO_CONFIG, OLD_REJECTED_CONFIG)
+			.doesNotContain(FOREIGN_CONFIG, COMFORT_CONFIG, BROKEN_CONFIG, REJECTED_CONFIG));
 
 	@Inject
 	@Connector(TestingConnector.CONNECTOR)
@@ -90,6 +99,9 @@ class OrphanRemovalTest {
 		RetainedStates.deliverConfig(mqtt, OLD_ECO_CONFIG, payload(availability, ECO_STATE));
 		RetainedStates.deliverConfig(mqtt, FOREIGN_CONFIG, foreign);
 		RetainedStates.deliverConfig(mqtt, COMFORT_CONFIG, payload(availability, COMFORT_STATE));
+		RetainedStates.deliverConfig(mqtt, REJECTED_CONFIG, payload(availability, REJECTED_EVENTS));
+		RetainedStates.deliverConfig(mqtt, OLD_REJECTED_CONFIG,
+			payload(availability, OLD_REJECTED_EVENTS));
 
 		// A failure to parse would not acknowledge the message, and the delivery would time out.
 
@@ -111,10 +123,21 @@ class OrphanRemovalTest {
 		assertThat(RetainedStates.publishedTo(mqtt, FOREIGN_STATE)).isEmpty();
 		assertThat(RetainedStates.publishedTo(mqtt, COMFORT_CONFIG)).doesNotContain(EMPTY);
 		assertThat(RetainedStates.publishedTo(mqtt, BROKEN_CONFIG)).isEmpty();
+		assertThat(RetainedStates.publishedTo(mqtt, REJECTED_CONFIG)).doesNotContain(EMPTY);
+		assertThat(RetainedStates.publishedTo(mqtt, REJECTED_EVENTS)).isEmpty();
+		assertThat(RetainedStates.publishedTo(mqtt, OLD_REJECTED_CONFIG)).containsExactly(EMPTY);
 	}
 
 	private static String config(final String component, final String entityId) {
-		return String.join("/", "homeassistant", component, ID, entityId, "config");
+		return config(component, ID, entityId);
+	}
+
+	private static String config(
+		final String component,
+		final String deviceId,
+		final String entityId) {
+
+		return String.join("/", "homeassistant", component, deviceId, entityId, "config");
 	}
 
 	private static String state(final String entityId) {

@@ -8,20 +8,13 @@ import static org.apache.commons.lang3.StringUtils.EMPTY;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.commons.lang3.StringUtils.trim;
 
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-import java.time.Duration;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import org.apache.commons.lang3.Strings;
-import org.apache.commons.lang3.exception.ExceptionUtils;
-import org.eclipse.microprofile.reactive.messaging.Channel;
-import org.eclipse.microprofile.reactive.messaging.Emitter;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
-import org.eclipse.microprofile.reactive.messaging.Message;
-import org.eclipse.microprofile.reactive.messaging.OnOverflow;
 
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
@@ -36,13 +29,11 @@ import com.github.sarxos.ha.runtime.RestoreEndedEvent;
 import com.github.sarxos.ha.runtime.Values;
 import com.github.sarxos.ha.utils.EntityUtils;
 
-import io.netty.handler.codec.mqtt.MqttQoS;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.common.annotation.Blocking;
 import io.smallrye.reactive.messaging.mqtt.ReceivingMqttMessageMetadata;
-import io.smallrye.reactive.messaging.mqtt.SendingMqttMessageMetadata;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.ObservesAsync;
@@ -58,7 +49,8 @@ import tools.jackson.databind.ObjectMapper;
  * announcing again when Home Assistant comes online, and restoring {@code number} values retained
  * by the broker after a restart. The registry restores the values, see
  * {@link DeviceRegistry#startRestore}. Entities that are no longer in the code are removed from
- * Home Assistant, see {@link OrphanDetector}.
+ * Home Assistant, see {@link OrphanDetector}. Rejected commands are shown in Home Assistant, see
+ * {@link RejectedCommands}. Messages go out through {@link MqttPublisher}.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -87,41 +79,16 @@ public class MqttTransport {
 	private static final String STATE_TOPIC = "state_topic";
 
 	/**
-	 * Shortest time between two WARN logs about messages that were not delivered.
-	 */
-	private static final long WARN_INTERVAL_NANOS = Duration
-		.ofMinutes(1)
-		.toNanos();
-
-	/**
 	 * Retained discovery configs of the application, received at start, also before the startup
 	 * event, to find the entities that are no longer in the code.
 	 */
 	private final OrphanDetector orphanDetector = new OrphanDetector();
 
-	/**
-	 * Messages that were not delivered since the last WARN or the last delivered message.
-	 */
-	private final AtomicLong undelivered = new AtomicLong();
-
-	/**
-	 * Time of the last WARN about messages that were not delivered, from {@link System#nanoTime()}.
-	 * It starts one interval in the past, so the first failure is logged at WARN.
-	 */
-	private final AtomicLong lastWarnAt = new AtomicLong(System.nanoTime() - WARN_INTERVAL_NANOS);
-
-	/**
-	 * True after a WARN about messages that were not delivered, until a message is delivered. Then
-	 * an INFO tells that the messages go again.
-	 */
-	private final AtomicBoolean isWarned = new AtomicBoolean();
+	@Inject
+	MqttPublisher publisher;
 
 	@Inject
-	@Channel("ha-out")
-	@OnOverflow(
-		value = OnOverflow.Strategy.BUFFER,
-		bufferSize = 1024)
-	Emitter<String> out;
+	RejectedCommands rejectedCommands;
 
 	@Inject
 	DeviceRegistry registry;
@@ -180,15 +147,17 @@ public class MqttTransport {
 	}
 
 	/**
-	 * Publishes discovery, availability and all states, except values still waiting for restore.
+	 * Publishes discovery of the entities and of the rejected commands, availability and all
+	 * states, except values still waiting for restore.
 	 */
 	void announce() {
 
 		final var entities = registry.entities();
 
 		entities.forEach(this::publishDiscovery);
+		rejectedCommands.announce();
 
-		publish(topics.availability(), ONLINE);
+		publisher.publish(topics.availability(), ONLINE);
 
 		entities
 			.stream()
@@ -315,7 +284,7 @@ public class MqttTransport {
 			// recovers them even when the broker lost its retained messages or a publication was
 			// dropped.
 
-			publish(topics.availability(), ONLINE);
+			publisher.publish(topics.availability(), ONLINE);
 
 			registry
 				.entities()
@@ -436,11 +405,7 @@ public class MqttTransport {
 	private void removeOrphans() {
 
 		final var entities = registry.entities();
-		final var knownConfigTopics = entities
-			.stream()
-			.map(EntityState::descriptor)
-			.map(topics::discovery)
-			.collect(toSet());
+		final var knownConfigTopics = knownConfigTopics(entities);
 		final var knownStateTopics = entities
 			.stream()
 			.map(EntityState::address)
@@ -465,12 +430,31 @@ public class MqttTransport {
 
 			final var stateTopic = orphan.stateTopic();
 
-			publish(orphan.configTopic(), EMPTY);
+			publisher.publish(orphan.configTopic(), EMPTY);
 
 			if (stateTopic != null && !knownStateTopics.contains(stateTopic)) {
-				publish(stateTopic, EMPTY);
+				publisher.publish(stateTopic, EMPTY);
 			}
 		}
+	}
+
+	/**
+	 * Returns the discovery topics of everything the application announces - the entities, and the
+	 * event entities of the rejected commands.
+	 */
+	private Set<String> knownConfigTopics(final List<EntityState<?>> entities) {
+
+		final var entityTopics = entities
+			.stream()
+			.map(EntityState::descriptor)
+			.map(topics::discovery);
+		final var rejectedCommandTopics = rejectedCommands
+			.configTopics()
+			.stream();
+
+		return Stream
+			.concat(entityTopics, rejectedCommandTopics)
+			.collect(toSet());
 	}
 
 	private void execute(final EntityAddress address, final String payload) {
@@ -493,7 +477,7 @@ public class MqttTransport {
 	 */
 	private void publishChanged(final EntityState<?> state) {
 
-		// Do not publish while entity awaits for its retained values from the broker.
+		// Do not publish while the entity waits for its retained value from the broker.
 
 		if (registry.isHolding(state)) {
 			return;
@@ -508,7 +492,7 @@ public class MqttTransport {
 		final var payload = Discovery.payload(descriptor, topics);
 		final var json = mapper.writeValueAsString(payload);
 
-		publish(topics.discovery(descriptor), json);
+		publisher.publish(topics.discovery(descriptor), json);
 	}
 
 	private void publishState(final EntityState<?> state) {
@@ -516,85 +500,8 @@ public class MqttTransport {
 		final var value = Values.format(state.get());
 
 		if (value != null) {
-			publish(topics.state(state.address()), value);
+			publisher.publish(topics.state(state.address()), value);
 		}
-	}
-
-	private void publish(final String topic, final String payload) {
-
-		final var deliverAtLeastOnce = MqttQoS.AT_LEAST_ONCE;
-		final var doRetain = true;
-
-		final var metadata = new SendingMqttMessageMetadata(topic, deliverAtLeastOnce, doRetain);
-		final var message = Message
-			.of(payload, this::onDelivered, e -> onFailed(topic, e))
-			.addMetadata(metadata);
-
-		Log.debugf("MQTT > %s %s", topic, payload);
-
-		try {
-			out.send(message);
-		} catch (final RuntimeException e) {
-
-			// A full buffer (broker away for long) must never break the control loop that
-			// called us.
-
-			onFailed(topic, e);
-		}
-	}
-
-	/**
-	 * Called when the broker took a message. After a WARN about failures, logs that the messages
-	 * go again.
-	 *
-	 * @return completed stage
-	 */
-	private CompletionStage<Void> onDelivered() {
-
-		undelivered.set(0);
-
-		if (isWarned.compareAndSet(true, false)) {
-			Log.info("MQTT messages are delivered again");
-		}
-
-		return CompletableFuture.completedFuture(null);
-	}
-
-	/**
-	 * Called when a message was not delivered - the emitter buffer is full, or the connector
-	 * rejected the message (nack). The retained state in Home Assistant can be old until the next
-	 * heartbeat.
-	 * <p>
-	 * At most one WARN per minute, with the number of messages that were not delivered since the
-	 * last one. Other failures are logged at DEBUG. Thus a broker that is away for long does not
-	 * flood the log, and a late nack of an old message after the broker came back does not log a
-	 * new WARN.
-	 *
-	 * @param topic topic of the message
-	 * @param e the failure
-	 * @return completed stage
-	 */
-	private CompletionStage<Void> onFailed(final String topic, final Throwable e) {
-
-		final var count = undelivered.incrementAndGet();
-		final var reason = ExceptionUtils.getRootCauseMessage(e);
-		final var now = System.nanoTime();
-		final var last = lastWarnAt.get();
-		final var isWarnTime = now - last >= WARN_INTERVAL_NANOS;
-
-		if (isWarnTime && lastWarnAt.compareAndSet(last, now)) {
-
-			undelivered.set(0);
-			isWarned.set(true);
-
-			Log.warnf("""
-				%s MQTT messages were not delivered, the last one to %s - %s. Next failures are \
-				logged at DEBUG for one minute.""", count, topic, reason);
-		} else {
-			Log.debugf("MQTT message to %s not delivered - %s", topic, reason);
-		}
-
-		return CompletableFuture.completedFuture(null);
 	}
 
 	private static boolean isOnlineMessage(final String payload) {

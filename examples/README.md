@@ -147,7 +147,8 @@ When Home Assistant changes a switch or a number, the value travels as text, for
 5. only then fires `Changed`.
 
 A rejected command leaves the value unchanged and publishes the current state again, so the Home
-Assistant UI jumps back. The reason is logged and sent to the web UI.
+Assistant UI jumps back. The reason is logged and sent to the web UI. Home Assistant gets it too,
+as an event of the "Rejected command" entity of the device, see [MQTT](#mqtt).
 
 Your logic therefore never sees an invalid value from outside.
 
@@ -162,6 +163,8 @@ these topics:
 | `homeassistant/+/+/+/config` | in, at start | retained configs read back to remove orphans, see below |
 | `home/garden_lamp/lamp/state` | out, retained | current value, `ON`/`OFF` or a number |
 | `home/garden_lamp/lamp/set` | in | commands from Home Assistant |
+| `homeassistant/event/garden_lamp/rejected_command/config` | out, retained | discovery of the "Rejected command" event entity |
+| `home/garden_lamp/rejected_command/event` | out | an event for each rejected command of the device |
 | `home/ha-examples/availability` | out, retained | `online`, or `offline` set by the broker when the application dies |
 | `homeassistant/status` | in | Home Assistant restarted, so announce everything again |
 
@@ -172,6 +175,31 @@ application. Until a device gets its values back, or until the window ends, its 
 then take effect in the order they came, on top of the restored values. Switches are not restored:
 they start OFF, because a lamp, a pump or a valve should not switch itself on just because the
 application restarted.
+
+Each device has a diagnostic event entity "Rejected command". Each rejected command of the device,
+from any source, fires an event with the attributes `entity`, `value`, `source` and `reason`.
+Home Assistant shows the time of the last one on the device page and keeps them in the history.
+The events are not retained, so an old rejection does not come again after a restart. An
+automation can react to them:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.garden_lamp_rejected_command
+    not_from:
+      - unavailable
+      - unknown
+actions:
+  - action: notify.notify
+    data:
+      message: >-
+        {{ trigger.to_state.attributes.entity }} =
+        {{ trigger.to_state.attributes.value }} rejected -
+        {{ trigger.to_state.attributes.reason }}
+```
+
+The template reads the attributes from `trigger.to_state`, the state that fired the trigger. The
+current state of the entity can already hold the next rejection.
 
 In the same window the application reads back the retained discovery configs. A config that has
 the availability topic of this application, but belongs to no entity in the code, is an orphan:

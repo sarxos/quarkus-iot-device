@@ -53,6 +53,38 @@ final class Discovery {
 		return payload;
 	}
 
+	/**
+	 * Returns the discovery config of an event entity of a device. The entity is not in the device
+	 * model - the transport adds it. Its unique identifier has a colon, which an entity identifier
+	 * from the model never has, so it never clashes with an entity of the device.
+	 *
+	 * @param device the device
+	 * @param eventId event identifier, unique in the device
+	 * @param name name shown in Home Assistant
+	 * @param eventTypes types of the events
+	 * @param topics topic layout
+	 * @return Discovery config
+	 */
+	static Map<String, Object> event(
+		final DeviceDescriptor device,
+		final String eventId,
+		final String name,
+		final List<String> eventTypes,
+		final Topics topics) {
+
+		final var payload = new LinkedHashMap<String, Object>();
+
+		payload.put("name", name);
+		payload.put("unique_id", device.id() + ":" + eventId);
+		payload.put("device", device(device));
+		payload.put("availability_topic", topics.availability());
+		payload.put("state_topic", topics.event(device.id(), eventId));
+		payload.put("event_types", eventTypes);
+		payload.put("entity_category", "diagnostic");
+
+		return payload;
+	}
+
 	private static void sensor(final Map<String, Object> payload, final EntityDescriptor entity) {
 		putIfPresent(payload, "unit_of_measurement", entity.unit());
 		putIfPresent(payload, "device_class", entity.deviceClass());

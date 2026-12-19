@@ -21,6 +21,7 @@ import jakarta.inject.Singleton;
  * <pre>
  * &lt;root&gt;/&lt;device&gt;/&lt;entity&gt;/state      retained state
  * &lt;root&gt;/&lt;device&gt;/&lt;entity&gt;/set        commands from Home Assistant
+ * &lt;root&gt;/&lt;device&gt;/&lt;event&gt;/event      events of a device, not retained
  * &lt;root&gt;/&lt;application&gt;/availability   online / offline (last will)
  * &lt;discovery&gt;/&lt;component&gt;/&lt;device&gt;/&lt;entity&gt;/config
  * </pre>
@@ -70,6 +71,18 @@ public class Topics {
 	}
 
 	/**
+	 * Returns the topic of an event of a device. Its last level is {@code event}, so it never
+	 * matches the state or command topic of an entity.
+	 *
+	 * @param deviceId device identifier
+	 * @param eventId event identifier, unique in the device
+	 * @return Event topic
+	 */
+	public String event(final String deviceId, final String eventId) {
+		return String.join(SEPARATOR, root(), deviceId, eventId, "event");
+	}
+
+	/**
 	 * Returns the Home Assistant discovery topic of an entity.
 	 *
 	 * @param entity the entity descriptor
@@ -77,9 +90,6 @@ public class Topics {
 	 */
 	public String discovery(final EntityDescriptor entity) {
 
-		final var discoveryPrefix = config
-			.mqtt()
-			.discoveryPrefix();
 		final var component = entity
 			.kind()
 			.component();
@@ -87,7 +97,24 @@ public class Topics {
 			.device()
 			.id();
 
-		return String.join(SEPARATOR, discoveryPrefix, component, deviceId, entity.id(), "config");
+		return discovery(component, deviceId, entity.id());
+	}
+
+	/**
+	 * Returns the Home Assistant discovery topic of an object of a device.
+	 *
+	 * @param component Home Assistant component, for example {@code sensor} or {@code event}
+	 * @param deviceId device identifier
+	 * @param objectId object identifier, unique in the device and the component
+	 * @return Discovery topic
+	 */
+	public String discovery(final String component, final String deviceId, final String objectId) {
+
+		final var discoveryPrefix = config
+			.mqtt()
+			.discoveryPrefix();
+
+		return String.join(SEPARATOR, discoveryPrefix, component, deviceId, objectId, "config");
 	}
 
 	/**

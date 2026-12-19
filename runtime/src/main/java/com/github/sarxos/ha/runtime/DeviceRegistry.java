@@ -79,11 +79,6 @@ public class DeviceRegistry {
 	private int depth;
 
 	/**
-	 * Registry operations given to the behaviors of the devices.
-	 */
-	private final DeviceContext context = new Context();
-
-	/**
 	 * The restore of all devices after a restart, with the only clock of the restore window.
 	 */
 	private final RestoreProtocol restore = new RestoreProtocol();
@@ -108,6 +103,9 @@ public class DeviceRegistry {
 
 	@Inject
 	Event<RestoreEndedEvent> restoreEnded;
+
+	@Inject
+	Event<CommandRejectedEvent> commandRejected;
 
 	/**
 	 * Runs the action as one transaction under the registry lock. Ticks, commands and value changes
@@ -471,9 +469,9 @@ public class DeviceRegistry {
 		final var found = m.find(order.address());
 
 		if (found.isEmpty()) {
-			final var result = CommandResult.rejected("Unknown entity " + order.address());
-			logRejected(order, result);
-			return result;
+			final var reason = "Unknown entity " + order.address();
+			reject(m, order, reason);
+			return CommandResult.rejected(reason);
 		}
 
 		final var deviceId = found
@@ -496,7 +494,7 @@ public class DeviceRegistry {
 		final DeviceMessage message) {
 
 		final var current = m.behaviorOf(deviceId);
-		final var transition = current.receive(message, context);
+		final var transition = current.receive(message, new Context(m));
 		final var next = transition.next();
 
 		m.become(deviceId, next);
@@ -529,27 +527,58 @@ public class DeviceRegistry {
 			.device();
 	}
 
-	private static void logRejected(final SetValue order, final CommandResult result) {
-		if (result instanceof CommandResult.Rejected rejected) {
-			Log.warnf("Command %s=%s from %s rejected: %s",
-				order.address(), order.raw(), order.source(), rejected.reason());
+	/**
+	 * Logs a rejected command, and tells the transports, so they show it to the user. A failure of
+	 * an observer is logged, and does not go to the caller.
+	 */
+	private void reject(final Model m, final SetValue order, final String reason) {
+
+		final var address = order.address();
+		final var raw = order.raw();
+		final var source = order.source();
+
+		Log.warnf("Command %s=%s from %s rejected: %s", address, raw, source, reason);
+
+		m
+			.resolve(address)
+			.map(resolved -> new CommandRejectedEvent(resolved, raw, source, reason))
+			.ifPresent(this::fireRejected);
+	}
+
+	private void fireRejected(final CommandRejectedEvent rejected) {
+		try {
+			commandRejected.fire(rejected);
+		} catch (final RuntimeException e) {
+			Log.errorf(e, "Observers could not handle the rejected command for %s",
+				rejected.address());
 		}
 	}
 
 	/**
-	 * Registry operations for the behaviors. Called only by a behavior, so always under the
-	 * registry lock.
+	 * Registry operations for the behaviors. Made for one delivery of a message, under the registry
+	 * lock, with the model the lock guards.
 	 */
 	private final class Context implements DeviceContext {
+
+		/**
+		 * The model, guarded by the registry lock that the delivery holds.
+		 */
+		private final Model m;
+
+		Context(final Model m) {
+			this.m = m;
+		}
 
 		@Override
 		public CommandResult execute(final SetValue order) {
 
-			final var result = dispatch(order.address(), order.raw(), order.source());
+			final var result = dispatch(m, order);
 
 			settle();
 
-			logRejected(order, result);
+			if (result instanceof CommandResult.Rejected rejected) {
+				reject(m, order, rejected.reason());
+			}
 
 			return result;
 		}
@@ -560,9 +589,12 @@ public class DeviceRegistry {
 		}
 	}
 
-	private CommandResult dispatch(final EntityAddress address, final String raw, final String source) {
+	private CommandResult dispatch(final Model m, final SetValue order) {
 
-		final var found = findEntity(address);
+		final var address = order.address();
+		final var raw = order.raw();
+		final var source = order.source();
+		final var found = m.find(address);
 
 		if (found.isEmpty()) {
 			return CommandResult.rejected("Unknown entity " + address);
@@ -844,6 +876,25 @@ public class DeviceRegistry {
 			final var deviceEntities = entities.getOrDefault(deviceId, Map.of());
 
 			return List.copyOf(deviceEntities.values());
+		}
+
+		/**
+		 * Completes the address with the device of its entity. An address that names a device is
+		 * kept when the device exists, also when the entity does not.
+		 *
+		 * @param address entity address, its device may be {@code null} when the entity is unique
+		 * @return The address with its device, or empty when the device is not known
+		 */
+		Optional<EntityAddress> resolve(final EntityAddress address) {
+
+			if (address.device() == null) {
+				return findUnique(address.entity())
+					.map(EntityState::address);
+			}
+
+			return Optional
+				.of(address)
+				.filter(known -> entities.containsKey(known.device()));
 		}
 
 		Optional<EntityState<?>> find(final EntityAddress address) {
