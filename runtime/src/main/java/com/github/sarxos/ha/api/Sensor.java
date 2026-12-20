@@ -71,6 +71,11 @@ public @interface Sensor {
 	 * rounded down to whole tick periods ({@code ha.tick.period}). A method without it is a
 	 * computed sensor. A field may set it only when its initial value is
 	 * {@link Sample#of(java.util.function.Function)}, then the framework samples the field.
+	 * <p>
+	 * The framework also reads the source once out of the period: when an override of the entity
+	 * is released, so that the value after the release is fresh. A source that computes a rate
+	 * from the time since its last reading must measure that time itself, for example with
+	 * {@link TimeService}, and not assume one period.
 	 *
 	 * @return Period between samples, empty for a field the device sets and a computed sensor
 	 */

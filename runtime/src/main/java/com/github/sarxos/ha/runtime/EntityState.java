@@ -35,6 +35,12 @@ public final class EntityState<T> implements State<T> {
 	private volatile boolean overridden;
 	private volatile Instant changedAt;
 
+	/**
+	 * Reads the source of the entity again and sets the result. Only a sampling entity and a
+	 * sampling sensor method have a source, other entities do nothing here.
+	 */
+	private volatile Runnable resample = EntityState::noSource;
+
 	EntityState(
 		final EntityDescriptor descriptor,
 		final T initial,
@@ -48,6 +54,17 @@ public final class EntityState<T> implements State<T> {
 		this.time = time;
 		this.value = initial;
 		this.changedAt = time.now();
+	}
+
+	/**
+	 * Sets how the entity reads its source again. The sampler calls it once, before it registers
+	 * the entity, so the release of an override can read a fresh value
+	 * ({@link #clearOverride(String)}).
+	 *
+	 * @param resample the action that reads the source and sets the result on this state
+	 */
+	void resampleWith(final Runnable resample) {
+		this.resample = resample;
 	}
 
 	/**
@@ -142,7 +159,9 @@ public final class EntityState<T> implements State<T> {
 	}
 
 	/**
-	 * Removes an override. The last value set by the application becomes effective again.
+	 * Removes an override. The last value set by the application becomes effective again. A
+	 * sampling entity and a sampling sensor method read their source first, so the value after the
+	 * release is fresh.
 	 *
 	 * @param source who removes the override
 	 * @throws IllegalStateException when a computed sensor computes its value now
@@ -229,6 +248,15 @@ public final class EntityState<T> implements State<T> {
 
 	private void clearOverrideAndFire(final String source) {
 
+		// While overridden, the sampler keeps reading the source, but the last reading can be a
+		// whole period old, and the value of an entity that was never read is null. A fresh
+		// reading before the release shows the real value at once. The reading itself fires no
+		// event, because the override still hides it.
+
+		if (overridden) {
+			resample.run();
+		}
+
 		final var oldValue = effective();
 
 		this.override = null;
@@ -260,5 +288,13 @@ public final class EntityState<T> implements State<T> {
 	@Override
 	public String toString() {
 		return address() + "=" + Values.format(effective());
+	}
+
+	/**
+	 * Does nothing. This is the resample action of an entity without a source, for example a
+	 * switch or a field that the device sets.
+	 */
+	private static void noSource() {
+		// An entity without a source has nothing to read again.
 	}
 }

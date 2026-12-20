@@ -117,15 +117,16 @@
     .tank-value { font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .tank-unit  { font-size: .8rem; color: var(--text-dim); }
 
-    /* manual slider */
+    /* level slider and sensor lock */
     .manual-row {
       display: flex; align-items: center; gap: .4rem;
-      font-size: .82rem; cursor: pointer; user-select: none;
+      font-size: .82rem; user-select: none;
     }
+    label.manual-row { cursor: pointer; }
+    input:disabled { opacity: .35; cursor: not-allowed; }
     input[type="range"] {
       width: 100%; accent-color: var(--water);
     }
-    input[type="range"]:disabled { opacity: .35; cursor: not-allowed; }
     .slider-val { font-size: .78rem; color: var(--text-dim); text-align: center; }
 
     /* Pump card */
@@ -224,11 +225,13 @@
       <div class="tank-unit">cm</div>
     </div>
 
-    <label class="manual-row">
-      <input type="checkbox" id="manual-chk"> Ręczna symulacja
-    </label>
-    <input type="range" id="level-slider" min="0" max="100" step="0.5" value="50" disabled>
+    <div class="manual-row">Ustaw poziom</div>
+    <input type="range" id="level-slider" min="0" max="100" step="0.5" value="50">
     <div class="slider-val" id="slider-val">50.0 cm</div>
+    <label class="manual-row">
+      <input type="checkbox" id="lock-chk"> Zablokuj czujnik
+    </label>
+    <div class="slider-val" id="sim-off" hidden>Symulacja wyłączona (ha.overrides.enabled=false)</div>
   </div>
 
   <!-- Pump -->
@@ -278,8 +281,12 @@
   //   server -> client  {"type":"changed","device","entity","value","overridden","source"}
   //   server -> client  {"type":"rejected","device","entity","reason","value"}
   //   client -> server  {"entity":"pump","value":"ON"}
-  // Manual simulation overrides the read-only liquid_level sensor (ha.overrides.enabled=true);
-  // an empty value removes the override.
+  // The slider moves the simulated barrel to a new level: it overrides the read-only liquid_level
+  // sensor (ha.overrides.enabled=true) and releases the override at once (empty value). The
+  // simulator takes the new level, and the release reads it back as a fresh value.
+  // "Zablokuj czujnik" holds the sensor instead (a stuck sensor): the override stays until the
+  // checkbox is cleared. The pump logic then sees a constant level, for example to show the trip
+  // after max_pump_time.
 
   const $ = id => document.getElementById(id);
   let ws = null;
@@ -299,6 +306,7 @@
       try { msg = JSON.parse(e.data); } catch { return; }
       switch (msg.type) {
         case 'snapshot':
+          enableSimulation();
           msg.devices.forEach(d => d.entities.forEach(en => {
             values[en.id] = en.value;
             overridden[en.id] = en.overridden;
@@ -315,11 +323,23 @@
         case 'rejected':
           values[msg.entity] = msg.value;
           addLog(`Odrzucono ${msg.entity}: ${msg.reason}`, 'ev-err');
+          if (msg.entity === 'liquid_level') disableSimulation();
           break;
       }
       render();
     };
   }
+
+  // A rejected level means that the application does not allow overrides
+  // (ha.overrides.enabled=false), for example with a real sensor, so the simulation controls go off.
+  // A new snapshot, after a reconnect to a restarted application, turns them on again.
+  function setSimulation(on) {
+    $('level-slider').disabled = !on;
+    $('lock-chk').disabled = !on;
+    $('sim-off').hidden = on;
+  }
+  const enableSimulation = () => setSimulation(true);
+  const disableSimulation = () => setSimulation(false);
 
   function send(entity, value) {
     if (ws?.readyState === WebSocket.OPEN)
@@ -332,7 +352,6 @@
     const pumpOn = values.pump === true;
     const upper  = values.upper_level;
     const lower  = values.lower_level;
-    const manual = overridden.liquid_level === true;
 
     // Level gauge
     if (typeof level === 'number') {
@@ -351,10 +370,11 @@
     $('pump-btn').classList.toggle('danger', pumpOn);
     $('pump-alarm').classList.toggle('on', values.pump_tripped === true);
 
-    // Manual simulation
-    $('manual-chk').checked    = manual;
-    $('level-slider').disabled = !manual;
-    if (!manual && typeof level === 'number') {
+    // Sensor lock follows the override, also one set from another page
+    $('lock-chk').checked = overridden.liquid_level === true;
+
+    // Level slider follows the level, except while the user drags it
+    if (!sliding && typeof level === 'number') {
       $('level-slider').value     = level;
       $('slider-val').textContent = `${level.toFixed(1)} cm`;
     }
@@ -372,21 +392,55 @@
     send('pump', next);
   };
 
-  $('manual-chk').onchange = e => {
-    if (e.target.checked) {
-      const v = parseFloat($('level-slider').value);
-      addLog(`Ręczny poziom: ${v.toFixed(1)} cm`, 'ev-auto');
-      send('liquid_level', v);
-    } else {
-      addLog('Automatyczna symulacja wznowiona', 'ev-auto');
-      send('liquid_level', null);
-    }
-  };
+  let sliding = false;
+
+  let dragStart = null;
 
   $('level-slider').oninput = e => {
+    sliding = true;
+    $('slider-val').textContent = `${parseFloat(e.target.value).toFixed(1)} cm`;
+  };
+
+  // A drag that ends at its start value fires no change event, so then the end of the drag ends
+  // the sliding, and the slider follows the level again. A drag that ends at another value
+  // leaves it to the change event, which comes after pointerup and must read the chosen value.
+  // The end of the drag is watched on the document, because the pointer can leave the slider.
+  // A cancelled drag (pointercancel, for example when a touch screen scrolls) sends nothing.
+  const stopSliding = () => {
+    sliding = false;
+    render();
+  };
+  const endDrag = e => {
+    if (dragStart === null) return;
+    const unchanged = $('level-slider').value === dragStart;
+    dragStart = null;
+    if (unchanged || e.type === 'pointercancel') stopSliding();
+  };
+  $('level-slider').addEventListener('pointerdown', e => { dragStart = e.target.value; });
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', endDrag);
+  $('level-slider').addEventListener('blur', stopSliding);
+
+  // Jump on release of the slider: override, then release, so the simulation goes on from there.
+  // With the sensor locked, the override stays.
+  $('level-slider').onchange = e => {
+    sliding = false;
     const v = parseFloat(e.target.value);
-    $('slider-val').textContent = `${v.toFixed(1)} cm`;
+    const locked = $('lock-chk').checked;
+    addLog(`Ustawiony poziom: ${v.toFixed(1)} cm${locked ? ' (czujnik zablokowany)' : ''}`, 'ev-auto');
     send('liquid_level', v);
+    if (!locked) send('liquid_level', null);
+  };
+
+  $('lock-chk').onchange = e => {
+    if (e.target.checked) {
+      const v = parseFloat($('level-slider').value);
+      addLog(`Czujnik zablokowany na ${v.toFixed(1)} cm`, 'ev-auto');
+      send('liquid_level', v);
+    } else {
+      addLog('Czujnik odblokowany', 'ev-auto');
+      send('liquid_level', null);
+    }
   };
 
   $('apply-btn').onclick = () => {

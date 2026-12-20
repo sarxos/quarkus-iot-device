@@ -94,11 +94,13 @@ public class EntitySampler {
 		final var initial = initialValue(descriptor);
 		final var state = new EntityState<Object>(descriptor, initial, registry, bus, time);
 		final var every = descriptor.every();
+		final var boundEntity = new BoundEntity(state, sample, source, every);
 
+		state.resampleWith(() -> sample(boundEntity));
 		write(member, device, state);
 		registry.register(state);
 
-		return new BoundEntity(state, sample, source, every);
+		return boundEntity;
 	}
 
 	private static Object initialValue(final EntityDescriptor descriptor) {

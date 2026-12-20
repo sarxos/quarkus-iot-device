@@ -94,7 +94,9 @@ public final class DeviceProbe<D> {
 	}
 
 	/**
-	 * Releases an entity held with {@link #hold(String, Object)}.
+	 * Releases an entity held with {@link #hold(String, Object)}. A sampling entity and a
+	 * sampling sensor method read their source once before the release, so the value after it is
+	 * fresh. A test double with scripted readings gives one reading to the release.
 	 *
 	 * @param entity entity identifier
 	 * @return This probe

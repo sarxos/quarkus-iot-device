@@ -86,8 +86,7 @@ public class Greenhouse {
 
 		final var temperature = change.newValue();
 
-		// The value is null until the first reading, and again when a test releases a held value
-		// before any reading.
+		// The value is null until the first reading.
 
 		if (temperature == null) {
 			return;

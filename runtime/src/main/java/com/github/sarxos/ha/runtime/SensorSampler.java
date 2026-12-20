@@ -117,10 +117,12 @@ public class SensorSampler {
 		final var state = new EntityState<Object>(descriptor, null, registry, bus, time);
 		final var every = descriptor.every();
 		final var invoker = sensor.invoker();
+		final var registered = new RegisteredSensor(state, every, invoker);
 
+		state.resampleWith(() -> sample(registered));
 		registry.register(state);
 
-		return new RegisteredSensor(state, every, invoker);
+		return registered;
 	}
 
 	/**
