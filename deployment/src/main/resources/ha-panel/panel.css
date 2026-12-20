@@ -1,0 +1,193 @@
+/*
+ * Styles of the service panel. The variables have the names of the Dev UI theme (Lumo), so a
+ * later shared component looks the same in the Dev UI and here. The values below are our own
+ * defaults, a light and a dark theme.
+ */
+
+:root {
+	--lumo-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--lumo-font-size-s: 0.875rem;
+	--lumo-font-size-m: 1rem;
+	--lumo-space-xs: 0.25rem;
+	--lumo-space-s: 0.5rem;
+	--lumo-space-m: 1rem;
+	--lumo-border-radius-m: 0.5rem;
+	--lumo-base-color: #ffffff;
+	--lumo-body-text-color: #1a1f26;
+	--lumo-secondary-text-color: #5b6573;
+	--lumo-contrast-5pct: rgba(26, 39, 52, 0.05);
+	--lumo-contrast-10pct: rgba(26, 39, 52, 0.1);
+	--lumo-contrast-20pct: rgba(26, 39, 52, 0.2);
+	--lumo-primary-color: #1676f3;
+	--lumo-success-color: #0e8a4a;
+	--lumo-warning-color: #b26b00;
+	--lumo-error-color: #d42a2a;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--lumo-base-color: #1b222c;
+		--lumo-body-text-color: #e8edf3;
+		--lumo-secondary-text-color: #9aa5b4;
+		--lumo-contrast-5pct: rgba(255, 255, 255, 0.05);
+		--lumo-contrast-10pct: rgba(255, 255, 255, 0.1);
+		--lumo-contrast-20pct: rgba(255, 255, 255, 0.2);
+		--lumo-primary-color: #4c9bff;
+		--lumo-success-color: #3ccf82;
+		--lumo-warning-color: #f2a93b;
+		--lumo-error-color: #ff6b6b;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	padding: var(--lumo-space-m);
+	font-family: var(--lumo-font-family);
+	font-size: var(--lumo-font-size-m);
+	color: var(--lumo-body-text-color);
+	background: var(--lumo-base-color);
+}
+
+.top {
+	display: flex;
+	align-items: center;
+	gap: var(--lumo-space-m);
+	margin-bottom: var(--lumo-space-m);
+}
+
+.top h1 {
+	margin: 0;
+	font-size: 1.4rem;
+	font-weight: 600;
+}
+
+.dim {
+	color: var(--lumo-secondary-text-color);
+	font-size: var(--lumo-font-size-s);
+}
+
+.connection {
+	padding: var(--lumo-space-xs) var(--lumo-space-s);
+	border-radius: var(--lumo-border-radius-m);
+	font-size: var(--lumo-font-size-s);
+	background: var(--lumo-contrast-10pct);
+}
+
+.connection[data-state="open"] {
+	color: var(--lumo-success-color);
+}
+
+.connection[data-state="closed"] {
+	color: var(--lumo-error-color);
+}
+
+.device {
+	margin-bottom: var(--lumo-space-m);
+	padding: var(--lumo-space-m);
+	border: 1px solid var(--lumo-contrast-20pct);
+	border-radius: var(--lumo-border-radius-m);
+}
+
+.device h2 {
+	margin: 0 0 var(--lumo-space-xs);
+	font-size: 1.15rem;
+	font-weight: 600;
+}
+
+.device .details {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lumo-space-s);
+	margin-bottom: var(--lumo-space-s);
+}
+
+table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+
+/* Same column widths in every device, so the tables line up. */
+th:nth-child(1) {
+	width: 30%;
+}
+
+th:nth-child(2) {
+	width: 22%;
+}
+
+th:nth-child(3) {
+	width: 34%;
+}
+
+td {
+	overflow-wrap: anywhere;
+}
+
+th {
+	text-align: left;
+	font-weight: 500;
+	color: var(--lumo-secondary-text-color);
+	font-size: var(--lumo-font-size-s);
+}
+
+th,
+td {
+	padding: var(--lumo-space-s);
+	border-bottom: 1px solid var(--lumo-contrast-10pct);
+	vertical-align: middle;
+}
+
+tr:last-child td {
+	border-bottom: none;
+}
+
+td .id {
+	display: block;
+}
+
+.badge {
+	display: inline-block;
+	padding: 0 var(--lumo-space-s);
+	border-radius: var(--lumo-border-radius-m);
+	font-size: var(--lumo-font-size-s);
+	background: var(--lumo-contrast-10pct);
+}
+
+.badge.warning {
+	color: var(--lumo-warning-color);
+	background: var(--lumo-contrast-5pct);
+	border: 1px solid var(--lumo-warning-color);
+}
+
+.value {
+	display: flex;
+	align-items: center;
+	gap: var(--lumo-space-s);
+}
+
+.value input[type="number"] {
+	width: 7rem;
+	padding: var(--lumo-space-xs);
+	font: inherit;
+	color: inherit;
+	background: var(--lumo-contrast-5pct);
+	border: 1px solid var(--lumo-contrast-20pct);
+	border-radius: var(--lumo-border-radius-m);
+}
+
+.value input[type="checkbox"] {
+	width: 1.2rem;
+	height: 1.2rem;
+	accent-color: var(--lumo-primary-color);
+}
+
+.rejected {
+	margin-top: var(--lumo-space-xs);
+	color: var(--lumo-error-color);
+	font-size: var(--lumo-font-size-s);
+}

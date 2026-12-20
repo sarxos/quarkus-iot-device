@@ -13,7 +13,7 @@ import 'qui-badge';
 import 'qui-ide-link';
 
 /**
- * Lists Home Assistant devices and their entities with current values. Loads the devices once,
+ * Lists devices of the application and their entities with current values. Loads the devices once,
  * then applies changes from the stream, so the values are live.
  *
  * Writable entities have controls - a checkbox for a switch, a number field for a number. A change

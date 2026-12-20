@@ -1,6 +1,5 @@
 package com.github.sarxos.ha.dev;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -8,9 +7,9 @@ import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.dev.DevUiMessages.ChangeDto;
 import com.github.sarxos.ha.dev.DevUiMessages.CommandResultDto;
-import com.github.sarxos.ha.dev.DevUiMessages.DeviceDto;
-import com.github.sarxos.ha.dev.DevUiMessages.EntityDto;
+import com.github.sarxos.ha.projection.DeviceView;
 import com.github.sarxos.ha.projection.LovelaceCard;
+import com.github.sarxos.ha.projection.ModelView;
 import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.runtime.DeviceDescriptor;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
@@ -71,18 +70,17 @@ public class HaJsonRpcService {
 	@Inject
 	DeviceRegistry registry;
 
+	@Inject
+	ModelView model;
+
 	/**
 	 * Returns all devices with their entities and current values.
 	 *
 	 * @return Devices in registration order
 	 */
-	@JsonRpcDescription("Returns Home Assistant devices with their entities and current values")
-	public List<DeviceDto> getDevices() {
-		return registry
-			.devices()
-			.stream()
-			.map(this::view)
-			.toList();
+	@JsonRpcDescription("Returns devices of the application with their entities and current values")
+	public List<DeviceView> getDevices() {
+		return model.devices();
 	}
 
 	/**
@@ -149,6 +147,11 @@ public class HaJsonRpcService {
 		return new CommandResultDto(ACCEPTED, NOT_QUEUED, null);
 	}
 
+	/**
+	 * Passes a change of an entity value to the cards that listen to {@link #streamChanges()}.
+	 *
+	 * @param change the change
+	 */
 	void onChange(@ObservesAsync final Changed<?> change) {
 
 		final var deviceId = change.device();
@@ -160,27 +163,6 @@ public class HaJsonRpcService {
 		final var dto = new ChangeDto(deviceId, entityId, value, overridden, source);
 
 		changes.onNext(dto);
-	}
-
-	private DeviceDto view(final DeviceDescriptor device) {
-
-		final var entities = registry
-			.entities(device.id())
-			.stream()
-			.map(HaJsonRpcService::view)
-			.toList();
-
-		final var beanClass = device
-			.beanClass()
-			.getName();
-
-		return new DeviceDto(
-			device.id(),
-			device.name(),
-			device.manufacturer(),
-			device.model(),
-			beanClass,
-			entities);
 	}
 
 	/**
@@ -195,61 +177,16 @@ public class HaJsonRpcService {
 			.equals(id);
 	}
 
+	/**
+	 * Tells whether the value of an entity is overridden.
+	 *
+	 * @param address the entity address
+	 * @return True when the value is overridden, false also when the entity does not exist
+	 */
 	private boolean isOverridden(final EntityAddress address) {
 		return registry
 			.findEntity(address)
 			.map(EntityState::overridden)
 			.orElse(false);
-	}
-
-	private static EntityDto view(final EntityState<?> state) {
-
-		final var descriptor = state.descriptor();
-		final var kind = descriptor.kind();
-		final var component = kind.component();
-		final var writable = kind.writable();
-		final var valueType = descriptor
-			.valueType()
-			.getSimpleName();
-		final var every = every(descriptor.every());
-
-		return new EntityDto(
-			descriptor.id(),
-			descriptor.name(),
-			component,
-			writable,
-			valueType,
-			descriptor.unit(),
-			descriptor.deviceClass(),
-			descriptor.stateClass(),
-			descriptor.min(),
-			descriptor.max(),
-			descriptor.step(),
-			every,
-			descriptor.isComputed(),
-			state.get(),
-			state.overridden());
-	}
-
-	/**
-	 * Formats the period of a sampling sensor method or a sampling entity, for example {@code 30s}
-	 * or {@code 5m}. Returns {@code null} for an entity without a period, for example a field the
-	 * device sets, so the card leaves the cell empty.
-	 */
-	private static String every(final Duration every) {
-
-		if (every == null) {
-			return null;
-		}
-
-		final var seconds = every.toSeconds();
-		final var minutes = every.toMinutes();
-		final var whole = seconds % 60 == 0;
-
-		if (whole) {
-			return minutes + "m";
-		}
-
-		return seconds + "s";
 	}
 }

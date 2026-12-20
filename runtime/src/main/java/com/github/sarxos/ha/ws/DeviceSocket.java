@@ -4,13 +4,12 @@ import java.util.function.Consumer;
 
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
+import com.github.sarxos.ha.projection.ModelView;
 import com.github.sarxos.ha.runtime.CommandResult;
-import com.github.sarxos.ha.runtime.DeviceDescriptor;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityState;
 import com.github.sarxos.ha.ws.Messages.CommandDto;
 import com.github.sarxos.ha.ws.Messages.DeviceDto;
-import com.github.sarxos.ha.ws.Messages.EntityDto;
 import com.github.sarxos.ha.ws.Messages.RejectedDto;
 import com.github.sarxos.ha.ws.Messages.SnapshotDto;
 import com.github.sarxos.ha.ws.Messages.UpdateDto;
@@ -30,8 +29,14 @@ import jakarta.inject.Inject;
  *
  * @author Bartosz Firyn (sarxos)
  */
-@WebSocket(path = "/ws/device")
+@WebSocket(path = DeviceSocket.PATH)
 public class DeviceSocket {
+
+	/**
+	 * Path of the endpoint, from the HTTP root path of the application. The service panel connects
+	 * to it.
+	 */
+	public static final String PATH = "/ws/device";
 
 	/**
 	 * Source of changes requested over WebSocket.
@@ -42,20 +47,36 @@ public class DeviceSocket {
 	DeviceRegistry registry;
 
 	@Inject
+	ModelView model;
+
+	@Inject
 	OpenConnections connections;
 
+	/**
+	 * Sends all devices with their entities and current values to a browser that connects.
+	 *
+	 * @return Snapshot of all devices
+	 */
 	@OnOpen
 	SnapshotDto onOpen() {
 
-		final var devices = registry
+		final var devices = model
 			.devices()
 			.stream()
-			.map(this::view)
+			.map(DeviceDto::of)
 			.toList();
 
 		return new SnapshotDto(devices);
 	}
 
+	/**
+	 * Handles a command from a browser like a command from any other transport. When the registry
+	 * rejects the command, only the sender gets the reason and the current value, so it can revert
+	 * its input. An accepted command comes back to all browsers as a change.
+	 *
+	 * @param command the command
+	 * @param connection the connection of the browser that sent the command
+	 */
 	@OnTextMessage
 	void onCommand(final CommandDto command, final WebSocketConnection connection) {
 
@@ -74,6 +95,11 @@ public class DeviceSocket {
 		}
 	}
 
+	/**
+	 * Sends a change of an entity value to all connected browsers.
+	 *
+	 * @param change the change
+	 */
 	void onChanged(@ObservesAsync final Changed<?> change) {
 
 		final var deviceId = change.device();
@@ -87,21 +113,22 @@ public class DeviceSocket {
 		connections.forEach(send(update));
 	}
 
-	private DeviceDto view(final DeviceDescriptor device) {
-
-		final var entities = registry
-			.entities(device.id())
-			.stream()
-			.map(DeviceSocket::view)
-			.toList();
-
-		return new DeviceDto(device.id(), device.name(), entities);
-	}
-
+	/**
+	 * Makes an action that sends a message to one connection.
+	 *
+	 * @param message the message
+	 * @return Action that sends the message to the connection it gets
+	 */
 	private static Consumer<WebSocketConnection> send(final Object message) {
 		return connection -> connection.sendTextAndAwait(message);
 	}
 
+	/**
+	 * Returns the current value of an entity.
+	 *
+	 * @param address the entity address
+	 * @return Current value, {@code null} when the entity has no value or does not exist
+	 */
 	private Object currentValue(final EntityAddress address) {
 		return registry
 			.findEntity(address)
@@ -109,29 +136,16 @@ public class DeviceSocket {
 			.orElse(null);
 	}
 
+	/**
+	 * Tells whether the value of an entity is overridden.
+	 *
+	 * @param address the entity address
+	 * @return True when the value is overridden, false also when the entity does not exist
+	 */
 	private boolean isOverridden(final EntityAddress address) {
 		return registry
 			.findEntity(address)
 			.map(EntityState::overridden)
 			.orElse(false);
-	}
-
-	private static EntityDto view(final EntityState<?> state) {
-
-		final var descriptor = state.descriptor();
-		final var kind = descriptor
-			.kind()
-			.component();
-
-		return new EntityDto(
-			descriptor.id(),
-			descriptor.name(),
-			kind,
-			descriptor.unit(),
-			descriptor.min(),
-			descriptor.max(),
-			descriptor.step(),
-			state.get(),
-			state.overridden());
 	}
 }

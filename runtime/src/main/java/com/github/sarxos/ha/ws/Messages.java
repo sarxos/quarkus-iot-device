@@ -5,13 +5,15 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.github.sarxos.ha.api.EntityAddress;
+import com.github.sarxos.ha.projection.DeviceView;
+import com.github.sarxos.ha.projection.EntityView;
 
 
 /**
  * WebSocket protocol, JSON.
  *
  * <pre>
- * server -> client  {"type":"snapshot","devices":[{"id":..,"name":..,"entities":[{"id":"pump",..}]}]}
+ * server -> client  {"type":"snapshot","devices":[{"id":..,"name":..,"entities":[{"id":"pump","kind":"switch","writable":true,..}]}]}
  * server -> client  {"type":"changed","device":..,"entity":"pump","value":true,"overridden":false,"source":..}
  * server -> client  {"type":"rejected","device":..,"entity":..,"reason":..,"value":..}   (only to the sender)
  * client -> server  {"device":"beczkochron_01","entity":"pump","value":"ON"}            (device is optional)
@@ -79,12 +81,39 @@ public final class Messages {
 	 *
 	 * @param id device identifier
 	 * @param name human readable name
+	 * @param manufacturer manufacturer, may be empty
+	 * @param model model, may be empty
 	 * @param entities entities of the device
 	 */
 	public record DeviceDto(
 		@JsonProperty("id") String id,
 		@JsonProperty("name") String name,
-		@JsonProperty("entities") List<EntityDto> entities) {}
+		@JsonProperty("manufacturer") String manufacturer,
+		@JsonProperty("model") String model,
+		@JsonProperty("entities") List<EntityDto> entities) {
+
+		/**
+		 * Makes the message part of a device from its view.
+		 *
+		 * @param device the device view
+		 * @return Device in a snapshot
+		 */
+		public static DeviceDto of(final DeviceView device) {
+
+			final var entities = device
+				.entities()
+				.stream()
+				.map(EntityDto::of)
+				.toList();
+
+			final var id = device.id();
+			final var name = device.name();
+			final var manufacturer = device.manufacturer();
+			final var model = device.model();
+
+			return new DeviceDto(id, name, manufacturer, model, entities);
+		}
+	}
 
 	/**
 	 * Entity in a snapshot.
@@ -92,10 +121,16 @@ public final class Messages {
 	 * @param id entity identifier
 	 * @param name human readable name
 	 * @param kind Home Assistant component, for example {@code switch}
+	 * @param writable whether Home Assistant may change the value
 	 * @param unit unit of measurement, omitted when absent
+	 * @param deviceClass Home Assistant device class, omitted when absent
+	 * @param stateClass Home Assistant state class, omitted when absent
 	 * @param min lowest accepted value of a number, omitted otherwise
 	 * @param max highest accepted value of a number, omitted otherwise
 	 * @param step step of a number, omitted otherwise
+	 * @param every period of a sampling sensor method or a sampling entity, for example
+	 *            {@code 30s}, omitted otherwise
+	 * @param computed whether the framework calculates the value from other entities
 	 * @param value current value
 	 * @param overridden whether the value is overridden
 	 */
@@ -104,12 +139,253 @@ public final class Messages {
 		@JsonProperty("id") String id,
 		@JsonProperty("name") String name,
 		@JsonProperty("kind") String kind,
+		@JsonProperty("writable") boolean writable,
 		@JsonProperty("unit") String unit,
+		@JsonProperty("device_class") String deviceClass,
+		@JsonProperty("state_class") String stateClass,
 		@JsonProperty("min") Double min,
 		@JsonProperty("max") Double max,
 		@JsonProperty("step") Double step,
+		@JsonProperty("every") String every,
+		@JsonProperty("computed") boolean computed,
 		@JsonProperty("value") Object value,
-		@JsonProperty("overridden") boolean overridden) {}
+		@JsonProperty("overridden") boolean overridden) {
+
+		/**
+		 * Makes the message part of an entity from its view.
+		 *
+		 * @param entity the entity view
+		 * @return Entity in a snapshot
+		 */
+		public static EntityDto of(final EntityView entity) {
+
+			final var id = entity.id();
+			final var name = entity.name();
+			final var kind = entity.kind();
+			final var writable = entity.writable();
+			final var unit = entity.unit();
+			final var deviceClass = entity.deviceClass();
+			final var stateClass = entity.stateClass();
+			final var min = entity.min();
+			final var max = entity.max();
+			final var step = entity.step();
+			final var every = entity.every();
+			final var computed = entity.computed();
+			final var value = entity.value();
+			final var overridden = entity.overridden();
+
+			return new Builder()
+				.id(id)
+				.name(name)
+				.kind(kind)
+				.writable(writable)
+				.unit(unit)
+				.deviceClass(deviceClass)
+				.stateClass(stateClass)
+				.min(min)
+				.max(max)
+				.step(step)
+				.every(every)
+				.computed(computed)
+				.value(value)
+				.overridden(overridden)
+				.build();
+		}
+
+		/**
+		 * Builder of {@link EntityDto}. Unset attributes stay {@code null} or {@code false}.
+		 */
+		public static final class Builder {
+
+			private String id;
+			private String name;
+			private String kind;
+			private boolean writable;
+			private String unit;
+			private String deviceClass;
+			private String stateClass;
+			private Double min;
+			private Double max;
+			private Double step;
+			private String every;
+			private boolean computed;
+			private Object value;
+			private boolean overridden;
+
+			private Builder() {
+				// Created only by EntityDto.of(EntityView).
+			}
+
+			/**
+			 * Sets the entity identifier.
+			 *
+			 * @param id the entity identifier
+			 * @return This builder
+			 */
+			public Builder id(final String id) {
+				this.id = id;
+				return this;
+			}
+
+			/**
+			 * Sets the human readable name.
+			 *
+			 * @param name the human readable name
+			 * @return This builder
+			 */
+			public Builder name(final String name) {
+				this.name = name;
+				return this;
+			}
+
+			/**
+			 * Sets the Home Assistant component.
+			 *
+			 * @param kind the Home Assistant component, for example {@code switch}
+			 * @return This builder
+			 */
+			public Builder kind(final String kind) {
+				this.kind = kind;
+				return this;
+			}
+
+			/**
+			 * Sets whether Home Assistant may change the value.
+			 *
+			 * @param writable true when Home Assistant may change the value
+			 * @return This builder
+			 */
+			public Builder writable(final boolean writable) {
+				this.writable = writable;
+				return this;
+			}
+
+			/**
+			 * Sets the unit of measurement.
+			 *
+			 * @param unit the unit of measurement, may be {@code null}
+			 * @return This builder
+			 */
+			public Builder unit(final String unit) {
+				this.unit = unit;
+				return this;
+			}
+
+			/**
+			 * Sets the Home Assistant device class.
+			 *
+			 * @param deviceClass the Home Assistant device class, may be {@code null}
+			 * @return This builder
+			 */
+			public Builder deviceClass(final String deviceClass) {
+				this.deviceClass = deviceClass;
+				return this;
+			}
+
+			/**
+			 * Sets the Home Assistant state class.
+			 *
+			 * @param stateClass the Home Assistant state class, may be {@code null}
+			 * @return This builder
+			 */
+			public Builder stateClass(final String stateClass) {
+				this.stateClass = stateClass;
+				return this;
+			}
+
+			/**
+			 * Sets the lowest accepted value of a number.
+			 *
+			 * @param min the lowest accepted value, may be {@code null}
+			 * @return This builder
+			 */
+			public Builder min(final Double min) {
+				this.min = min;
+				return this;
+			}
+
+			/**
+			 * Sets the highest accepted value of a number.
+			 *
+			 * @param max the highest accepted value, may be {@code null}
+			 * @return This builder
+			 */
+			public Builder max(final Double max) {
+				this.max = max;
+				return this;
+			}
+
+			/**
+			 * Sets the step of a number.
+			 *
+			 * @param step the step of a number, may be {@code null}
+			 * @return This builder
+			 */
+			public Builder step(final Double step) {
+				this.step = step;
+				return this;
+			}
+
+			/**
+			 * Sets the formatted sampling period.
+			 *
+			 * @param every the sampling period, for example {@code 30s}, may be {@code null}
+			 * @return This builder
+			 */
+			public Builder every(final String every) {
+				this.every = every;
+				return this;
+			}
+
+			/**
+			 * Sets whether the framework calculates the value from other entities.
+			 *
+			 * @param computed true for a computed sensor
+			 * @return This builder
+			 */
+			public Builder computed(final boolean computed) {
+				this.computed = computed;
+				return this;
+			}
+
+			/**
+			 * Sets the current value.
+			 *
+			 * @param value the current value, may be {@code null}
+			 * @return This builder
+			 */
+			public Builder value(final Object value) {
+				this.value = value;
+				return this;
+			}
+
+			/**
+			 * Sets whether the value is overridden.
+			 *
+			 * @param overridden true for an overridden value
+			 * @return This builder
+			 */
+			public Builder overridden(final boolean overridden) {
+				this.overridden = overridden;
+				return this;
+			}
+
+			/**
+			 * Creates the message part.
+			 *
+			 * @return New entity in a snapshot
+			 */
+			public EntityDto build() {
+				return new EntityDto(
+					id, name, kind, writable,
+					unit, deviceClass, stateClass,
+					min, max, step,
+					every, computed,
+					value, overridden);
+			}
+		}
+
+	}
 
 	/**
 	 * Change of an entity value, sent to all browsers.

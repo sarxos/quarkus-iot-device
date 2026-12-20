@@ -122,6 +122,10 @@ class TransportsTest {
 				.isNotNull();
 			assertThat(snapshot).contains("\"type\":\"snapshot\"");
 			assertThat(snapshot).contains("\"id\":\"pump\"");
+			assertThat(snapshot).contains("\"writable\":true");
+			assertThat(snapshot).contains("\"every\":\"1s\"");
+			assertThat(snapshot).contains("\"device_class\":\"distance\"");
+			assertThat(snapshot).contains("\"manufacturer\":");
 
 			connection.sendTextAndAwait("{\"entity\":\"upper_level\",\"value\":\"70\"}");
 
