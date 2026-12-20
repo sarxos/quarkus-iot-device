@@ -24,7 +24,7 @@ import static com.github.sarxos.ha.api.StateClass.TOTAL_INCREASING;
  * @see SystemInfo
  */
 @HaDevice(
-	id = "system_monitor",
+	id = "jvm_sysmon",
 	name = "System Monitor",
 	manufacturer = "MOM S.A.",
 	model = "MOM-001-SYSMON")
