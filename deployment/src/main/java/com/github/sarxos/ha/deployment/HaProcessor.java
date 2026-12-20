@@ -454,6 +454,23 @@ class HaProcessor {
 	}
 
 	/**
+	 * Checks that every device identifier fits into MQTT topics and Home Assistant entity ids.
+	 *
+	 * @param phase the validation phase of ArC, taken only to run in that phase
+	 * @param devices the device classes
+	 * @return One error per device with an invalid identifier
+	 */
+	@BuildStep
+	List<ValidationErrorBuildItem> doValidateDeviceIds(
+		final ValidationPhaseBuildItem phase,
+		final List<DeviceClassBuildItem> devices) {
+
+		final var problems = DeviceRules.ids(devices);
+
+		return errors(problems);
+	}
+
+	/**
 	 * Checks that every entity field belongs to a device.
 	 *
 	 * @param phase the validation phase of ArC, taken only to run in that phase

@@ -5,6 +5,7 @@ import { connectionState } from 'connection-state';
 import { notifier } from 'notifier';
 import { columnBodyRenderer } from '@vaadin/grid/lit.js';
 import '@vaadin/grid';
+import '@vaadin/button';
 import '@vaadin/icon';
 import '@vaadin/checkbox';
 import '@vaadin/number-field';
@@ -160,6 +161,25 @@ export class QwcHaDevices extends LitElement {
 			gap: 6px;
 			height: var(--lumo-size-s);
 		}
+		.card-yaml {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+			padding: 8px 16px;
+			border-bottom: 1px solid var(--lumo-contrast-10pct);
+		}
+		.card-yaml vaadin-button {
+			align-self: flex-start;
+		}
+		.card-yaml textarea {
+			font-family: var(--lumo-font-family-monospace, monospace);
+			font-size: var(--lumo-font-size-s);
+			color: var(--lumo-body-text-color);
+			background: var(--lumo-contrast-5pct);
+			border: 1px solid var(--lumo-contrast-20pct);
+			border-radius: var(--lumo-border-radius-m);
+			resize: vertical;
+		}
 		vaadin-number-field {
 			padding-top: 0;
 			padding-bottom: 0;
@@ -167,7 +187,8 @@ export class QwcHaDevices extends LitElement {
 	`;
 
 	static properties = {
-		_devices: { state: true }
+		_devices: { state: true },
+		_card: { state: true }
 	};
 
 	connectedCallback() {
@@ -215,8 +236,17 @@ export class QwcHaDevices extends LitElement {
 						<qui-ide-link fileName="${device.beanClass}"><code class="bean-class">${device.beanClass}</code></qui-ide-link>
 						<span class="separator"></span>
 						<span>${QwcHaDevices._count(device.entities.length)}</span>
+						<span class="separator"></span>
+						<vaadin-button
+							theme="tertiary small"
+							title="Copies a Home Assistant dashboard card with the entities of this device. Paste it in the card editor of a dashboard. An entity that Home Assistant registered before it got the entity id from discovery keeps its old entity id, so the card can miss it."
+							@click="${() => this._copyCard(device)}">
+							<vaadin-icon icon="font-awesome-solid:copy" slot="prefix"></vaadin-icon>
+							Copy card
+						</vaadin-button>
 					</div>
 				</div>
+				${this._renderCard(device)}
 				<vaadin-grid .items="${device.entities}" theme="row-stripes no-border" all-rows-visible>
 					<vaadin-grid-column header="Entity" flex-grow="2" ${columnBodyRenderer(this._renderEntity, [])}></vaadin-grid-column>
 					<vaadin-grid-column header="Kind" width="220px" flex-grow="0" ${columnBodyRenderer(this._renderKind, [])}></vaadin-grid-column>
@@ -224,6 +254,32 @@ export class QwcHaDevices extends LitElement {
 					<vaadin-grid-column header="Details" flex-grow="2" ${columnBodyRenderer(this._renderDetails, [])}></vaadin-grid-column>
 					<vaadin-grid-column header="Last change by" width="150px" flex-grow="0" ${columnBodyRenderer(this._renderSource, [])}></vaadin-grid-column>
 				</vaadin-grid>
+			</div>`;
+	}
+
+	/**
+	 * Shows the card of the device when the browser does not let the page write to the clipboard,
+	 * for example when Dev UI is opened over plain HTTP from another machine. The text is selected,
+	 * so the user copies it with one shortcut.
+	 */
+	_renderCard(device) {
+
+		if (this._card?.device !== device.id) {
+			return '';
+		}
+
+		// The card ends with a new line, which would add one empty row.
+
+		const lines = this._card.yaml
+			.trimEnd()
+			.split('\n')
+			.length;
+
+		return html`
+			<div class="card-yaml">
+				<span class="dim">The browser does not allow copying. Copy the card from here and paste it in a dashboard of Home Assistant.</span>
+				<textarea readonly rows="${lines}" .value="${this._card.yaml}" @focus="${event => event.target.select()}"></textarea>
+				<vaadin-button theme="tertiary small" @click="${() => { this._card = null; }}">Close</vaadin-button>
 			</div>`;
 	}
 
@@ -316,6 +372,55 @@ export class QwcHaDevices extends LitElement {
 
 	_renderSource(entity) {
 		return html`<span class="dim">${entity.source ?? ''}</span>`;
+	}
+
+	/**
+	 * Copies the YAML of a Home Assistant dashboard card for the device to the clipboard. The
+	 * server makes the card from the model, so the card has every entity of the device.
+	 */
+	_copyCard(device) {
+		this.jsonRpc
+			.getLovelaceCard({ device: device.id })
+			.then(response => QwcHaDevices._writeToClipboard(response.result)
+				.then(() => {
+					this._card = null;
+					notifier.showSuccessMessage(`Card of ${device.name} copied, paste it in a dashboard of Home Assistant`);
+				})
+				.catch(() => this._showCard(device, response.result)))
+			.catch(error => notifier.showErrorMessage(`Cannot get the card: ${QwcHaDevices._reason(error)}`));
+	}
+
+	/**
+	 * Writes text to the clipboard. Outside a secure context, for example over plain HTTP from
+	 * another machine, the browser has no clipboard object at all. Then the returned promise is
+	 * rejected, the same as when the browser refuses to write.
+	 */
+	static _writeToClipboard(text) {
+
+		if (!navigator.clipboard) {
+			return Promise.reject(new Error('The browser has no clipboard in this context'));
+		}
+
+		return navigator.clipboard.writeText(text);
+	}
+
+	/**
+	 * Gives the text of a failed call. The JSON-RPC client of Dev UI rejects with the whole
+	 * response, so the text is in the error member of the response.
+	 */
+	static _reason(error) {
+		return error?.error?.message ?? error?.message ?? error;
+	}
+
+	/**
+	 * Shows the card text under the device header and selects it, when the clipboard is not
+	 * available.
+	 */
+	_showCard(device, yaml) {
+		this._card = { device: device.id, yaml: yaml };
+		this.updateComplete.then(() => this.renderRoot
+			.querySelector('.card-yaml textarea')
+			?.focus());
 	}
 
 	/**

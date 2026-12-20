@@ -22,7 +22,8 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The Dev UI card gets devices and entities with their current values over JSON-RPC, and it changes
- * values with commands validated like commands from Home Assistant.
+ * values with commands validated like commands from Home Assistant. It also gets a Home Assistant
+ * dashboard card for each device.
  */
 class DevUiTest extends DevUIJsonRPCTest {
 
@@ -107,6 +108,21 @@ class DevUiTest extends DevUIJsonRPCTest {
 		assertThat(result.get("accepted").asBoolean()).isFalse();
 		assertThat(result.get("reason").asString()).contains("outside range");
 		assertThat(target.get("value").asDouble()).isNotEqualTo(99.0);
+	}
+
+	@Test
+	void test_returnsLovelaceCardOfDevice() throws Exception {
+
+		final var params = Map.<String, Object> of("device", "heater");
+		final var card = executeJsonRPCMethod("getLovelaceCard", params)
+			.asString();
+
+		assertThat(card)
+			.startsWith("type: vertical-stack")
+			.contains("title: \"Heater\"")
+			.contains("- entity: switch.heater_enabled")
+			.contains("- entity: number.heater_target")
+			.contains("- entity: sensor.heater_power");
 	}
 
 	private JsonNode command(final String device, final String entity, final String value) throws Exception {

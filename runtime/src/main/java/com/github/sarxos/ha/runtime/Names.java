@@ -75,6 +75,21 @@ public final class Names {
 	}
 
 	/**
+	 * Returns the object identifier of an entity in Home Assistant, for example
+	 * {@code beczkochron_01_pump}. Discovery sends it as the unique identifier, and the entity
+	 * identifier is the component and this object identifier, for example
+	 * {@code switch.beczkochron_01_pump}. Both identifiers can have underscores, so two different
+	 * pairs can give the same object identifier. The build checks that this does not happen.
+	 *
+	 * @param deviceId the device identifier
+	 * @param entityId the entity identifier within the device
+	 * @return Object identifier in Home Assistant
+	 */
+	public static String objectId(final String deviceId, final String entityId) {
+		return deviceId + "_" + entityId;
+	}
+
+	/**
 	 * Converts an enum constant to its Home Assistant form, for example {@code TOTAL_INCREASING} to
 	 * {@code total_increasing}.
 	 *

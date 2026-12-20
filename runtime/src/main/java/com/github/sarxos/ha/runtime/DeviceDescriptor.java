@@ -19,4 +19,23 @@ public record DeviceDescriptor(
 	String name,
 	String manufacturer,
 	String model,
-	Class<?> beanClass) {}
+	Class<?> beanClass) {
+
+	/**
+	 * Returns the entity identifier that Home Assistant gives to an entity of this device, for
+	 * example {@code switch.beczkochron_01_pump}. Discovery sends it as a hint, so Home Assistant
+	 * does not make it from the names, which can change and collide. Home Assistant uses the hint
+	 * only when it registers the entity for the first time.
+	 *
+	 * @param component Home Assistant component, for example {@code switch}
+	 * @param entityId identifier of the entity in this device, for example {@code pump}
+	 * @return Entity identifier in Home Assistant
+	 * @see Names#objectId(String, String)
+	 */
+	public String homeAssistantId(final String component, final String entityId) {
+
+		final var objectId = Names.objectId(id, entityId);
+
+		return component + "." + objectId;
+	}
+}

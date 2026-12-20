@@ -71,6 +71,19 @@ public record EntityDescriptor(
 	}
 
 	/**
+	 * Returns the identifier of this entity in Home Assistant, for example
+	 * {@code switch.beczkochron_01_pump}.
+	 *
+	 * @return Entity identifier in Home Assistant
+	 * @see DeviceDescriptor#homeAssistantId(String, String)
+	 */
+	public String homeAssistantId() {
+		final var component = kind.component();
+
+		return device.homeAssistantId(component, id);
+	}
+
+	/**
 	 * Tells whether the framework samples this entity every period: it calls a sensor method, or
 	 * applies the {@code Sample} of a sampling entity to its source bean.
 	 *

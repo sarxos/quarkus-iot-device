@@ -65,6 +65,7 @@ class CommandRejectedTest {
 
 		assertThat(config.path("name").stringValue()).isEqualTo("Rejected command");
 		assertThat(config.path("unique_id").stringValue()).isEqualTo("gauge:rejected_command");
+		assertThat(config.path("default_entity_id").stringValue()).isEqualTo("event.gauge_rejected_command");
 		assertThat(config.path("state_topic").stringValue()).isEqualTo(EVENTS);
 		assertThat(config.path("event_types").get(0).stringValue()).isEqualTo("rejected");
 		assertThat(config.path("entity_category").stringValue()).isEqualTo("diagnostic");

@@ -2,35 +2,43 @@ package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isNumericEntity;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isSensorEntity;
+import static com.github.sarxos.ha.deployment.utils.IdUtils.isValidId;
+import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toMap;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.apache.commons.lang3.Range;
+import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
 import org.jboss.jandex.Type;
 
 import com.github.sarxos.ha.api.EntityAddress;
+import com.github.sarxos.ha.deployment.errors.AmbiguousEntityIdException;
 import com.github.sarxos.ha.deployment.errors.DuplicateEntityException;
 import com.github.sarxos.ha.deployment.errors.EntityTypeMismatchException;
 import com.github.sarxos.ha.deployment.errors.IncompatibleUnitException;
+import com.github.sarxos.ha.deployment.errors.InvalidEntityIdException;
 import com.github.sarxos.ha.deployment.errors.InvalidEntityMethodException;
 import com.github.sarxos.ha.deployment.errors.InvalidSamplingPeriodException;
 import com.github.sarxos.ha.deployment.errors.InvalidRangeException;
 import com.github.sarxos.ha.deployment.errors.ModelException;
+import com.github.sarxos.ha.runtime.Names;
 
 
 /**
  * Checks declarations of entities - value types, ranges of numbers, units and periods of sensors,
- * entity methods and unique identifiers within a device.
+ * entity methods, and identifiers that are unique within a device and fit into Home Assistant.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -54,10 +62,159 @@ final class EntityRules {
 			.flatMap(entity -> check(index, entity));
 		
 		final var duplicates = duplicates(entities).stream();
+		final var ids = ids(entities).stream();
+		final var ambiguous = ambiguous(entities).stream();
+		final var identifiers = Stream
+			.of(duplicates, ids, ambiguous)
+			.flatMap(identity());
 
 		return Stream
-			.concat(declarations, duplicates)
+			.concat(declarations, identifiers)
 			.toList();
+	}
+
+	/**
+	 * Checks that every entity identifier is made of lower case letters, digits and single
+	 * underscores. The identifier comes from the field or method name in snake case, and it becomes
+	 * part of MQTT topics and of entity identifiers in Home Assistant. A field or method that two
+	 * devices share, for example in a mixin, gives one error.
+	 *
+	 * @param entities the entities of all devices
+	 * @return One error per field or method with an invalid identifier
+	 */
+	private static List<ModelException> ids(final List<EntityBuildItem> entities) {
+		return entities
+			.stream()
+			.filter(EntityRules::hasInvalidId)
+			.collect(toMap(EntityBuildItem::target, EntityBuildItem::id, EntityRules::first, LinkedHashMap::new))
+			.entrySet()
+			.stream()
+			.<ModelException> map(EntityRules::invalidId)
+			.toList();
+	}
+
+	/**
+	 * Checks that no two entities of different devices get the same identifier in Home Assistant.
+	 * Home Assistant joins the device identifier and the entity identifier with an underscore, so
+	 * device {@code tank} with entity {@code level_max} and device {@code tank_level} with entity
+	 * {@code max} both give {@code tank_level_max}. Two entities of one device with the same
+	 * identifier are duplicates, which {@link #duplicates(List)} reports.
+	 *
+	 * @param entities the entities of all devices
+	 * @return One error per shared identifier
+	 */
+	private static List<ModelException> ambiguous(final List<EntityBuildItem> entities) {
+		return entities
+			.stream()
+			.collect(groupingBy(EntityRules::objectId, LinkedHashMap::new, toList()))
+			.entrySet()
+			.stream()
+			.filter(EntityRules::isAmbiguous)
+			.<ModelException> map(EntityRules::ambiguity)
+			.toList();
+	}
+
+	/**
+	 * Returns the identifier of the entity in Home Assistant, without the component.
+	 *
+	 * @param entity the entity
+	 * @return Object identifier, for example {@code tank_level_max}
+	 */
+	private static String objectId(final EntityBuildItem entity) {
+
+		final var device = entity.device();
+		final var deviceId = device.id();
+		final var entityId = entity.id();
+
+		return Names.objectId(deviceId, entityId);
+	}
+
+	/**
+	 * Tells whether entities of more than one device share the identifier.
+	 *
+	 * @param group the shared identifier and the entities that have it
+	 * @return True when the entities belong to more than one device
+	 */
+	private static boolean isAmbiguous(final Map.Entry<String, List<EntityBuildItem>> group) {
+
+		final var devices = group
+			.getValue()
+			.stream()
+			.map(EntityBuildItem::device)
+			.map(DeviceClassBuildItem::id)
+			.distinct()
+			.count();
+
+		return devices > 1;
+	}
+
+	/**
+	 * Makes the error for entities of different devices that share an identifier.
+	 *
+	 * @param group the shared identifier and the entities that have it
+	 * @return Error that names every entity
+	 */
+	private static AmbiguousEntityIdException ambiguity(final Map.Entry<String, List<EntityBuildItem>> group) {
+
+		final var objectId = group.getKey();
+		final var entities = group
+			.getValue()
+			.stream()
+			.collect(toMap(EntityRules::address, EntityBuildItem::target, EntityRules::firstMember, LinkedHashMap::new));
+
+		return new AmbiguousEntityIdException(objectId, entities);
+	}
+
+	/**
+	 * Keeps the first of two members of the same entity. An entity of one device has two members
+	 * only when it is a duplicate, which another rule reports.
+	 *
+	 * @param first the member found first
+	 * @param second the member found later
+	 * @return The first member
+	 */
+	private static AnnotationTarget firstMember(final AnnotationTarget first, final AnnotationTarget second) {
+		return first;
+	}
+
+	/**
+	 * Tells whether the entity identifier does not fit into topics and entity identifiers.
+	 *
+	 * @param entity the entity
+	 * @return True when the identifier is invalid
+	 */
+	private static boolean hasInvalidId(final EntityBuildItem entity) {
+
+		final var id = entity.id();
+		final var valid = isValidId(id);
+
+		return !valid;
+	}
+
+	/**
+	 * Keeps the first of two identifiers of the same field or method. Both are equal, because the
+	 * identifier comes from the member name.
+	 *
+	 * @param first the identifier found first
+	 * @param second the identifier found later
+	 * @return The first identifier
+	 */
+	private static String first(final String first, final String second) {
+		return first;
+	}
+
+	/**
+	 * Makes the error for a field or method with an invalid identifier.
+	 *
+	 * @param invalid the field or method, and its identifier
+	 * @return Error that names the member and suggests a valid identifier
+	 */
+	private static InvalidEntityIdException invalidId(final Map.Entry<AnnotationTarget, String> invalid) {
+
+		final var member = invalid.getKey();
+		final var id = invalid.getValue();
+
+		return new InvalidEntityIdException(member, id);
 	}
 
 	private static Stream<ModelException> check(final IndexView index, final EntityBuildItem entity) {

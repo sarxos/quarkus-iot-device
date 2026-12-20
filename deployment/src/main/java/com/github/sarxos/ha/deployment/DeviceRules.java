@@ -1,7 +1,9 @@
 package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.HaDotNames.ENTITY_ANNOTATIONS;
+import static com.github.sarxos.ha.deployment.utils.IdUtils.isValidId;
 import static java.util.stream.Collectors.toSet;
+import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import static org.jboss.jandex.AnnotationTarget.Kind.FIELD;
 import static org.jboss.jandex.AnnotationTarget.Kind.METHOD;
 
@@ -18,18 +20,93 @@ import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
 
 import com.github.sarxos.ha.deployment.errors.DeviceMissingException;
+import com.github.sarxos.ha.deployment.errors.InvalidDeviceIdException;
 import com.github.sarxos.ha.deployment.errors.ModelException;
 
 
 /**
- * Checks that every entity field and every entity method belongs to a device.
+ * Checks devices - every entity field and every entity method belongs to a device, and every
+ * device has an identifier that fits into MQTT topics and Home Assistant entity identifiers.
  *
  * @author Bartosz Firyn (sarxos)
  */
 final class DeviceRules {
 
+	/**
+	 * Attribute of {@code @HaDevice} with the declared device identifier.
+	 */
+	private static final String ID = "id";
+
 	private DeviceRules() {
 		// Utility.
+	}
+
+	/**
+	 * Checks that every device identifier is made of lower case letters, digits and single
+	 * underscores. The identifier becomes part of MQTT topics and of entity identifiers in Home
+	 * Assistant, which keeps only these characters. The rule covers also the identifier made from
+	 * the class name, because a class name can have letters such as {@code ż}.
+	 *
+	 * @param devices the device classes
+	 * @return One error per device with an invalid identifier
+	 */
+	static List<ModelException> ids(final List<DeviceClassBuildItem> devices) {
+		return devices
+			.stream()
+			.filter(DeviceRules::hasInvalidId)
+			.map(DeviceRules::invalidId)
+			.toList();
+	}
+
+	/**
+	 * Tells whether the device identifier does not fit into topics and entity identifiers.
+	 *
+	 * @param device the device class
+	 * @return True when the identifier is invalid
+	 */
+	private static boolean hasInvalidId(final DeviceClassBuildItem device) {
+
+		final var id = device.id();
+		final var valid = isValidId(id);
+
+		return !valid;
+	}
+
+	/**
+	 * Makes the error for a device with an invalid identifier.
+	 *
+	 * @param device the device class
+	 * @return Error that names the device and suggests a valid identifier
+	 */
+	private static ModelException invalidId(final DeviceClassBuildItem device) {
+
+		final var type = device.type();
+		final var id = device.id();
+		final var declared = isDeclaredId(device);
+
+		return new InvalidDeviceIdException(type, id, declared);
+	}
+
+	/**
+	 * Tells whether the device identifier is set in {@code @HaDevice(id)}, or made from the class
+	 * name.
+	 *
+	 * @param device the device class
+	 * @return True when {@code @HaDevice(id)} is set
+	 */
+	private static boolean isDeclaredId(final DeviceClassBuildItem device) {
+
+		final var value = device
+			.annotation()
+			.value(ID);
+
+		if (value == null) {
+			return false;
+		}
+
+		final var declared = value.asString();
+
+		return isNotBlank(declared);
 	}
 
 	/**

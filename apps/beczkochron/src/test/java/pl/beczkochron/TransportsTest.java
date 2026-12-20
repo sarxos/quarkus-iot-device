@@ -59,6 +59,8 @@ class TransportsTest {
 
 		assertThat(pump).contains("\"command_topic\":\"home/beczkochron_01/pump/set\"");
 		assertThat(pump).contains("\"availability_topic\":\"home/beczkochron/availability\"");
+		assertThat(pump).contains("\"unique_id\":\"beczkochron_01_pump\"");
+		assertThat(pump).contains("\"default_entity_id\":\"switch.beczkochron_01_pump\"");
 
 		final var level = published("homeassistant/sensor/beczkochron_01/liquid_level/config");
 
@@ -68,11 +70,13 @@ class TransportsTest {
 		final var tripped = published("homeassistant/binary_sensor/beczkochron_01/pump_tripped/config");
 
 		assertThat(tripped).contains("\"device_class\":\"problem\"");
+		assertThat(tripped).contains("\"default_entity_id\":\"binary_sensor.beczkochron_01_pump_tripped\"");
 
 		final var upper = published("homeassistant/number/beczkochron_01/upper_level/config");
 
 		assertThat(upper).contains("\"min\":0.0");
 		assertThat(upper).contains("\"max\":200.0");
+		assertThat(upper).contains("\"default_entity_id\":\"number.beczkochron_01_upper_level\"");
 
 		await()
 			.atMost(ofSeconds(5))

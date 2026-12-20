@@ -85,6 +85,7 @@ class ComputedSensorTest {
 
 		assertThat(config).contains("\"unit_of_measurement\":\"L\"");
 		assertThat(config).contains("\"device_class\":\"volume\"");
+		assertThat(config).contains("\"default_entity_id\":\"sensor.tank_volume\"");
 	}
 
 	private List<String> sent(final String topic) {

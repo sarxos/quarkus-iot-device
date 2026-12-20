@@ -2,6 +2,7 @@ package com.github.sarxos.ha.dev;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.function.Predicate;
 
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
@@ -9,9 +10,11 @@ import com.github.sarxos.ha.dev.DevUiMessages.ChangeDto;
 import com.github.sarxos.ha.dev.DevUiMessages.CommandResultDto;
 import com.github.sarxos.ha.dev.DevUiMessages.DeviceDto;
 import com.github.sarxos.ha.dev.DevUiMessages.EntityDto;
+import com.github.sarxos.ha.projection.LovelaceCard;
 import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.runtime.DeviceDescriptor;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
+import com.github.sarxos.ha.runtime.EntityDescriptor;
 import com.github.sarxos.ha.runtime.EntityState;
 
 import io.quarkus.runtime.annotations.JsonRpcDescription;
@@ -80,6 +83,32 @@ public class HaJsonRpcService {
 			.stream()
 			.map(this::view)
 			.toList();
+	}
+
+	/**
+	 * Returns the YAML of a Home Assistant dashboard card with the entities of one device.
+	 *
+	 * @param device device identifier
+	 * @return YAML of the card
+	 * @throws IllegalArgumentException when no device has the identifier
+	 */
+	@JsonRpcDescription("Returns the YAML of a Home Assistant dashboard card with the entities of a device")
+	public String getLovelaceCard(@JsonRpcDescription("Device identifier") final String device) {
+
+		final var descriptor = registry
+			.devices()
+			.stream()
+			.filter(deviceWithSameIdAs(device))
+			.findFirst()
+			.orElseThrow(() -> new IllegalArgumentException("No device has id " + device));
+
+		final var entities = registry
+			.entities(device)
+			.stream()
+			.<EntityDescriptor> map(EntityState::descriptor)
+			.toList();
+
+		return LovelaceCard.yaml(descriptor, entities);
 	}
 
 	/**
@@ -152,6 +181,18 @@ public class HaJsonRpcService {
 			device.model(),
 			beanClass,
 			entities);
+	}
+
+	/**
+	 * Makes a predicate that finds a device by its identifier.
+	 *
+	 * @param id the device identifier
+	 * @return Predicate that is true for the device with this identifier
+	 */
+	private static Predicate<DeviceDescriptor> deviceWithSameIdAs(final String id) {
+		return candidate -> candidate
+			.id()
+			.equals(id);
 	}
 
 	private boolean isOverridden(final EntityAddress address) {

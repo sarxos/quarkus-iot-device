@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.mqtt;
 
+import static com.github.sarxos.ha.runtime.Names.objectId;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import java.util.LinkedHashMap;
@@ -20,6 +21,11 @@ final class Discovery {
 	private static final String ON = "ON";
 	private static final String OFF = "OFF";
 
+	/**
+	 * Home Assistant component of event entities.
+	 */
+	private static final String EVENT = "event";
+
 	private Discovery() {
 		// I am utility dude.
 	}
@@ -36,9 +42,11 @@ final class Discovery {
 		final var device = entity.device();
 		final var address = entity.address();
 		final var payload = new LinkedHashMap<String, Object>();
+		final var uniqueId = objectId(device.id(), entity.id());
 
 		payload.put("name", entity.name());
-		payload.put("unique_id", device.id() + "_" + entity.id());
+		payload.put("unique_id", uniqueId);
+		payload.put("default_entity_id", entity.homeAssistantId());
 		payload.put("device", device(device));
 		payload.put("availability_topic", topics.availability());
 		payload.put("state_topic", topics.state(address));
@@ -76,6 +84,7 @@ final class Discovery {
 
 		payload.put("name", name);
 		payload.put("unique_id", device.id() + ":" + eventId);
+		payload.put("default_entity_id", device.homeAssistantId(EVENT, eventId));
 		payload.put("device", device(device));
 		payload.put("availability_topic", topics.availability());
 		payload.put("state_topic", topics.event(device.id(), eventId));
