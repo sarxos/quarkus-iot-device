@@ -40,4 +40,14 @@ public @interface BinarySensor {
 	 */
 	@Nonbinding
 	BinarySensorDeviceClass deviceClass() default BinarySensorDeviceClass.NONE;
+
+	/**
+	 * How often the framework samples the field, for example {@code 1s} or {@code 5m}. The format
+	 * is the same as in {@link Sensor#every()}. Only for a field whose initial value is
+	 * {@link Sample#of(java.util.function.Function)}.
+	 *
+	 * @return Period between samples, empty for a field the device sets
+	 */
+	@Nonbinding
+	String every() default "";
 }

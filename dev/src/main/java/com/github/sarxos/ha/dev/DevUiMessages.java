@@ -52,7 +52,8 @@ public final class DevUiMessages {
 	 * @param min lowest accepted value of a number, {@code null} otherwise
 	 * @param max highest accepted value of a number, {@code null} otherwise
 	 * @param step step of a number, {@code null} otherwise
-	 * @param every period of a sampling sensor, {@code null} for a field and a computed sensor
+	 * @param every period of a sampling sensor method or a sampling entity, {@code null} for a field
+	 *            the device sets and a computed sensor
 	 * @param computed whether the framework calculates the value from other entities
 	 * @param value current value, {@code null} when there is no value yet
 	 * @param overridden whether the value is overridden

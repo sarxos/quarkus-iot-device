@@ -78,6 +78,15 @@ final class EntityDescriptors {
 			case NUMERIC -> numeric(builder, attributes);
 		}
 
+		// A field with a period is a sampling entity, its initial value is Sample.of(...). A wrong
+		// period, or a period without a sample, is left out here. The validation steps report it.
+
+		if (entity.isField()) {
+			SamplingPeriods
+				.parse(attributes.every())
+				.ifPresent(builder::every);
+		}
+
 		return builder.build();
 	}
 

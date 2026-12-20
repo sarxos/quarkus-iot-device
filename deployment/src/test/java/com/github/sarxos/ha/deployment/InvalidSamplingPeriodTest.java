@@ -7,7 +7,6 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Sensor;
-import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.deployment.errors.InvalidSamplingPeriodException;
 
 import io.quarkus.test.QuarkusExtensionTest;
@@ -26,8 +25,7 @@ class InvalidSamplingPeriodTest {
 		.assertException(ModelErrors.expectAll(
 			InvalidSamplingPeriodException.class,
 			"Probe#garbled() has every = \"soon\", which is not a positive period",
-			"Probe#negative() has every = \"-5s\", which is not a positive period",
-			"Probe#level has every = \"60s\", but the framework calls only sensor methods"));
+			"Probe#negative() has every = \"-5s\", which is not a positive period"));
 
 	@Test
 	void test_failsBuild() {
@@ -36,11 +34,6 @@ class InvalidSamplingPeriodTest {
 
 	@HaDevice(name = "Probe")
 	static class Probe {
-
-		@Sensor(
-			name = "Level",
-			every = "60s")
-		State<Double> level;
 
 		@Sensor(name = "Computed")
 		long computed() {

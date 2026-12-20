@@ -30,8 +30,8 @@ import com.github.sarxos.ha.api.StateClass;
  * @param step step of the Home Assistant editor, for numbers
  * @param mode mode of the Home Assistant editor, for numbers
  * @param initial initial value declared in the annotation, for numbers
- * @param every period between calls of a sensor method, {@code null} for a field and a computed
- *            sensor
+ * @param every period between samples of a sampling sensor method or a sampling entity,
+ *            {@code null} for a field the device sets and a computed sensor
  * @param computed true for a sensor method without a period, which the framework calculates from
  *            other entities
  */
@@ -71,9 +71,11 @@ public record EntityDescriptor(
 	}
 
 	/**
-	 * Tells whether the framework calls a method every period to get the value of this entity.
+	 * Tells whether the framework samples this entity every period: it calls a sensor method, or
+	 * applies the {@code Sample} of a sampling entity to its source bean.
 	 *
-	 * @return True for a sensor method with a period, false for a field and a computed sensor
+	 * @return True for a sampling sensor method and a sampling entity, false for a field the device
+	 *         sets and a computed sensor
 	 */
 	public boolean isSampling() {
 		return every != null;
@@ -83,6 +85,7 @@ public record EntityDescriptor(
 	 * Tells whether the framework calculates the value of this entity from other entities.
 	 *
 	 * @return True for a sensor method without a period, false for a field and a sampling sensor
+	 *         method
 	 */
 	public boolean isComputed() {
 		return computed;

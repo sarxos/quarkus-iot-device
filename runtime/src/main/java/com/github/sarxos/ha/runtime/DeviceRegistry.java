@@ -671,9 +671,12 @@ public class DeviceRegistry {
 		try {
 			violations = validateDevicesOf(values.keySet());
 		} catch (final RuntimeException e) {
+
 			// The validation itself failed, so the values are not committed. They must not stay
 			// in the entities without a commit and without a Changed event.
+
 			oldValues.forEach(EntityState::assignRaw);
+
 			throw e;
 		}
 

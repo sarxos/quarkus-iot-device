@@ -44,8 +44,9 @@ public class Greenhouse {
 }
 ```
 
-Compare it with the thermostat of example 3. There, `TemperatureSampler` observes every tick, reads
-the thermometer and sets a `State<Double>` field. Here the method does the same work in one place:
+Compare it with the thermostat of example 3. There, the field declares its source,
+`State<Double> temperature = Sample.of(Thermometer::read)`, and the framework sets it every period.
+Here a method does the same work, a sampling sensor method:
 
 - `@Sensor` on a method makes the method an entity, a sampling sensor. The method name gives the
   identifier, so `airTemperature()` becomes `air_temperature`.

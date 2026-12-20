@@ -2,15 +2,15 @@
 
 Package `com.github.sarxos.ha.examples.monitor`.
 
-The smallest useful device: two read-only sensors, uptime and free memory, updated by the
-application. It shows how a device is declared and how values reach Home Assistant.
+The smallest useful device: two read-only sensors, uptime and free memory, which the framework
+reads from a bean. It shows how a device is declared and how values reach Home Assistant.
 
 ## What you will learn
 
 - how a Java class becomes a Home Assistant device,
 - how a field becomes a sensor, and how its annotation decides what Home Assistant displays,
-- how periodic work runs on ticks instead of timers,
-- how to do slow work only every few ticks,
+- how a sensor takes its values from a bean, every period (sampling entity),
+- how ticks drive the sampling instead of timers,
 - how a test moves time.
 
 ## The device
@@ -30,15 +30,17 @@ public class SystemMonitor {
 		name = "Uptime",
 		unit = "s",
 		deviceClass = DURATION,
-		stateClass = TOTAL_INCREASING)
-	State<Long> uptime;
+		stateClass = TOTAL_INCREASING,
+		every = "1s")
+	State<Long> uptime = Sample.of(SystemInfo::uptime);
 
 	@Sensor(
 		name = "Free memory",
 		unit = "MiB",
 		deviceClass = DATA_SIZE,
-		stateClass = MEASUREMENT)
-	State<Long> freeMemory;
+		stateClass = MEASUREMENT,
+		every = "10s")
+	State<Long> freeMemory = Sample.of(SystemInfo::freeMemory);
 }
 ```
 
@@ -54,7 +56,8 @@ Line by line:
   discovery sent at start.
 - Each `State<T>` field with an entity annotation is one entity. The framework creates the `State`
   object, so the field is never `null`. There is no `@Inject`: the entity annotations are CDI
-  qualifiers, and Quarkus injects every field that has a qualifier.
+  qualifiers, and Quarkus injects every field that has a qualifier. A field with `Sample.of(...)`
+  is the exception: the framework puts the state into it at start, see below.
 - `@Sensor` makes a read-only entity. Home Assistant shows it, draws its history, and cannot change
   it.
 - `deviceClass` tells Home Assistant what the number means. `DURATION` lets it show `3 h 25 min`
@@ -63,54 +66,65 @@ Line by line:
   `TOTAL_INCREASING` is a counter that only grows and may drop to zero when it restarts, which is
   exactly what uptime does.
 - The field names give the entity identifiers: `uptime` and `free_memory`.
+- `every` and `Sample.of(...)` say where the values come from and how often. The next section
+  explains them.
 
-The device has no logic. It only says what exists.
+The device has no logic. It only says what exists and where the values come from.
 
-## The sampler
+## Where the values come from
 
-[`SystemSampler`](../src/main/java/com/github/sarxos/ha/examples/monitor/SystemSampler.java)
-writes the values:
+[`SystemInfo`](../src/main/java/com/github/sarxos/ha/examples/monitor/SystemInfo.java) is a plain
+bean that reads the running application:
 
 ```java
-void sample(@Observes final Tick tick) {
+@Singleton
+public class SystemInfo {
 
-	sampleUptime(tick);
+	@Inject
+	TimeService time;
 
-	if (tick.every(MEMORY_INTERVAL)) {
-		sampleFreeMemory();
+	private Instant startedAt;
+
+	@PostConstruct
+	void rememberStart() {
+		startedAt = time.now();
+	}
+
+	public long uptime() {
+		return Duration
+			.between(startedAt, time.now())
+			.toSeconds();
+	}
+
+	public long freeMemory() {
+		...
 	}
 }
 ```
 
-The framework fires a `Tick` event once per `ha.tick.period`, one second by default. Any bean can
-observe it. Observing ticks, instead of declaring `@Scheduled` methods, matters for one reason:
-tests fire ticks themselves, so they control time completely.
+Both sensors of the device are **sampling entities**. `Sample.of(SystemInfo::uptime)` says that
+the values come from the `uptime()` method of the `SystemInfo` bean. `every = "1s"` says how often.
+At start the framework puts a real `State` into the field. Then, every period, it takes the
+`SystemInfo` bean from CDI, calls the method and sets the result. No code of the application sets
+the sensors.
 
-Uptime changes every second, so it is written on every tick. It is computed from the time of the
-tick and the time of start, both from `TimeService`, never from `Instant.now()`:
+`SystemInfo::uptime` is a method reference without an object, so the device does not inject
+`SystemInfo`. The framework gives the object. In the next examples the same form reads hardware,
+and CDI decides whether it is a simulator or a real probe.
 
-```java
-@PostConstruct
-void rememberStart() {
-	startedAt = time.now();
-}
+Uptime is computed from `TimeService`, never from `Instant.now()`. Tests replace the clock, so the
+uptime in a test is exact.
 
-private void sampleUptime(final Tick tick) {
+The periods run on ticks. The framework fires a `Tick` event once per `ha.tick.period`, one second
+by default, and samples every entity whose period is due. Free memory does not need to be read every
+second, so `every = "10s"` reads it on every tenth tick. Every entity is also sampled on the first
+tick, so Home Assistant does not wait ten seconds for the first value. Ticks, instead of
+`@Scheduled` methods, matter for one reason: tests fire ticks themselves, so they control time
+completely.
 
-	final var uptime = Duration
-		.between(startedAt, tick.at())
-		.toSeconds();
-
-	device.uptime.set(uptime);
-}
-```
-
-Free memory does not need to be sampled every second. `tick.every(Duration.ofSeconds(10))` is true
-on every tenth tick, so the memory is read once every ten seconds.
-
-`device.uptime.set(uptime)` is all it takes to publish. The framework compares the new value with
-the old one, and when they differ it fires a `Changed` event. The MQTT transport observes that
-event and publishes the value. Setting the same value twice publishes nothing.
+Each sample is a plain `set` on the entity. The framework compares the new value with the old one,
+and when they differ it fires a `Changed` event. The MQTT transport observes that event and
+publishes the value. The same value twice publishes nothing.
 
 ## What Home Assistant receives
 
@@ -168,8 +182,9 @@ grows by exactly ten. Nothing sleeps, so the test takes milliseconds and never f
 ## Try it
 
 - Change `ha.tick.period` to `5s` and watch the uptime jump by five.
-- Add a third sensor, for example the number of threads from `Thread.activeCount()`, as a
-  `State<Integer>` field with `stateClass = MEASUREMENT`, and set it in `sample`. It appears in
-  Home Assistant after a restart, without any other change.
+- Add a third sensor, for example the number of threads. Add a method `int threads()` to
+  `SystemInfo` that returns `Thread.activeCount()`, and a field
+  `State<Integer> threads = Sample.of(SystemInfo::threads)` with `stateClass = MEASUREMENT` and
+  `every = "5s"`. It appears in Home Assistant after a restart, without any other change.
 
 Next: [Example 2, Garden lamp](02-garden-lamp.md).

@@ -167,6 +167,18 @@ final class EntityAttributes {
 	 * @return Period, empty when not set
 	 */
 	String every() {
+
+		// Only sensors and binary sensors declare a period. Other entity annotations have no such
+		// attribute, so they never have a period.
+
+		final var declared = index
+			.getClassByName(annotation.name())
+			.method(EVERY);
+
+		if (declared == null) {
+			return "";
+		}
+
 		return stringValue(EVERY);
 	}
 

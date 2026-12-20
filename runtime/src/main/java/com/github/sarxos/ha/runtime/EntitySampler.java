@@ -1,0 +1,228 @@
+package com.github.sarxos.ha.runtime;
+
+import static com.github.sarxos.ha.runtime.SensorSampler.REGISTRATION_PRIORITY;
+
+import java.lang.reflect.Field;
+import java.time.Duration;
+import java.util.List;
+
+import com.github.sarxos.ha.api.Sample;
+import com.github.sarxos.ha.api.Tick;
+import com.github.sarxos.ha.api.TimeService;
+import com.github.sarxos.ha.runtime.SamplingEntities.SamplingEntity;
+
+import io.quarkus.arc.Arc;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.StartupEvent;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.spi.DefinitionException;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+
+
+/**
+ * Samples the sampling entities - entity fields whose initial value is a {@link Sample}.
+ * <p>
+ * At start it takes the sample out of each field, puts a real entity state into the field and
+ * registers the state. From then on the field holds the last sampled value, like any other entity
+ * field. On the first tick, and then every period of the field, it applies the sampler to the
+ * source bean and sets the result on the state.
+ * <p>
+ * The build does not inject these fields, so the device constructor leaves the sample in them.
+ *
+ * @author Bartosz Firyn (sarxos)
+ */
+@Singleton
+public class EntitySampler {
+
+	@Inject
+	SamplingEntities entities;
+
+	@Inject
+	DeviceModel model;
+
+	@Inject
+	DeviceRegistry registry;
+
+	@Inject
+	ChangeBus bus;
+
+	@Inject
+	TimeService time;
+
+	/**
+	 * Sampling entities with their states, set once at start.
+	 */
+	private volatile List<BoundEntity> bound = List.of();
+
+	/**
+	 * Replaces the samples in the device fields with entity states. It runs before the validation
+	 * at start, which needs every entity.
+	 *
+	 * @param event the startup event, used only to run at start
+	 */
+	void bind(@Observes @Priority(REGISTRATION_PRIORITY) final StartupEvent event) {
+		bound = entities
+			.entities()
+			.stream()
+			.map(this::bind)
+			.toList();
+	}
+
+	/**
+	 * Samples the entities that are due on this tick.
+	 *
+	 * @param tick the tick
+	 */
+	void sample(@Observes final Tick tick) {
+		bound
+			.stream()
+			.filter(entity -> isDue(entity, tick))
+			.forEach(EntitySampler::sample);
+	}
+
+	@SuppressWarnings("unchecked")
+	private BoundEntity bind(final SamplingEntity entity) {
+
+		final var address = entity.address();
+		final var descriptor = model.entity(address);
+		final var device = bean(entity.deviceClass());
+		final var source = bean(entity.sourceClass());
+		final var member = member(entity);
+		final var sample = (Sample<Object, Object>) read(member, device, entity);
+		final var initial = initialValue(descriptor);
+		final var state = new EntityState<Object>(descriptor, initial, registry, bus, time);
+		final var every = descriptor.every();
+
+		write(member, device, state);
+		registry.register(state);
+
+		return new BoundEntity(state, sample, source, every);
+	}
+
+	private static Object initialValue(final EntityDescriptor descriptor) {
+		return switch (descriptor.kind()) {
+			case BINARY_SENSOR -> Boolean.FALSE;
+			default -> null;
+		};
+	}
+
+	private static Object bean(final String className) {
+
+		final var type = load(className);
+		final var instance = Arc
+			.container()
+			.instance(type);
+
+		// The build checks that a bean of the source type exists. A missing bean here means that
+		// a build profile or a property removed it after the build.
+
+		if (!instance.isAvailable()) {
+			throw new DefinitionException("No bean of type " + className + " is available");
+		}
+
+		return instance.get();
+	}
+
+	private static Class<?> load(final String className) {
+
+		final var loader = Thread
+			.currentThread()
+			.getContextClassLoader();
+
+		try {
+			return Class.forName(className, false, loader);
+		} catch (final ClassNotFoundException e) {
+			throw new IllegalStateException("Class " + className + " of a sampling entity is missing", e);
+		}
+	}
+
+	private static Field member(final SamplingEntity entity) {
+
+		final var owner = load(entity.declaringClass());
+
+		try {
+			final var member = owner.getDeclaredField(entity.fieldName());
+			member.setAccessible(true);
+			return member;
+		} catch (final NoSuchFieldException e) {
+			throw new IllegalStateException("Field " + entity.fieldName() + " of " + owner + " is missing", e);
+		}
+	}
+
+	private static Object read(final Field member, final Object device, final SamplingEntity entity) {
+
+		final Object value;
+
+		try {
+			value = member.get(device);
+		} catch (final IllegalAccessException e) {
+			throw new IllegalStateException("Cannot read field " + member, e);
+		}
+
+		// The build found Sample.of in the constructor, but code that runs after the constructor,
+		// for example @PostConstruct, can put another value into the field.
+
+		if (value instanceof Sample<?, ?>) {
+			return value;
+		}
+
+		throw new DefinitionException("""
+			Field %s must hold the Sample given in its declaration, but it holds %s. \
+			Do not assign the field outside its declaration.""".formatted(member, value));
+	}
+
+	private static void write(final Field member, final Object device, final Object state) {
+		try {
+			member.set(device, state);
+		} catch (final IllegalAccessException e) {
+			throw new IllegalStateException("Cannot write field " + member, e);
+		}
+	}
+
+	private static boolean isDue(final BoundEntity entity, final Tick tick) {
+
+		final var first = tick.sequence() == 1;
+
+		if (first) {
+			return true;
+		}
+
+		return tick.every(entity.every());
+	}
+
+	private static void sample(final BoundEntity entity) {
+
+		final var state = entity.state();
+		final Object value;
+
+		// A failing source, for example a disconnected probe, must not stop the other entities of
+		// the tick. The entity keeps its last value.
+
+		try {
+			value = entity
+				.sample()
+				.sample(entity.source());
+		} catch (final Exception e) {
+			Log.warnf(e, "Sampling of %s failed, the value stays %s", state.address(), state.get());
+			return;
+		}
+
+		state.set(value);
+	}
+
+	/**
+	 * A sampling entity after start.
+	 *
+	 * @param state the entity state, which the field now holds
+	 * @param sample the sample taken out of the field
+	 * @param source the bean that gives the values
+	 * @param every the period between samples
+	 */
+	private record BoundEntity(
+		EntityState<Object> state,
+		Sample<Object, Object> sample,
+		Object source,
+		Duration every) {}
+}

@@ -68,10 +68,11 @@ public @interface Sensor {
 	/**
 	 * How often the framework calls a sensor method, for example {@code 60s}, {@code 5m} or
 	 * {@code PT1H}. The format is the same as in {@code @Scheduled(every = ...)}. The period is
-	 * rounded down to whole tick periods ({@code ha.tick.period}). Only for methods - a field must
-	 * not set it. A method without it is a computed sensor.
+	 * rounded down to whole tick periods ({@code ha.tick.period}). A method without it is a
+	 * computed sensor. A field may set it only when its initial value is
+	 * {@link Sample#of(java.util.function.Function)}, then the framework samples the field.
 	 *
-	 * @return Period between calls, empty for a field and a computed sensor
+	 * @return Period between samples, empty for a field the device sets and a computed sensor
 	 */
 	@Nonbinding
 	String every() default "";

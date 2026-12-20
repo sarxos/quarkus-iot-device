@@ -7,6 +7,7 @@ the valve closes at once, and nobody can open it again until the floor is dry.
 
 ## What you will learn
 
+- how to read hardware without a sampler class (sampling entity),
 - how to react to a sensor immediately, not on the next tick,
 - how to make a dangerous command impossible, not just unlikely,
 - why a switch starts OFF after a restart, and why that matters here,
@@ -19,8 +20,9 @@ the valve closes at once, and nobody can open it again until the floor is dry.
 ```java
 @BinarySensor(
 	name = "Leak",
-	deviceClass = MOISTURE)
-State<Boolean> leak;
+	deviceClass = MOISTURE,
+	every = "1s")
+State<Boolean> leak = Sample.of(MoistureProbe::isWet);
 
 @Switch(name = "Water supply")
 State<Boolean> waterSupply;
@@ -29,21 +31,37 @@ State<Boolean> waterSupply;
 The `MOISTURE` device class makes Home Assistant show the leak sensor as "Wet" or "Dry", with a
 water drop icon. The water supply is a switch: ON means the valve is open.
 
+## Reading the probe
+
+`leak` is a **sampling entity**. Its initial value says where the values come from, and `every`
+says how often. At start the framework replaces the sample with the real entity state. Every
+second it takes the `MoistureProbe` bean from CDI, calls `isWet()` and sets the result on `leak`.
+
+`MoistureProbe::isWet` is a method reference without an object. The framework gives the object, so
+CDI decides which probe it is. In this example it is
+[`MoistureProbeSim`](../src/main/java/com/github/sarxos/ha/examples/leak/MoistureProbeSim.java),
+which is always dry. A real probe with a higher priority, or with `@IfBuildProfile("prod")`, takes
+its place without a change in the device.
+
+The field holds the last sample, not a new reading. Rules, observers and tests all read the same
+value as Home Assistant, and a rule never reads the hardware itself.
+
+Mistakes stop the compiler or the build:
+
+| Mistake | Found by |
+|---|---|
+| `Sample.of(() -> Gpio.read())`, `Sample.of(probe::isWet)` | compiler, the sampler must take the bean |
+| `State<Double> leak = Sample.of(MoistureProbe::isWet)` | compiler, the types do not match |
+| `Sample.of(p -> true)`, a lambda without a parameter type | build, it does not say which bean |
+| `Sample.of(IS_WET)`, a function kept in a constant | build, it does not say which bean |
+| no bean implements `MoistureProbe`, or two do and CDI cannot choose | build |
+| `Sample.of(...)` without `every`, or `every` without `Sample.of(...)` | build |
+| `Sample.of(...)` on a `@Switch` or a `@Numeric` | build, each sample would overwrite a command |
+
 ## Reacting at once
 
-[`LeakController`](../src/main/java/com/github/sarxos/ha/examples/leak/LeakController.java) reads
-the probe on every tick:
-
-```java
-void sample(@Observes final Tick tick) {
-
-	final var wet = probe.isWet();
-
-	device.leak.set(wet);
-}
-```
-
-and closes the valve when the leak appears:
+[`LeakController`](../src/main/java/com/github/sarxos/ha/examples/leak/LeakController.java) closes
+the valve when the leak appears:
 
 ```java
 void onLeak(@Observes @Entity(LEAK) final Changed<Boolean> change) {
@@ -61,9 +79,9 @@ void onLeak(@Observes @Entity(LEAK) final Changed<Boolean> change) {
 }
 ```
 
-`device.leak.set(wet)` fires `Changed` synchronously. `onLeak` runs inside that call, so the valve
-is closed before `set` returns. There is no moment in which the application knows about the leak
-and the valve is still open.
+A new sample fires `Changed` synchronously. `onLeak` runs inside the sampling, so the valve is
+closed before the tick ends. There is no moment in which the application knows about the leak and
+the valve is still open.
 
 The valve does not open again when the leak is gone. A leak usually means something broke, and a
 person should look before the water flows again. Automating the way back is easy and almost always

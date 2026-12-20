@@ -191,8 +191,9 @@ public class HaJsonRpcService {
 	}
 
 	/**
-	 * Formats a period of a sampling sensor, for example {@code 30s} or {@code 5m}. Returns
-	 * {@code null} for a field, so the card leaves the cell empty.
+	 * Formats the period of a sampling sensor method or a sampling entity, for example {@code 30s}
+	 * or {@code 5m}. Returns {@code null} for an entity without a period, for example a field the
+	 * device sets, so the card leaves the cell empty.
 	 */
 	private static String every(final Duration every) {
 

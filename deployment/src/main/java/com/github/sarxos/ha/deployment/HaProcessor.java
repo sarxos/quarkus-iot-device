@@ -2,11 +2,13 @@ package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.HaDotNames.HA_DEVICE;
 import static io.quarkus.core.Phase.STATIC_INIT;
+import static java.util.stream.Collectors.toSet;
 
 import java.util.List;
 
 import com.github.sarxos.ha.deployment.errors.ModelException;
 import com.github.sarxos.ha.runtime.ComputedSensors;
+import com.github.sarxos.ha.runtime.SamplingEntities;
 import com.github.sarxos.ha.runtime.SamplingSensors;
 import com.github.sarxos.ha.runtime.DeviceModel;
 
@@ -292,6 +294,101 @@ class HaProcessor {
 	}
 
 	/**
+	 * Finds the sampling entities, the entity fields whose initial value is {@code Sample.of(...)}.
+	 * The initial value is not in the index, so the step reads the bytecode of the constructors.
+	 *
+	 * @param entities the entities of all devices
+	 * @return One build item per sampling entity
+	 */
+	@BuildStep
+	List<SamplingEntityBuildItem> doFindSamplingEntities(final List<EntityBuildItem> entities) {
+
+		final var loader = Thread
+			.currentThread()
+			.getContextClassLoader();
+		final var sampling = SamplingEntityScanner.scan(entities, loader);
+
+		return sampling;
+	}
+
+	/**
+	 * Hides entity annotations of sampling entities from ArC, so Quarkus does not inject them and the
+	 * fields keep their samples until the start.
+	 *
+	 * @param sampling the sampling entities
+	 * @return Transformation of sampling entities
+	 */
+	@BuildStep
+	AnnotationsTransformerBuildItem doHideSamplingEntitiesFromArc(final List<SamplingEntityBuildItem> sampling) {
+
+		final var transformation = SamplingEntityTransformation.create(sampling);
+
+		return new AnnotationsTransformerBuildItem(transformation);
+	}
+
+	/**
+	 * Keeps the source beans of sampling entities. Nothing injects them, the framework looks them up
+	 * by type at start.
+	 *
+	 * @param sampling the sampling entities
+	 * @return Unremovable source beans
+	 */
+	@BuildStep
+	UnremovableBeanBuildItem doRegisterUnremovableSources(final List<SamplingEntityBuildItem> sampling) {
+
+		final var sources = sampling
+			.stream()
+			.map(SamplingEntityBuildItem::source)
+			.collect(toSet());
+
+		return UnremovableBeanBuildItem.beanTypes(sources);
+	}
+
+	/**
+	 * Declares {@link SamplingEntities} as a synthetic singleton bean.
+	 *
+	 * @param sampling the sampling entities
+	 * @return Synthetic bean of the sampling entities
+	 */
+	@BuildStep
+	SyntheticBeanBuildItem doCreateSamplingEntitiesSyntheticBean(final List<SamplingEntityBuildItem> sampling) {
+		return SamplingEntitiesBean.create(sampling);
+	}
+
+	/**
+	 * Registers the classes that declare sampling entities for reflection of fields. The framework
+	 * reads the sample from the field and writes the entity state into it at start.
+	 *
+	 * @param sampling the sampling entities
+	 * @return Reflection registration of the declaring classes
+	 */
+	@BuildStep
+	List<ReflectiveClassBuildItem> doRegisterSamplingEntitiesForReflection(final List<SamplingEntityBuildItem> sampling) {
+
+		final var classes = sampling
+			.stream()
+			.map(field -> field
+				.field()
+				.declaringClass()
+				.name()
+				.toString())
+			.distinct()
+			.toArray(String[]::new);
+
+		if (classes.length == 0) {
+			return List.of();
+		}
+
+		final var item = ReflectiveClassBuildItem
+			.builder(classes)
+			.fields()
+			.reason("The framework replaces samples in sampling entities at start")
+			.build();
+
+		return List.of(item);
+	}
+
+	/**
 	 * Registers Jackson DTOs for reflection, so Jackson can read and write them in a native image
 	 * without a {@code reflect-config.json} file.
 	 *
@@ -329,6 +426,29 @@ class HaProcessor {
 
 		final var index = combined.getIndex();
 		final var problems = EntityRules.check(index, entities);
+
+		return errors(problems);
+	}
+
+	/**
+	 * Checks entity fields with a period and sampling entities.
+	 *
+	 * @param phase the validation phase of ArC, which gives the beans
+	 * @param combined the index of the application
+	 * @param entities the entities of all devices
+	 * @param sampled the sampling entities
+	 * @return One error per problem found
+	 */
+	@BuildStep
+	List<ValidationErrorBuildItem> doValidateSamplingEntities(
+		final ValidationPhaseBuildItem phase,
+		final CombinedIndexBuildItem combined,
+		final List<EntityBuildItem> entities,
+		final List<SamplingEntityBuildItem> sampled) {
+
+		final var index = combined.getIndex();
+		final var context = phase.getContext();
+		final var problems = SamplingEntityRules.check(index, entities, sampled, context);
 
 		return errors(problems);
 	}

@@ -6,10 +6,10 @@ them in order: every example builds on the ideas of the previous one.
 
 | # | Example | What it shows |
 |---|---------|---------------|
-| 1 | [System monitor](docs/01-system-monitor.md) | Declaring a device, read-only sensors, ticks, sampling at a slower rate |
+| 1 | [System monitor](docs/01-system-monitor.md) | Declaring a device, read-only sensors sampled from a bean (sampling entity), ticks, sampling at a slower rate |
 | 2 | [Garden lamp](docs/02-garden-lamp.md) | Switches and numbers controlled from Home Assistant, reacting to changes, hardware behind an interface, timers without timers |
 | 3 | [Thermostat](docs/03-thermostat.md) | All four entity kinds, logic as a pure function, rules spanning several entities |
-| 4 | [Leak guard](docs/04-leak-guard.md) | Safety interlocks: reacting at once and refusing dangerous commands |
+| 4 | [Leak guard](docs/04-leak-guard.md) | Hardware read by the framework (sampling entity), safety interlocks: reacting at once and refusing dangerous commands |
 | 5 | [Greenhouse](docs/05-greenhouse.md) | Sensor methods called by the framework, instead of fields set by code |
 
 The `apps/beczkochron` module is a complete application built the same way, with a state machine,
@@ -77,8 +77,23 @@ The processor must be listed in `annotationProcessorPaths` of the compiler plugi
 `State<T>` has four methods: `get()` and `set(value)` for the value, `id()` for the identifier and
 `age()` for the time since the value last changed.
 
+A read-only entity can take its values from hardware without any code that sets it. Its field
+declares the source and the period:
+
+```java
+@BinarySensor(name = "Leak", every = "1s")
+State<Boolean> leak = Sample.of(MoistureProbe::isWet);
+```
+
+This is a sampling entity. Every period the framework takes the `MoistureProbe` bean from CDI,
+calls `isWet()` and sets the result, so a simulator and real hardware are exchanged without a
+change in the device. Examples 1, 3 and 4 show it, and
+[Sampling entities](../docs/sampling-entities.md) explains how it works.
+
 A sensor can also be a method with `@Sensor(every = "30s")`. This is a sampling sensor - it samples
 the method every period and publishes the result, so no code sets the value. Example 5 shows it.
+Use it in mixins and for values that device code does not read. When a rule reads the current
+value, use a sampling entity: [Field or Method](../docs/sampling-entities.md#field-or-method).
 
 ### Changes
 

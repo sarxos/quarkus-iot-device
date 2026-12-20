@@ -20,7 +20,7 @@ entities:
 
 | Entity | Kind | Written by | Meaning |
 |--------|------|------------|---------|
-| `temperature` | `@Sensor` | the application | measured room temperature |
+| `temperature` | `@Sensor` | the framework, from the thermometer | measured room temperature |
 | `comfort_temperature` | `@Numeric` | Home Assistant | set point when eco mode is off |
 | `eco_temperature` | `@Numeric` | Home Assistant | set point when eco mode is on |
 | `hysteresis` | `@Numeric` | Home Assistant | allowed drift from the set point |
@@ -136,12 +136,26 @@ and the controller waits instead of guessing.
 
 ## The thermometer
 
-[`TemperatureSampler`](../src/main/java/com/github/sarxos/ha/examples/thermostat/TemperatureSampler.java)
-reads a `Thermometer` on every tick and sets the `temperature` entity. The default
+`temperature` is a sampling entity, like the leak sensor of example 4. Its declaration says where
+the values come from:
+
+```java
+@Sensor(
+	name = "Temperature",
+	unit = "°C",
+	deviceClass = TEMPERATURE,
+	stateClass = MEASUREMENT,
+	every = "1s")
+State<Double> temperature = Sample.of(Thermometer::read);
+```
+
+Every second the framework takes the `Thermometer` bean from CDI, calls `read()` and sets the
+result. The default
 [`ThermometerSim`](../src/main/java/com/github/sarxos/ha/examples/thermostat/ThermometerSim.java)
-is a reserve bean, like the relay in example 2: a room that cools down towards 10 degrees and warms up
-while `heating` is ON. Run the application and watch the temperature settle between 20.5 degrees and
-21.5 degrees.
+is a reserve bean, like the relay in example 2: a room that cools down towards 10 degrees and warms
+up while `heating` is ON. Run the application and watch the temperature settle between 20.5 degrees
+and 21.5 degrees. A real thermometer with a higher priority replaces the simulator without a change
+in the device.
 
 ## A rule across entities
 
@@ -175,7 +189,7 @@ one, so the message is a single line.
 ## The test
 
 [`ThermostatTest`](../src/test/java/com/github/sarxos/ha/examples/thermostat/ThermostatTest.java)
-holds the temperature sensor at chosen values. `hold` overrides what the sampler writes, so the
+holds the temperature sensor at chosen values. `hold` overrides what the framework samples, so the
 simulated room does not interfere:
 
 ```java
