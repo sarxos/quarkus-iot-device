@@ -20,7 +20,7 @@ import io.quarkus.arc.processor.InvokerInfo;
 final class SensorInvokers {
 
 	private SensorInvokers() {
-		// Invokes nothing by itself, it only makes invokers.
+		// Code all over the place, not in the constructor though, dummy!
 	}
 
 	/**
@@ -38,10 +38,9 @@ final class SensorInvokers {
 		final IndexView beanIndex,
 		final EntityBuildItem entity) {
 
-		final var deviceClass = entity
-			.device()
-			.type()
-			.name();
+		final var device = entity.device();
+		final var deviceTYpe = device.type();
+		final var deviceClass = deviceTYpe.name();
 		final var bean = bean(beans, deviceClass);
 		final var method = resolve(beanIndex, entity.method());
 
@@ -52,9 +51,9 @@ final class SensorInvokers {
 	}
 
 	/**
-	 * Finds the bean of a device class. Every device class is a bean, because the extension adds
-	 * a scope to device classes without one. A bean stream can be used once, so every lookup
-	 * takes a new one.
+	 * Finds the bean of a device class. Every device class is a bean, because the extension adds a
+	 * scope to device classes without one. A bean stream can be used once, so every lookup takes a
+	 * new one.
 	 */
 	private static BeanInfo bean(final RegisteredComponentsBuildItem beans, final DotName deviceClass) {
 		return beans

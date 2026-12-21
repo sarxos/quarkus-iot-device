@@ -8,9 +8,9 @@ import java.util.List;
 
 import com.github.sarxos.ha.deployment.errors.ModelException;
 import com.github.sarxos.ha.runtime.ComputedSensors;
+import com.github.sarxos.ha.runtime.DeviceModel;
 import com.github.sarxos.ha.runtime.SamplingEntities;
 import com.github.sarxos.ha.runtime.SamplingSensors;
-import com.github.sarxos.ha.runtime.DeviceModel;
 
 import io.quarkus.arc.deployment.AnnotationsTransformerBuildItem;
 import io.quarkus.arc.deployment.AutoAddScopeBuildItem;
@@ -89,8 +89,8 @@ class HaProcessor {
 	}
 
 	/**
-	 * Makes every device class an eager bean, so the container creates it at start. The entities
-	 * of a device exist only after the device is created, and the validation and the discovery at
+	 * Makes every device class an eager bean, so the container creates it at start. The entities of
+	 * a device exist only after the device is created, and the validation and the discovery at
 	 * start need all of them.
 	 *
 	 * @return Transformation of device classes
@@ -189,7 +189,7 @@ class HaProcessor {
 		registrar
 			.forService(DeviceModel.class)
 			.atPhase(STATIC_INIT)
-			.onStart(context -> new DeviceModel(descriptors));
+			.onStart(_ -> new DeviceModel(descriptors));
 	}
 
 	/**
@@ -231,8 +231,8 @@ class HaProcessor {
 
 	/**
 	 * Declares {@link SamplingSensors} as a synthetic singleton bean with one invoker per sensor
-	 * method. The invokers can be created only after ArC finds all beans, and the synthetic bean
-	 * is still registered in time, because ArC adds synthetic beans after that point.
+	 * method. The invokers can be created only after ArC finds all beans, and the synthetic bean is
+	 * still registered in time, because ArC adds synthetic beans after that point.
 	 *
 	 * @param factory the factory of invokers
 	 * @param discovery all beans found by ArC
@@ -312,8 +312,8 @@ class HaProcessor {
 	}
 
 	/**
-	 * Hides entity annotations of sampling entities from ArC, so Quarkus does not inject them and the
-	 * fields keep their samples until the start.
+	 * Hides entity annotations of sampling entities from ArC, so Quarkus does not inject them and
+	 * the fields keep their samples until the start.
 	 *
 	 * @param sampling the sampling entities
 	 * @return Transformation of sampling entities
@@ -327,8 +327,8 @@ class HaProcessor {
 	}
 
 	/**
-	 * Keeps the source beans of sampling entities. Nothing injects them, the framework looks them up
-	 * by type at start.
+	 * Keeps the source beans of sampling entities. Nothing injects them, the framework looks them
+	 * up by type at start.
 	 *
 	 * @param sampling the sampling entities
 	 * @return Unremovable source beans

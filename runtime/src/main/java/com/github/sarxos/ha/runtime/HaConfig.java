@@ -52,6 +52,14 @@ public interface HaConfig {
 	ComputedConfig computed();
 
 	/**
+	 * Who may open the WebSocket endpoint {@code /ws/device} and the service panel: allowed
+	 * origins, host names and roles.
+	 *
+	 * @return Access settings
+	 */
+	AccessConfig access();
+
+	/**
 	 * Per entity settings, keyed by entity identifier, for example
 	 * {@code ha.entities.upper_level.initial=85}.
 	 *

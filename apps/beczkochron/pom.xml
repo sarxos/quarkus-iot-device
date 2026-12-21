@@ -21,6 +21,10 @@
             <artifactId>quarkus-home-assistant</artifactId>
         </dependency>
         <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-elytron-security-properties-file</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.github.sarxos</groupId>
             <artifactId>quarkus-home-assistant-testkit</artifactId>
             <scope>test</scope>

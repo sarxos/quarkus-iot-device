@@ -26,11 +26,21 @@ import jakarta.inject.Inject;
 /**
  * Browser transport. It sends a snapshot on connect and broadcasts every change. It handles
  * commands like any other transport.
+ * <p>
+ * Dev mode and tests have it by default. A production build has it only when a page needs it
+ * ({@code ha.ws.enabled=true} or {@code ha.panel.always-include=true}), and then
+ * {@link DeviceWebSocketCheck} needs a login by default. With {@code ha.ws.enabled=false} no build
+ * has it.
  *
  * @author Bartosz Firyn (sarxos)
  */
-@WebSocket(path = DeviceSocket.PATH)
-public class DeviceSocket {
+@WebSocket(path = DeviceWebSocket.PATH, endpointId = DeviceWebSocket.ENDPOINT_ID)
+public class DeviceWebSocket {
+
+	/**
+	 * Identifier of the endpoint, so {@link DeviceWebSocketCheck} guards only this endpoint.
+	 */
+	public static final String ENDPOINT_ID = "ha-device";
 
 	/**
 	 * Path of the endpoint, from the HTTP root path of the application. The service panel connects

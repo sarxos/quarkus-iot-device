@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <!--
 	Service panel of the Home Assistant extension. The build copies this file into the application
-	and replaces the socket path placeholder with the path of the WebSocket endpoint. Devices and
+	and replaces the WebSocket path placeholder with the path of the WebSocket endpoint. Devices and
 	entities come from the endpoint, so this page has no model of its own.
 -->
 <html lang="en">
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<meta name="ha-socket-path" content="{{socket-path}}">
+	<meta name="ha-ws-path" content="{{ws-path}}">
 	<title>Devices</title>
 	<link rel="stylesheet" href="panel.css">
 	<script src="panel.js" defer></script>

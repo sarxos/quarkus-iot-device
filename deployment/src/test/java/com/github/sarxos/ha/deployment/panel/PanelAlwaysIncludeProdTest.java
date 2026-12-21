@@ -13,12 +13,14 @@ import io.quarkus.test.QuarkusProdModeTest;
 
 
 /**
- * A production build has the service panel when {@code ha.panel.always-include} is true.
+ * A production build has the service panel when {@code ha.panel.always-include} is true. Anonymous
+ * users are allowed here, so the test needs no login; {@code WebSocketLoginProdTest} tests the login.
  */
 class PanelAlwaysIncludeProdTest {
 
 	private static final String CONFIG = """
 		ha.panel.always-include = true
+		ha.ws.allow-anonymous = true
 		""";
 
 	@RegisterExtension
@@ -37,6 +39,6 @@ class PanelAlwaysIncludeProdTest {
 		final var response = get(PANEL);
 
 		assertThat(response.statusCode()).isEqualTo(200);
-		assertThat(response.body()).contains("ha-socket-path");
+		assertThat(response.body()).contains("ha-ws-path");
 	}
 }

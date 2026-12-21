@@ -276,15 +276,15 @@
 <script>
   'use strict';
 
-  // Protocol of /ws/device (DeviceSocket of the Home Assistant extension):
+  // Protocol of /ws/device (DeviceWebSocket of the Home Assistant extension):
   //   server -> client  {"type":"snapshot","devices":[{"id","name","entities":[{"id","kind","value","overridden",..}]}]}
   //   server -> client  {"type":"changed","device","entity","value","overridden","source"}
   //   server -> client  {"type":"rejected","device","entity","reason","value"}
   //   client -> server  {"entity":"pump","value":"ON"}
-  // The slider moves the simulated barrel to a new level: it overrides the read-only liquid_level
+  // The slider moves the simulated barrel to a new level. It overrides the read-only liquid_level
   // sensor (ha.overrides.enabled=true) and releases the override at once (empty value). The
   // simulator takes the new level, and the release reads it back as a fresh value.
-  // "Zablokuj czujnik" holds the sensor instead (a stuck sensor): the override stays until the
+  // "Zablokuj czujnik" holds the sensor instead (a stuck sensor) - the override stays until the
   // checkbox is cleared. The pump logic then sees a constant level, for example to show the trip
   // after max_pump_time.
 
@@ -421,7 +421,7 @@
   document.addEventListener('pointercancel', endDrag);
   $('level-slider').addEventListener('blur', stopSliding);
 
-  // Jump on release of the slider: override, then release, so the simulation goes on from there.
+  // Jump on release of the slider - override, then release, so the simulation goes on from there.
   // With the sensor locked, the override stays.
   $('level-slider').onchange = e => {
     sliding = false;

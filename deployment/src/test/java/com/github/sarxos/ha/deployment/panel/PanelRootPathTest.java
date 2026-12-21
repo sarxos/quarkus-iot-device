@@ -35,12 +35,12 @@ class PanelRootPathTest {
 	URI server;
 
 	@Test
-	void test_servesPageUnderRootPathWithSocketPath() throws Exception {
+	void test_servesPageUnderRootPathWithWebSocketPath() throws Exception {
 
 		final var panel = server.resolve("/app/q/ha/");
 		final var response = get(panel);
 
 		assertThat(response.statusCode()).isEqualTo(200);
-		assertThat(response.body()).contains("<meta name=\"ha-socket-path\" content=\"/app/ws/device\">");
+		assertThat(response.body()).contains("<meta name=\"ha-ws-path\" content=\"/app/ws/device\">");
 	}
 }

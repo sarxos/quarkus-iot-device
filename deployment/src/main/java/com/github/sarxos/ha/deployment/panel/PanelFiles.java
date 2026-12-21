@@ -36,7 +36,7 @@ final class PanelFiles {
 	 * Text in {@code index.html} that the build replaces with the path of the WebSocket endpoint.
 	 * The path depends on {@code quarkus.http.root-path}, so the page cannot hold it.
 	 */
-	private static final String SOCKET_PATH_PLACEHOLDER = "{{socket-path}}";
+	private static final String WS_PATH_PLACEHOLDER = "{{ws-path}}";
 
 	private PanelFiles() {
 		// Only static methods here, nothing to keep in an instance.
@@ -66,8 +66,8 @@ final class PanelFiles {
 	private static GeneratedStaticResourceBuildItem resource(final PanelLocation location, final String file) {
 
 		final var endpoint = location.endpointOf(file);
-		final var socketPath = location.socketPath();
-		final var content = content(file, socketPath);
+		final var wsPath = location.wsPath();
+		final var content = content(file, wsPath);
 
 		return new GeneratedStaticResourceBuildItem(endpoint, content);
 	}
@@ -77,10 +77,10 @@ final class PanelFiles {
 	 * WebSocket endpoint.
 	 *
 	 * @param file the file name, for example {@code panel.js}
-	 * @param socketPath the path of the WebSocket endpoint, for example {@code /ws/device}
+	 * @param wsPath the path of the WebSocket endpoint, for example {@code /ws/device}
 	 * @return Content of the file
 	 */
-	private static byte[] content(final String file, final String socketPath) {
+	private static byte[] content(final String file, final String wsPath) {
 
 		final var bytes = read(file);
 		final var index = INDEX.equals(file);
@@ -90,7 +90,7 @@ final class PanelFiles {
 		}
 
 		final var page = new String(bytes, UTF_8);
-		final var replaced = page.replace(SOCKET_PATH_PLACEHOLDER, socketPath);
+		final var replaced = page.replace(WS_PATH_PLACEHOLDER, wsPath);
 
 		return replaced.getBytes(UTF_8);
 	}

@@ -1,7 +1,7 @@
 package com.github.sarxos.ha.processor;
 
 import static javax.lang.model.element.ElementKind.PACKAGE;
-import static org.apache.commons.lang3.StringUtils.removeStart;
+import static org.apache.commons.lang3.Strings.CS;
 
 import java.util.stream.Stream;
 
@@ -79,7 +79,7 @@ final class ElementNames {
 
 		final var prefix = typePackage + ".";
 
-		return removeStart(qualified, prefix);
+		return CS.removeStart(qualified, prefix);
 	}
 
 	/**

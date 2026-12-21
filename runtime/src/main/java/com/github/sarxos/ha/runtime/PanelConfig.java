@@ -24,9 +24,9 @@ public interface PanelConfig {
 	/**
 	 * Whether a production build also has the service panel. Dev mode and tests always have it.
 	 * <p>
-	 * The panel changes entity values without a login, like the WebSocket endpoint it uses. Before
-	 * you set this to true, protect the panel and the endpoint, for example with
-	 * {@code quarkus.http.auth.permission}.
+	 * The panel changes entity values, so in production it needs a login by default, like the
+	 * WebSocket endpoint it uses ({@link WebSocketConfig}). The build adds a default
+	 * {@code quarkus.http.auth.permission} for the panel page, so the browser asks for the login.
 	 *
 	 * @return True when a production build has the panel
 	 */

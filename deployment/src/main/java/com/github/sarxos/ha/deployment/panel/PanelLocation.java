@@ -1,10 +1,10 @@
 package com.github.sarxos.ha.deployment.panel;
 
-import static org.apache.commons.lang3.StringUtils.removeStart;
+import static org.apache.commons.lang3.Strings.CS;
 
 import java.util.Optional;
 
-import com.github.sarxos.ha.ws.DeviceSocket;
+import com.github.sarxos.ha.ws.DeviceWebSocket;
 
 import io.quarkus.vertx.http.deployment.NonApplicationRootPathBuildItem;
 
@@ -14,19 +14,18 @@ import io.quarkus.vertx.http.deployment.NonApplicationRootPathBuildItem;
  * {@code /q/ha/}, but static resources are served from the HTTP root path. So the panel has two
  * forms of its path, and its page needs the path of the WebSocket endpoint.
  * <p>
- * Example for {@code quarkus.http.root-path=/app}: the browser opens {@code /app/q/ha/}, the
- * static resource endpoint is {@code /q/ha}, and the socket is {@code /app/ws/device}.
+ * Example for {@code quarkus.http.root-path=/app} - the browser opens {@code /app/q/ha/}, the
+ * static resource endpoint is {@code /q/ha}, and the WebSocket endpoint is {@code /app/ws/device}.
  *
  * @author Bartosz Firyn (sarxos)
  * @param absolutePath path of the panel from the server root, for example {@code /app/q/ha}
  * @param endpoint path of the panel from the HTTP root path, for example {@code /q/ha}
- * @param socketPath path of the WebSocket endpoint from the server root, for example
- *            {@code /app/ws/device}
+ * @param wsPath path of the WS endpoint from the server root, for example {@code /app/ws/device}
  */
 record PanelLocation(
 	String absolutePath,
 	String endpoint,
-	String socketPath) {
+	String wsPath) {
 
 	/**
 	 * Path of the panel under the non-application root path.
@@ -52,9 +51,9 @@ record PanelLocation(
 
 		final var absolutePath = absolutePath(root);
 		final var httpRoot = root.getNormalizedHttpRootPath();
-		final var endpoint = "/" + removeStart(absolutePath, httpRoot);
-		final var socketPath = httpRoot + removeStart(DeviceSocket.PATH, "/");
-		final var location = new PanelLocation(absolutePath, endpoint, socketPath);
+		final var endpoint = "/" + CS.removeStart(absolutePath, httpRoot);
+		final var wsPath = httpRoot + CS.removeStart(DeviceWebSocket.PATH, "/");
+		final var location = new PanelLocation(absolutePath, endpoint, wsPath);
 
 		return Optional.of(location);
 	}

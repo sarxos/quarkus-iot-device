@@ -5,7 +5,7 @@
  * Assistant. The page knows nothing about a particular device - a new entity appears here without
  * a change in this file.
  *
- * Protocol of the endpoint (DeviceSocket and Messages in the extension):
+ * Protocol of the endpoint (DeviceWebSocket and Messages in the extension):
  *   server to client  {"type":"snapshot","devices":[...]}
  *   server to client  {"type":"changed","device":..,"entity":..,"value":..,"overridden":..}
  *   server to client  {"type":"rejected","device":..,"entity":..,"reason":..,"value":..}
@@ -21,14 +21,14 @@
 	const MAX_RETRY = 10000;
 
 	/** Path of the WebSocket endpoint, written into the page by the build. */
-	const socketPath = document
-		.querySelector('meta[name="ha-socket-path"]')
+	const wsPath = document
+		.querySelector('meta[name="ha-ws-path"]')
 		.getAttribute('content');
 
 	/** Rows of the entity table, by device identifier and entity identifier. */
 	const rows = new Map();
 
-	let socket = null;
+	let ws = null;
 	let retry = MIN_RETRY;
 
 	/**
@@ -39,10 +39,10 @@
 
 		const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
 
-		socket = new WebSocket(`${protocol}://${location.host}${socketPath}`);
-		socket.onopen = onOpen;
-		socket.onmessage = onMessage;
-		socket.onclose = onClose;
+		ws = new WebSocket(`${protocol}://${location.host}${wsPath}`);
+		ws.onopen = onOpen;
+		ws.onmessage = onMessage;
+		ws.onclose = onClose;
 
 		showConnection('connecting');
 	}
@@ -127,9 +127,9 @@
 
 	function send(row, value) {
 
-		// A socket that is not open loses the command (closed) or throws (connecting). So the
+		// A WebSocket that is not open loses the command (closed) or throws (connecting). So the
 		// panel tells the user and puts the control back to the last known value.
-		if (!socket || socket.readyState !== WebSocket.OPEN) {
+		if (!ws || ws.readyState !== WebSocket.OPEN) {
 			row.rejected.textContent = 'Not connected, command not sent';
 			renderValue(row);
 			return;
@@ -141,7 +141,7 @@
 			value: value
 		};
 
-		socket.send(JSON.stringify(command));
+		ws.send(JSON.stringify(command));
 	}
 
 	function showConnection(state) {

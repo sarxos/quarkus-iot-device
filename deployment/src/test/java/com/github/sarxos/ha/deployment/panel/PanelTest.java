@@ -46,12 +46,12 @@ class PanelTest {
 	URI panel;
 
 	@Test
-	void test_servesPageWithSocketPath() throws Exception {
+	void test_servesPageWithWebSocketPath() throws Exception {
 
 		final var response = get(panel);
 
 		assertThat(response.statusCode()).isEqualTo(200);
-		assertThat(response.body()).contains("<meta name=\"ha-socket-path\" content=\"/ws/device\">");
+		assertThat(response.body()).contains("<meta name=\"ha-ws-path\" content=\"/ws/device\">");
 	}
 
 	@Test
@@ -62,6 +62,7 @@ class PanelTest {
 
 		assertThat(script.statusCode()).isEqualTo(200);
 		assertThat(script.body()).contains("new WebSocket");
+		assertThat(script.body()).contains("meta[name=\"ha-ws-path\"]");
 		assertThat(styles.statusCode()).isEqualTo(200);
 		assertThat(styles.body()).contains("--lumo-base-color");
 	}
