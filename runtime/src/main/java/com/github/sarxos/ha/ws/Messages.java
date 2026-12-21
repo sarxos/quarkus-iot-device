@@ -13,11 +13,12 @@ import com.github.sarxos.ha.projection.EntityView;
  * WebSocket protocol, JSON.
  *
  * <pre>
- * server -> client  {"type":"snapshot","devices":[{"id":..,"name":..,"entities":[{"id":"pump","kind":"switch","writable":true,..}]}]}
+ * server -> client  {"type":"snapshot","mqtt_connected":true,"devices":[{"id":..,"name":..,"entities":[{"id":"pump","kind":"switch","writable":true,..}]}]}
  * server -> client  {"type":"changed","device":..,"entity":"pump","value":true,"overridden":false,"source":..}
  * server -> client  {"type":"accepted","device":..,"entity":..,"value":..}
  * server -> client  {"type":"rejected","device":..,"entity":..,"reason":..,"value":..}
  * server -> client  {"type":"queued","device":..,"entity":..}
+ * server -> client  {"type":"mqtt","connected":false}
  * server -> client  {"type":"pong"}
  * client -> server  {"device":"beczkochron_01","entity":"pump","value":"ON"}            (device is optional)
  * client -> server  {"type":"ping"}
@@ -28,6 +29,9 @@ import com.github.sarxos.ha.projection.EntityView;
  * {@code queued}. The final answer to such a command goes to all clients, because the endpoint
  * does not keep the connection that sent it. The current value in an answer lets the page correct
  * its control.
+ * <p>
+ * The {@code mqtt} message tells that the application connected to the MQTT broker or lost it. It is
+ * one state for all devices. The snapshot has the state from the time of the connect.
  * <p>
  * A page can send {@code ping} to check that the application is still there. A network that fails
  * does not close the connection, so without an answer the page would show old values as current.
@@ -84,19 +88,42 @@ public final class Messages {
 	 * All devices with their current values, sent on connect.
 	 *
 	 * @param type always {@code snapshot}
+	 * @param mqttConnected whether the application is connected to the MQTT broker
 	 * @param devices the devices
 	 */
 	public record SnapshotDto(
 		@JsonProperty("type") String type,
+		@JsonProperty("mqtt_connected") boolean mqttConnected,
 		@JsonProperty("devices") List<DeviceDto> devices) {
 
 		/**
 		 * Creates a snapshot message.
 		 *
+		 * @param mqttConnected whether the application is connected to the MQTT broker
 		 * @param devices the devices
 		 */
-		public SnapshotDto(final List<DeviceDto> devices) {
-			this("snapshot", devices);
+		public SnapshotDto(final boolean mqttConnected, final List<DeviceDto> devices) {
+			this("snapshot", mqttConnected, devices);
+		}
+	}
+
+	/**
+	 * Change of the connection between the application and the MQTT broker, sent to all clients.
+	 *
+	 * @param type always {@code mqtt}
+	 * @param connected whether the application is connected to the broker
+	 */
+	public record MqttDto(
+		@JsonProperty("type") String type,
+		@JsonProperty("connected") boolean connected) {
+
+		/**
+		 * Creates a message about the connection to the broker.
+		 *
+		 * @param connected whether the application is connected to the broker
+		 */
+		public MqttDto(final boolean connected) {
+			this("mqtt", connected);
 		}
 	}
 

@@ -2,8 +2,10 @@ package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.testdevice.TestBoiler.COMFORT;
 import static com.github.sarxos.ha.deployment.testdevice.TestBoiler.ID;
+import static io.smallrye.reactive.messaging.mqtt.session.SubscriptionState.FAILED;
 import static io.smallrye.reactive.messaging.mqtt.session.SubscriptionState.SUBSCRIBED;
 import static io.smallrye.reactive.messaging.mqtt.session.SubscriptionState.SUBSCRIBING;
+import static io.smallrye.reactive.messaging.mqtt.session.SubscriptionState.UNSUBSCRIBED;
 import static java.time.Duration.ofSeconds;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.deployment.testdevice.TestBoiler;
 import com.github.sarxos.ha.mqtt.Topics;
+import com.github.sarxos.ha.runtime.BrokerConnection;
 
 import io.quarkus.test.QuarkusExtensionTest;
 import io.smallrye.reactive.messaging.memory.TestingConnector;
@@ -60,6 +63,9 @@ class StatusSubscribedTest {
 	@Inject
 	Topics topics;
 
+	@Inject
+	BrokerConnection broker;
+
 	@Test
 	void test_announcesAgainWhenStatusIsSubscribed() {
 
@@ -92,6 +98,37 @@ class StatusSubscribedTest {
 			.hasSize(availabilityAtStart + 1)
 			.last()
 			.isEqualTo("online");
+	}
+
+	/**
+	 * The connector resets the subscription after a lost connection, and makes it again after a
+	 * reconnection. A refused subscription is also an answer of the broker. The other topic can
+	 * belong to another broker, so it tells nothing.
+	 */
+	@Test
+	void test_tracksConnectionToBroker() {
+
+		final var handler = subscriptionStateHandler();
+		final var status = topics.status();
+
+		handler.handle(event(status, UNSUBSCRIBED));
+		assertThat(broker.isConnected()).isFalse();
+
+		handler.handle(event(OTHER_TOPIC, SUBSCRIBED));
+		handler.handle(event(status, SUBSCRIBING));
+		assertThat(broker.isConnected()).isFalse();
+
+		handler.handle(event(status, SUBSCRIBED));
+		assertThat(broker.isConnected()).isTrue();
+
+		handler.handle(event(OTHER_TOPIC, UNSUBSCRIBED));
+		assertThat(broker.isConnected()).isTrue();
+
+		handler.handle(event(status, UNSUBSCRIBED));
+		assertThat(broker.isConnected()).isFalse();
+
+		handler.handle(event(status, FAILED));
+		assertThat(broker.isConnected()).isTrue();
 	}
 
 	/**

@@ -7,6 +7,8 @@ import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.projection.DeviceView;
 import com.github.sarxos.ha.projection.ModelView;
+import com.github.sarxos.ha.runtime.BrokerConnection;
+import com.github.sarxos.ha.runtime.BrokerConnectionChangedEvent;
 import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.runtime.CommandResult.Accepted;
 import com.github.sarxos.ha.runtime.CommandResult.Queued;
@@ -17,6 +19,7 @@ import com.github.sarxos.ha.runtime.OverrideChangedEvent;
 import com.github.sarxos.ha.runtime.QueuedCommandCompletedEvent;
 import com.github.sarxos.ha.ws.Messages.AcceptedDto;
 import com.github.sarxos.ha.ws.Messages.DeviceDto;
+import com.github.sarxos.ha.ws.Messages.MqttDto;
 import com.github.sarxos.ha.ws.Messages.PongDto;
 import com.github.sarxos.ha.ws.Messages.QueuedDto;
 import com.github.sarxos.ha.ws.Messages.RejectedDto;
@@ -88,10 +91,14 @@ public class DeviceWebSocket {
 	ModelView model;
 
 	@Inject
+	BrokerConnection broker;
+
+	@Inject
 	OpenConnections connections;
 
 	/**
-	 * Sends all devices with their entities and current values to a client that connects.
+	 * Sends all devices with their entities and current values, and the state of the connection to
+	 * the MQTT broker, to a client that connects.
 	 *
 	 * @param connection the connection of the client
 	 */
@@ -174,9 +181,20 @@ public class DeviceWebSocket {
 	}
 
 	/**
+	 * Tells all clients that the application connected to the MQTT broker or lost it. Two events can
+	 * come in the opposite order, so the message has the state of this moment and not of the event.
+	 *
+	 * @param change the change of the connection
+	 */
+	void onBrokerConnectionChanged(@ObservesAsync final BrokerConnectionChangedEvent change) {
+		registry.transaction(() -> broadcast(new MqttDto(broker.isConnected())));
+	}
+
+	/**
 	 * Makes the snapshot of all devices.
 	 *
-	 * @return Message with all devices, their entities and current values
+	 * @return Message with the state of the broker connection, all devices, their entities and
+	 *         current values
 	 */
 	private SnapshotDto snapshot() {
 
@@ -186,7 +204,9 @@ public class DeviceWebSocket {
 			.map(DeviceWebSocket::toDto)
 			.toList();
 
-		return new SnapshotDto(dtos);
+		final var isMqttConnected = broker.isConnected();
+
+		return new SnapshotDto(isMqttConnected, dtos);
 	}
 
 	/**

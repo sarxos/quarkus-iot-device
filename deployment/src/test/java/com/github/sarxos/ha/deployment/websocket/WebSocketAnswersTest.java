@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.deployment.testdevice.TestGauge;
+import com.github.sarxos.ha.runtime.BrokerConnection;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 
 import io.quarkus.test.QuarkusExtensionTest;
@@ -62,6 +63,9 @@ class WebSocketAnswersTest {
 
 	@Inject
 	DeviceRegistry registry;
+
+	@Inject
+	BrokerConnection broker;
 
 	@TestHTTPResource("/")
 	URI uri;
@@ -137,6 +141,40 @@ class WebSocketAnswersTest {
 
 		state.clearOverride("test");
 		awaitMessage("\"value\":50.0,\"overridden\":false");
+	}
+
+	@Test
+	void test_tellsAboutConnectionToBroker() {
+
+		broker.update(true);
+		awaitMessage("{\"type\":\"mqtt\",\"connected\":true}");
+
+		final var received = new CopyOnWriteArrayList<String>();
+		final var other = open("/ws/device", received);
+
+		try {
+
+			await()
+				.atMost(ofSeconds(5))
+				.untilAsserted(() -> assertThat(received)
+					.first()
+					.asString()
+					.contains("\"mqtt_connected\":true"));
+
+			// The same state again is not a change, so only one message has it.
+
+			broker.update(true);
+			broker.update(false);
+			awaitMessage("{\"type\":\"mqtt\",\"connected\":false}");
+
+			assertThat(messages)
+				.filteredOn(message -> message.contains("\"type\":\"mqtt\""))
+				.hasSize(2);
+
+		} finally {
+			broker.update(false);
+			other.closeAndAwait();
+		}
 	}
 
 	@Test

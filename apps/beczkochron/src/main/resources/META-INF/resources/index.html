@@ -42,15 +42,50 @@
     h2 { font-size: 0.72rem; font-weight: 600; text-transform: uppercase;
          letter-spacing: .1em; color: var(--text-dim); margin-bottom: .9rem; }
 
-    .ws-badge {
-      display: flex; align-items: center; gap: .45rem;
-      font-size: .8rem; color: var(--text-dim);
+    /* Connections: WS - page and application, MQTT - application and broker. Each state has its
+       own shape, so it does not depend on the color only. */
+    .links { display: flex; align-items: center; gap: .9rem; font-size: .8rem; color: var(--text-dim); }
+    .link { display: inline-flex; align-items: center; gap: .35rem; }
+    .link svg {
+      width: 20px; height: 20px; overflow: visible;
+      fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+      transition: color .3s;
     }
-    .ws-dot {
-      width: 9px; height: 9px; border-radius: 50%;
-      background: #e53935; transition: background .3s;
+    .link svg * { transform-box: fill-box; transform-origin: center; }
+    .link .dot, .link .q-dot { fill: currentColor; stroke: none; }
+    .link .cross, .link .question { display: none; }
+    .link .question circle:first-child { fill: var(--bg); stroke-width: 1.6; }
+    .link .question path { stroke-width: 1.6; }
+
+    .link[data-state="open"] svg, .link[data-state="connected"] svg { color: var(--success); }
+    .link[data-state="connecting"] svg { color: var(--warning); }
+    .link[data-state="closed"] svg, .link[data-state="disconnected"] svg {
+      color: var(--pump-on); animation: shake .4s ease-in-out;
     }
-    .ws-dot.ok { background: var(--success); }
+    .link[data-state="closed"] .cross, .link[data-state="disconnected"] .cross {
+      display: inline; stroke-dasharray: 26; animation: draw .3s ease-out both;
+    }
+    .link[data-state="unknown"] .question { display: inline; animation: breathe 1.6s ease-in-out infinite; }
+    .link[data-state="unknown"] .wave, .link[data-state="unknown"] .dot { opacity: .45; }
+
+    .link[data-state="open"] .up   { animation: up 2s ease-in-out infinite; }
+    .link[data-state="open"] .down { animation: down 2s ease-in-out 1s infinite; }
+    .link[data-state="connecting"] .arrow { animation: blink 1s ease-in-out infinite; }
+    .link[data-state="connecting"] .down  { animation-delay: .5s; }
+    .link[data-state="connected"] .wave { animation: wave 2.4s ease-in-out infinite; }
+    .link[data-state="connected"] .wave + .wave { animation-delay: .3s; }
+
+    @keyframes wave    { 0%, 60%, 100% { opacity: .35; } 25% { opacity: 1; } }
+    @keyframes up      { 0%, 50%, 100% { transform: translateY(0); } 25% { transform: translateY(-2px); } }
+    @keyframes down    { 0%, 50%, 100% { transform: translateY(0); } 25% { transform: translateY(2px); } }
+    @keyframes blink   { 50% { opacity: .3; } }
+    @keyframes breathe { 50% { opacity: .55; transform: scale(.85); } }
+    @keyframes draw    { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } }
+    @keyframes shake   { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .link svg, .link svg * { animation: none !important; transition: none; }
+    }
 
     /* Layout */
     .layout {
@@ -198,9 +233,29 @@
 
 <header>
   <h1>Beczkochron</h1>
-  <div class="ws-badge">
-    <span class="ws-dot" id="ws-dot"></span>
-    <span id="ws-label">Łączenie...</span>
+  <div class="links">
+    <span class="link" id="ws" data-state="connecting" title="Połączenie z aplikacją: łączenie">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="arrow up" d="M8 20V4M4.5 7.5 8 4l3.5 3.5" />
+        <path class="arrow down" d="M16 4v16M12.5 16.5 16 20l3.5-3.5" />
+        <path class="cross" d="M3 21 21 3" />
+      </svg>
+      WS
+    </span>
+    <span class="link" id="mqtt" data-state="unknown" title="Broker MQTT: stan nieznany">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle class="dot" cx="5" cy="19" r="2" />
+        <path class="wave" d="M4 12a8 8 0 0 1 8 8" />
+        <path class="wave" d="M4 5a15 15 0 0 1 15 15" />
+        <path class="cross" d="M3 21 21 3" />
+        <g class="question">
+          <circle cx="18" cy="6" r="5.5" />
+          <path d="M16.2 4.8a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1" />
+          <circle class="q-dot" cx="18" cy="9.6" r=".4" />
+        </g>
+      </svg>
+      MQTT
+    </span>
   </div>
 </header>
 
@@ -277,11 +332,12 @@
   'use strict';
 
   // Protocol of /ws/device (DeviceWebSocket of the Home Assistant extension):
-  //   server -> client  {"type":"snapshot","devices":[{"id","name","entities":[{"id","kind","value","overridden",..}]}]}
+  //   server -> client  {"type":"snapshot","mqtt_connected","devices":[{"id","name","entities":[{"id","kind","value","overridden",..}]}]}
   //   server -> client  {"type":"changed","device","entity","value","overridden","source"}
   //   server -> client  {"type":"accepted","device","entity","value"}   not used here, the change is enough
   //   server -> client  {"type":"rejected","device","entity","reason","value"}
   //   server -> client  {"type":"queued","device","entity"}
+  //   server -> client  {"type":"mqtt","connected"}   the application connected to the broker or lost it
   //   server -> client  {"type":"pong"}   answer to a ping
   //   client -> server  {"entity":"pump","value":"ON"}
   //   client -> server  {"type":"ping"}
@@ -325,7 +381,8 @@
     ws.onopen = ws.onclose = ws.onmessage = null;
     ws.close();
     ws = null;
-    setWs(false);
+    setWs('closed');
+    setMqtt(null);
     addLog('Utracono połączenie - ponowna próba za 3 s', 'ev-ws');
     wait(RETRY_DELAY, connect);
   }
@@ -335,8 +392,9 @@
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(`${proto}://${location.host}/ws/device`);
     wait(ANSWER_TIME, disconnect);
+    setWs('connecting');
 
-    ws.onopen  = () => { setWs(true); pingLater(); addLog('Połączono z urządzeniem', 'ev-ws'); };
+    ws.onopen  = () => { setWs('open'); pingLater(); addLog('Połączono z urządzeniem', 'ev-ws'); };
     ws.onclose = disconnect;
     ws.onmessage = e => {
       pingLater();
@@ -345,6 +403,7 @@
       switch (msg.type) {
         case 'snapshot':
           enableSimulation();
+          setMqtt(msg.mqtt_connected);
           msg.devices.forEach(d => d.entities.forEach(en => {
             values[en.id] = en.value;
             overridden[en.id] = en.overridden;
@@ -362,6 +421,10 @@
           values[msg.entity] = msg.value;
           addLog(`Odrzucono ${msg.entity}: ${msg.reason}`, 'ev-err');
           if (msg.entity === 'liquid_level') disableSimulation();
+          break;
+        case 'mqtt':
+          setMqtt(msg.connected);
+          addLog(msg.connected ? 'Połączono z brokerem MQTT' : 'Utracono połączenie z brokerem MQTT', 'ev-ws');
           break;
         case 'queued':
           addLog(`${msg.entity}: komenda czeka na gotowość urządzenia`, 'ev-ws');
@@ -499,9 +562,19 @@
   };
 
   // Helpers
-  function setWs(ok) {
-    $('ws-dot').classList.toggle('ok', ok);
-    $('ws-label').textContent = ok ? 'Połączono' : 'Rozłączono';
+  // The state of the connection to the application - connecting, open or closed.
+  function setWs(state) {
+    const text = { connecting: 'łączenie', open: 'połączono', closed: 'rozłączono' }[state];
+    $('ws').dataset.state = state;
+    $('ws').title = `Połączenie z aplikacją: ${text}`;
+  }
+
+  // The state is null without a connection to the application, because only the application knows it.
+  function setMqtt(connected) {
+    const state = connected === null ? 'unknown' : connected ? 'connected' : 'disconnected';
+    const text = { unknown: 'stan nieznany', connected: 'połączono', disconnected: 'brak połączenia' }[state];
+    $('mqtt').dataset.state = state;
+    $('mqtt').title = `Broker MQTT: ${text}`;
   }
 
   function addLog(msg, cls = '') {

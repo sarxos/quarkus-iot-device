@@ -2,10 +2,13 @@ package com.github.sarxos.ha.mqtt;
 
 import static io.smallrye.reactive.messaging.mqtt.session.SubscriptionState.SUBSCRIBED;
 
+import com.github.sarxos.ha.runtime.BrokerConnection;
+
 import io.quarkus.logging.Log;
 import io.smallrye.reactive.messaging.mqtt.MqttClientSessionCustomizer;
 import io.smallrye.reactive.messaging.mqtt.session.MqttClientSession;
 import io.smallrye.reactive.messaging.mqtt.session.SubscriptionEvent;
+import io.smallrye.reactive.messaging.mqtt.session.SubscriptionState;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -39,11 +42,17 @@ import jakarta.inject.Singleton;
  * Either the {@code online} came before the subscription, and the announce started here covers it,
  * or it comes after, and {@link MqttTransport#onHomeAssistantStatus} receives it.
  * <p>
+ * The same subscription tells whether the application is connected to the broker, see
+ * {@link BrokerConnection}. The connector resets it to not subscribed each time the connection is
+ * lost. It is a better signal than the state of the session, because the session does not tell to
+ * which broker it belongs, and the application can have its own MQTT channels to another broker.
+ * <p>
  * Limitation: the connector gives this customizer every MQTT session of the application, not only
- * the session of the Home Assistant channels. For the event this does not matter, because only a
- * session that subscribes to the Home Assistant status topic fires it. But a session holds only one
- * subscription state handler. If the application has its own customizer that sets this handler
- * too, the customizer that runs last wins, and the handler of the other one is never called.
+ * the session of the Home Assistant channels. For the event and for the connection this does not
+ * matter, because only a session that subscribes to the Home Assistant status topic counts. But a
+ * session holds only one subscription state handler. If the application has its own customizer
+ * that sets this handler too, the customizer that runs last wins, and the handler of the other one
+ * is never called.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -56,6 +65,9 @@ class StatusSubscriptionWatcher implements MqttClientSessionCustomizer {
 	@Inject
 	Event<StatusSubscribedEvent> subscribed;
 
+	@Inject
+	BrokerConnection broker;
+
 	/**
 	 * Sets the subscription state handler of a new MQTT session.
 	 *
@@ -67,8 +79,9 @@ class StatusSubscriptionWatcher implements MqttClientSessionCustomizer {
 	}
 
 	/**
-	 * Fires the event when the status topic of Home Assistant is subscribed. Called on the Vert.x
-	 * event loop, so the event is asynchronous, and announcing never blocks the loop.
+	 * Updates the connection to the broker, and fires the event when the status topic of Home
+	 * Assistant is subscribed. Called on the Vert.x event loop, so the event is asynchronous, and
+	 * announcing never blocks the loop.
 	 *
 	 * @param event the change of a subscription state
 	 */
@@ -77,12 +90,34 @@ class StatusSubscriptionWatcher implements MqttClientSessionCustomizer {
 		final var isStatusTopic = topics
 			.status()
 			.equals(event.getTopic());
-		final var isSubscribed = event.getSubscriptionState() == SUBSCRIBED;
 
-		if (isStatusTopic && isSubscribed) {
+		if (!isStatusTopic) {
+			return;
+		}
+
+		final var state = event.getSubscriptionState();
+
+		updateBroker(state);
+
+		if (state == SUBSCRIBED) {
 			subscribed
 				.fireAsync(new StatusSubscribedEvent())
 				.exceptionally(this::onAnnounceFailed);
+		}
+	}
+
+	/**
+	 * Tells the connection to the broker from the state of the subscription. A refused subscription
+	 * is an answer of the broker, for example when its access rules do not allow the topic, so the
+	 * application is connected then too.
+	 *
+	 * @param state the state of the subscription to the status topic
+	 */
+	private void updateBroker(final SubscriptionState state) {
+		switch (state) {
+			case SUBSCRIBED, FAILED -> broker.update(true);
+			case UNSUBSCRIBED -> broker.update(false);
+			case SUBSCRIBING -> Log.debug("Connected to the broker, waiting for its answer to the subscription");
 		}
 	}
 

@@ -2,30 +2,32 @@ import { defineComponent, provide } from 'vue';
 
 import { isInDevUi } from '../dev-ui.js';
 import { SEND_COMMAND, useDevices } from '../devices.js';
-import { ConnectionState } from './ConnectionState.js';
 import { DeviceCard } from './DeviceCard.js';
+import { MqttIndicator } from './MqttIndicator.js';
 import { Toasts } from './Toasts.js';
+import { WebSocketIndicator } from './WebSocketIndicator.js';
 
 /**
  * The whole panel. The Dev UI has its own page title, so the panel hides its title there.
  */
 export const App = defineComponent({
-	components: { ConnectionState, DeviceCard, Toasts },
+	components: { DeviceCard, MqttIndicator, Toasts, WebSocketIndicator },
 	props: {
 		connection: { type: Object, required: true }
 	},
 	setup({ connection }) {
 
-		const { devices, isLoaded, connectionState, sendCommand } = useDevices(connection);
+		const { devices, isLoaded, connectionState, mqttState, sendCommand } = useDevices(connection);
 
 		provide(SEND_COMMAND, sendCommand);
 
-		return { devices, isLoaded, connectionState, isInDevUi };
+		return { devices, isLoaded, connectionState, mqttState, isInDevUi };
 	},
 	template: `
 		<header class="top">
 			<h1 v-if="!isInDevUi">Devices</h1>
-			<ConnectionState :state="connectionState" />
+			<WebSocketIndicator :state="connectionState" />
+			<MqttIndicator :state="mqttState" />
 		</header>
 		<main>
 			<p v-if="!isLoaded" class="dim">Waiting for devices.</p>

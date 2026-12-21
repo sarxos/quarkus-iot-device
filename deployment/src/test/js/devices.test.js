@@ -46,6 +46,7 @@ beforeEach(() => {
 	panel = useDevices(connection);
 
 	connection.emit('snapshot', {
+		mqtt_connected: false,
 		devices: [{
 			id: 'barrel',
 			entities: [
@@ -130,6 +131,23 @@ test('a click without a connection leaves the checkbox at the value of the appli
 
 	assert.equal(target.checked, false);
 	assert.deepEqual(texts(), ['Pump - not connected, command not sent']);
+});
+
+test('the state of the broker comes from the application', () => {
+
+	assert.equal(panel.mqttState.value, 'disconnected');
+
+	connection.emit('mqtt', { connected: true });
+	assert.equal(panel.mqttState.value, 'connected');
+
+	connection.emit('state', 'closed');
+	assert.equal(panel.mqttState.value, 'unknown');
+
+	connection.emit('snapshot', { mqtt_connected: true, devices: [] });
+	assert.equal(panel.mqttState.value, 'connected');
+
+	connection.emit('mqtt', { connected: false });
+	assert.equal(panel.mqttState.value, 'disconnected');
 });
 
 test('the same message shows once and stays longer', () => {

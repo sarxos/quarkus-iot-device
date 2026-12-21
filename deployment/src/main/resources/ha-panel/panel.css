@@ -96,7 +96,9 @@ code {
 	font-weight: 600;
 }
 
-.connection {
+/* Indicators of the connections. Every state has its own shape and motion, see the components. */
+
+.indicator {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.375rem;
@@ -104,20 +106,176 @@ code {
 	color: var(--lumo-secondary-text-color);
 }
 
-.connection::before {
-	content: "";
-	width: 0.5rem;
-	height: 0.5rem;
-	border-radius: 50%;
-	background: var(--lumo-warning-color);
+.indicator-icon {
+	width: 1.25rem;
+	height: 1.25rem;
+	overflow: visible;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	transition: color 300ms ease-out;
 }
 
-.connection[data-state="open"]::before {
-	background: var(--lumo-success-color);
+.indicator-icon * {
+	transform-box: fill-box;
+	transform-origin: center;
 }
 
-.connection[data-state="closed"]::before {
-	background: var(--lumo-error-color);
+.indicator[data-state="connected"] .indicator-icon,
+.indicator[data-state="open"] .indicator-icon {
+	color: var(--lumo-success-color);
+}
+
+.indicator[data-state="connecting"] .indicator-icon {
+	color: var(--lumo-warning-color);
+}
+
+.indicator[data-state="disconnected"] .indicator-icon,
+.indicator[data-state="closed"] .indicator-icon {
+	color: var(--lumo-error-color);
+	animation: indicator-shake 400ms ease-in-out;
+}
+
+.indicator[data-state="unknown"] .indicator-icon {
+	color: var(--lumo-secondary-text-color);
+}
+
+/* The cross draws itself when the connection goes away. */
+
+.indicator-cross {
+	stroke-dasharray: 26;
+	animation: indicator-draw 300ms ease-out both;
+}
+
+.indicator-question circle:first-child {
+	fill: var(--lumo-base-color);
+	stroke-width: 1.6;
+}
+
+.indicator-question path {
+	stroke-width: 1.6;
+}
+
+.indicator-question-dot {
+	fill: currentColor;
+}
+
+.indicator-question {
+	animation: indicator-breathe 1.6s ease-in-out infinite;
+}
+
+.indicator[data-state="unknown"] .mqtt-wave,
+.indicator[data-state="unknown"] .mqtt-dot {
+	opacity: 0.45;
+}
+
+/* MQTT: the waves go out from the dot, one after the other. */
+
+.mqtt-dot {
+	fill: currentColor;
+	stroke: none;
+}
+
+.indicator[data-state="connected"] .mqtt-wave {
+	animation: mqtt-wave 2.4s ease-in-out infinite;
+}
+
+.indicator[data-state="connected"] .mqtt-wave + .mqtt-wave {
+	animation-delay: 300ms;
+}
+
+/* WebSocket: the arrows carry the messages up and down. */
+
+.indicator[data-state="open"] .ws-up {
+	animation: ws-up 2s ease-in-out infinite;
+}
+
+.indicator[data-state="open"] .ws-down {
+	animation: ws-down 2s ease-in-out 1s infinite;
+}
+
+.indicator[data-state="connecting"] .ws-arrow {
+	animation: ws-blink 1s ease-in-out infinite;
+}
+
+.indicator[data-state="connecting"] .ws-down {
+	animation-delay: 500ms;
+}
+
+@keyframes mqtt-wave {
+	0%, 60%, 100% {
+		opacity: 0.35;
+	}
+
+	25% {
+		opacity: 1;
+	}
+}
+
+@keyframes ws-up {
+	0%, 50%, 100% {
+		transform: translateY(0);
+	}
+
+	25% {
+		transform: translateY(-2px);
+	}
+}
+
+@keyframes ws-down {
+	0%, 50%, 100% {
+		transform: translateY(0);
+	}
+
+	25% {
+		transform: translateY(2px);
+	}
+}
+
+@keyframes ws-blink {
+	50% {
+		opacity: 0.3;
+	}
+}
+
+@keyframes indicator-breathe {
+	50% {
+		opacity: 0.55;
+		transform: scale(0.85);
+	}
+}
+
+@keyframes indicator-draw {
+	from {
+		stroke-dashoffset: 26;
+	}
+
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes indicator-shake {
+	25% {
+		transform: translateX(-2px);
+	}
+
+	75% {
+		transform: translateX(2px);
+	}
+}
+
+/* Text for a screen reader only. */
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 /* Device card. */
@@ -400,8 +558,17 @@ input[type="checkbox"] {
 
 @media (prefers-reduced-motion: reduce) {
 	.icon,
+	.indicator-icon,
+	.indicator-icon *,
 	.toast-enter-active,
 	.toast-leave-active {
 		transition: none;
+	}
+
+	/* The state stays clear without motion - each one has its own shape. */
+
+	.indicator-icon,
+	.indicator-icon * {
+		animation: none !important;
 	}
 }

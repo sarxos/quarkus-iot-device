@@ -9,6 +9,16 @@ import { showError, showInfo } from './toasts.js';
 export const SEND_COMMAND = Symbol('sendCommand');
 
 /**
+ * States of the connection between the application and the MQTT broker. It is unknown while the
+ * panel has no connection to the application.
+ */
+const MqttState = Object.freeze({
+	UNKNOWN: 'unknown',
+	CONNECTED: 'connected',
+	DISCONNECTED: 'disconnected'
+});
+
+/**
  * Keeps the devices up to date with the events of the connection.
  *
  * An entity with a command on its way has two more fields. The field requested is the last value
@@ -17,14 +27,16 @@ export const SEND_COMMAND = Symbol('sendCommand');
  * also when the application answers slowly.
  *
  * @param {DeviceConnection} connection the connection to the application
- * @returns the devices, the state of the connection, and the function that sends a command
+ * @returns the devices, the state of the connection, the state of the connection between the
+ * application and the MQTT broker, and the function that sends a command
  */
 export function useDevices(connection) {
 
 	const state = reactive({
 		devices: [],
 		isLoaded: false,
-		connectionState: 'connecting'
+		connectionState: 'connecting',
+		mqttState: MqttState.UNKNOWN
 	});
 
 	connection.addEventListener('state', ({ detail }) => {
@@ -32,13 +44,22 @@ export function useDevices(connection) {
 		state.connectionState = detail;
 
 		if (detail === 'closed') {
+
+			// Only the application knows about the broker, and nobody can ask it now.
+
+			state.mqttState = MqttState.UNKNOWN;
 			dropCommands();
 		}
 	});
 
 	connection.addEventListener('snapshot', ({ detail }) => {
 		state.devices = detail.devices;
+		state.mqttState = mqttStateOf(detail.mqtt_connected);
 		state.isLoaded = true;
+	});
+
+	connection.addEventListener('mqtt', ({ detail }) => {
+		state.mqttState = mqttStateOf(detail.connected);
 	});
 
 	connection.addEventListener('changed', ({ detail }) => {
@@ -145,4 +166,8 @@ export function useDevices(connection) {
 	}
 
 	return { ...toRefs(state), sendCommand };
+}
+
+function mqttStateOf(isConnected) {
+	return isConnected ? MqttState.CONNECTED : MqttState.DISCONNECTED;
 }
