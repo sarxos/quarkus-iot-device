@@ -126,6 +126,7 @@ class TransportsTest {
 			assertThat(snapshot).contains("\"every\":\"1s\"");
 			assertThat(snapshot).contains("\"device_class\":\"distance\"");
 			assertThat(snapshot).contains("\"manufacturer\":");
+			assertThat(snapshot).contains("\"bean_class\":\"pl.beczkochron.Beczkochron\"");
 
 			connection.sendTextAndAwait("{\"entity\":\"upper_level\",\"value\":\"70\"}");
 

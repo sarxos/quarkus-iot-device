@@ -72,8 +72,8 @@ record PanelLocation(
 	/**
 	 * Returns the static resource endpoint of one panel file.
 	 *
-	 * @param file the file name, for example {@code panel.js}
-	 * @return Endpoint of the file, for example {@code /q/ha/panel.js}
+	 * @param file the file name, for example {@code main.js}
+	 * @return Endpoint of the file, for example {@code /q/ha/main.js}
 	 */
 	String endpointOf(final String file) {
 		return endpoint + "/" + file;

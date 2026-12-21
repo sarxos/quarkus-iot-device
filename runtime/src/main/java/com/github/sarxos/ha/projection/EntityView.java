@@ -7,12 +7,11 @@ import com.github.sarxos.ha.runtime.EntityState;
 
 /**
  * Read-only view of one entity, with its description from the model and its current state. All
- * projections read entities through this view - the WebSocket snapshot, the Dev UI card and the
- * service panel. So a new attribute of an entity goes to one place, not to a copy in each
- * transport.
+ * projections read entities through this view - the WebSocket snapshot and the JSON-RPC methods of
+ * dev mode. So a new attribute of an entity goes to one place, not to a copy in each transport.
  * <p>
- * The Dev UI sends this record as it is, and its JSON names are the component names. The service
- * panel and the Dev UI card read these names in JavaScript, so a rename of a component breaks them.
+ * JSON-RPC sends this record as it is, and its JSON names are the component names. AI agents read
+ * them through Dev MCP.
  * Attributes that do not apply to the entity kind are {@code null}. Created with
  * {@link #of(EntityState)} or {@link #builder()}.
  *

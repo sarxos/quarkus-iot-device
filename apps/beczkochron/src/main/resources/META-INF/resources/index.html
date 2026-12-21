@@ -279,8 +279,12 @@
   // Protocol of /ws/device (DeviceWebSocket of the Home Assistant extension):
   //   server -> client  {"type":"snapshot","devices":[{"id","name","entities":[{"id","kind","value","overridden",..}]}]}
   //   server -> client  {"type":"changed","device","entity","value","overridden","source"}
+  //   server -> client  {"type":"accepted","device","entity","value"}   not used here, the change is enough
   //   server -> client  {"type":"rejected","device","entity","reason","value"}
+  //   server -> client  {"type":"queued","device","entity"}
+  //   server -> client  {"type":"pong"}   answer to a ping
   //   client -> server  {"entity":"pump","value":"ON"}
+  //   client -> server  {"type":"ping"}
   // The slider moves the simulated barrel to a new level. It overrides the read-only liquid_level
   // sensor (ha.overrides.enabled=true) and releases the override at once (empty value). The
   // simulator takes the new level, and the release reads it back as a fresh value.
@@ -289,19 +293,53 @@
   // after max_pump_time.
 
   const $ = id => document.getElementById(id);
+  const RETRY_DELAY = 3000;   // wait before a new connection, in milliseconds
+  const PING_DELAY  = 5000;   // time without any message before the page sends a ping
+  const ANSWER_TIME = 5000;   // time for an answer to a ping, or for a new connection to open
+
   let ws = null;
+  let timer;
   const values = {};       // entity id -> value
   const overridden = {};   // entity id -> boolean
+
+  // The page waits only for one thing at once - the next ping, an answer or the next connection.
+  // So a new wait replaces the last one.
+  function wait(time, action) {
+    clearTimeout(timer);
+    timer = setTimeout(action, time);
+  }
+
+  // A network that fails does not close a WebSocket, and the browser shows it as open for many
+  // minutes. So after a quiet time the page sends a ping, and without an answer the connection is
+  // lost.
+  function pingLater() {
+    wait(PING_DELAY, () => {
+      ws.send(JSON.stringify({ type: 'ping' }));
+      wait(ANSWER_TIME, disconnect);
+    });
+  }
+
+  // The browser reports the end of a lost connection late, so the handlers go away first, and then
+  // the late event does not count.
+  function disconnect() {
+    ws.onopen = ws.onclose = ws.onmessage = null;
+    ws.close();
+    ws = null;
+    setWs(false);
+    addLog('Utracono połączenie - ponowna próba za 3 s', 'ev-ws');
+    wait(RETRY_DELAY, connect);
+  }
 
   // WebSocket
   function connect() {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(`${proto}://${location.host}/ws/device`);
+    wait(ANSWER_TIME, disconnect);
 
-    ws.onopen  = () => { setWs(true);  addLog('Połączono z urządzeniem', 'ev-ws'); };
-    ws.onclose = () => { setWs(false); addLog('Utracono połączenie - ponowna próba za 3 s', 'ev-ws'); setTimeout(connect, 3000); };
-    ws.onerror = () => ws.close();
+    ws.onopen  = () => { setWs(true); pingLater(); addLog('Połączono z urządzeniem', 'ev-ws'); };
+    ws.onclose = disconnect;
     ws.onmessage = e => {
+      pingLater();
       let msg;
       try { msg = JSON.parse(e.data); } catch { return; }
       switch (msg.type) {
@@ -325,6 +363,9 @@
           addLog(`Odrzucono ${msg.entity}: ${msg.reason}`, 'ev-err');
           if (msg.entity === 'liquid_level') disableSimulation();
           break;
+        case 'queued':
+          addLog(`${msg.entity}: komenda czeka na gotowość urządzenia`, 'ev-ws');
+          break;
       }
       render();
     };
@@ -341,9 +382,18 @@
   const enableSimulation = () => setSimulation(true);
   const disableSimulation = () => setSimulation(false);
 
-  function send(entity, value) {
-    if (ws?.readyState === WebSocket.OPEN)
-      ws.send(JSON.stringify({ entity, value: value === null ? '' : String(value) }));
+  // Sends a command and then adds the text about it to the events. Without a connection the command
+  // is not sent, the events say so, and the controls go back to the values of the device. The text
+  // can be left out. Returns true when the command was sent.
+  function send(entity, value, text, cls) {
+    if (ws?.readyState !== WebSocket.OPEN) {
+      addLog(`${entity}: brak połączenia, komenda nie została wysłana`, 'ev-err');
+      render();
+      return false;
+    }
+    ws.send(JSON.stringify({ entity, value: value === null ? '' : String(value) }));
+    if (text) addLog(text, cls);
+    return true;
   }
 
   // Render
@@ -388,8 +438,7 @@
   // Controls
   $('pump-btn').onclick = () => {
     const next = values.pump === true ? 'OFF' : 'ON';
-    addLog(`Ręczna zmiana pompy -> ${next}`, 'ev-pump');
-    send('pump', next);
+    send('pump', next, `Ręczna zmiana pompy -> ${next}`, 'ev-pump');
   };
 
   let sliding = false;
@@ -427,19 +476,16 @@
     sliding = false;
     const v = parseFloat(e.target.value);
     const locked = $('lock-chk').checked;
-    addLog(`Ustawiony poziom: ${v.toFixed(1)} cm${locked ? ' (czujnik zablokowany)' : ''}`, 'ev-auto');
-    send('liquid_level', v);
-    if (!locked) send('liquid_level', null);
+    const sent = send('liquid_level', v, `Ustawiony poziom: ${v.toFixed(1)} cm${locked ? ' (czujnik zablokowany)' : ''}`, 'ev-auto');
+    if (sent && !locked) send('liquid_level', null);
   };
 
   $('lock-chk').onchange = e => {
     if (e.target.checked) {
       const v = parseFloat($('level-slider').value);
-      addLog(`Czujnik zablokowany na ${v.toFixed(1)} cm`, 'ev-auto');
-      send('liquid_level', v);
+      send('liquid_level', v, `Czujnik zablokowany na ${v.toFixed(1)} cm`, 'ev-auto');
     } else {
-      addLog('Czujnik odblokowany', 'ev-auto');
-      send('liquid_level', null);
+      send('liquid_level', null, 'Czujnik odblokowany', 'ev-auto');
     }
   };
 
@@ -447,10 +493,9 @@
     const upper   = $('in-upper').value;
     const lower   = $('in-lower').value;
     const maxtime = $('in-maxtime').value;
-    if (upper)   send('upper_level',   upper);
-    if (lower)   send('lower_level',   lower);
-    if (maxtime) send('max_pump_time', maxtime);
-    addLog(`Parametry: górny=${upper} cm  dolny=${lower} cm  max=${maxtime} s`);
+    if (upper)   send('upper_level',   upper,   `Górny poziom: ${upper} cm`);
+    if (lower)   send('lower_level',   lower,   `Dolny poziom: ${lower} cm`);
+    if (maxtime) send('max_pump_time', maxtime, `Maksymalny czas pompy: ${maxtime} s`);
   };
 
   // Helpers

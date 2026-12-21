@@ -23,7 +23,7 @@ public sealed interface CommandResult {
 	/**
 	 * The command waits in the queue of its device, because the device is not ready yet - it
 	 * restores its values after a restart, see {@link Restoring}. The command takes effect when the
-	 * device is ready. If it fails then, the failure is logged.
+	 * device is ready. {@link QueuedCommandCompletedEvent} then tells its final result.
 	 */
 	record Queued() implements CommandResult {}
 

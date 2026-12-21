@@ -15,14 +15,27 @@ import com.github.sarxos.ha.projection.EntityView;
  * <pre>
  * server -> client  {"type":"snapshot","devices":[{"id":..,"name":..,"entities":[{"id":"pump","kind":"switch","writable":true,..}]}]}
  * server -> client  {"type":"changed","device":..,"entity":"pump","value":true,"overridden":false,"source":..}
- * server -> client  {"type":"rejected","device":..,"entity":..,"reason":..,"value":..}   (only to the sender)
+ * server -> client  {"type":"accepted","device":..,"entity":..,"value":..}
+ * server -> client  {"type":"rejected","device":..,"entity":..,"reason":..,"value":..}
+ * server -> client  {"type":"queued","device":..,"entity":..}
+ * server -> client  {"type":"pong"}
  * client -> server  {"device":"beczkochron_01","entity":"pump","value":"ON"}            (device is optional)
+ * client -> server  {"type":"ping"}
  * </pre>
  *
+ * Every command gets one final answer, {@code accepted} or {@code rejected}, and only its sender
+ * gets it. While the device restores its values after a restart, the sender first gets
+ * {@code queued}. The final answer to such a command goes to all clients, because the endpoint
+ * does not keep the connection that sent it. The current value in an answer lets the page correct
+ * its control.
+ * <p>
+ * A page can send {@code ping} to check that the application is still there. A network that fails
+ * does not close the connection, so without an answer the page would show old values as current.
+ * <p>
  * A command with an empty value on a read-only sensor removes its override, when overrides are
  * enabled.
  * <p>
- * Every message is a DTO. JSON names are the contract with the browser, so
+ * Every message is a DTO. JSON names are the contract with the client, so
  * renaming a component in Java does not change the protocol. The extension finds these classes in
  * the index by their Jackson annotations and registers them for reflection in a native image.
  *
@@ -35,16 +48,27 @@ public final class Messages {
 	}
 
 	/**
-	 * Command from the browser.
+	 * Message from the client, a command or a ping. A command has no type.
 	 *
+	 * @param type {@code ping} for a ping, {@code null} for a command
 	 * @param device device identifier, may be {@code null} when the entity is unique
 	 * @param entity entity identifier
 	 * @param value value in wire format, for example {@code ON} or {@code 42.5}
 	 */
-	public record CommandDto(
+	public record RequestDto(
+		@JsonProperty("type") String type,
 		@JsonProperty("device") String device,
 		@JsonProperty("entity") String entity,
 		@JsonProperty("value") String value) {
+
+		/**
+		 * Tells whether the client only checks that the application is there.
+		 *
+		 * @return True for a ping, false for a command
+		 */
+		public boolean isPing() {
+			return "ping".equals(type);
+		}
 
 		/**
 		 * Returns the address of the commanded entity.
@@ -83,22 +107,26 @@ public final class Messages {
 	 * @param name human readable name
 	 * @param manufacturer manufacturer, may be empty
 	 * @param model model, may be empty
+	 * @param fqcn device FQCN, omitted in production
 	 * @param entities entities of the device
 	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record DeviceDto(
 		@JsonProperty("id") String id,
 		@JsonProperty("name") String name,
 		@JsonProperty("manufacturer") String manufacturer,
 		@JsonProperty("model") String model,
+		@JsonProperty("bean_class") String fqcn,
 		@JsonProperty("entities") List<EntityDto> entities) {
 
 		/**
 		 * Makes the message part of a device from its view.
 		 *
 		 * @param device the device view
+		 * @param fqcn device FQCN, {@code null} to leave it out
 		 * @return Device in a snapshot
 		 */
-		public static DeviceDto of(final DeviceView device) {
+		public static DeviceDto of(final DeviceView device, final String fqcn) {
 
 			final var entities = device
 				.entities()
@@ -111,7 +139,7 @@ public final class Messages {
 			final var manufacturer = device.manufacturer();
 			final var model = device.model();
 
-			return new DeviceDto(id, name, manufacturer, model, entities);
+			return new DeviceDto(id, name, manufacturer, model, fqcn, entities);
 		}
 	}
 
@@ -388,12 +416,12 @@ public final class Messages {
 	}
 
 	/**
-	 * Change of an entity value, sent to all browsers.
+	 * Change of an entity value, or of its override only, sent to all clients.
 	 *
 	 * @param type always {@code changed}
 	 * @param device device identifier
 	 * @param entity entity identifier
-	 * @param value new value
+	 * @param value current value
 	 * @param overridden whether the value is overridden
 	 * @param source who caused the change
 	 */
@@ -427,13 +455,57 @@ public final class Messages {
 	}
 
 	/**
-	 * Rejection of a command, sent only to the browser that sent it.
+	 * Answer to a ping of a client.
+	 *
+	 * @param type always {@code pong}
+	 */
+	public record PongDto(
+		@JsonProperty("type") String type) {
+
+		/**
+		 * Creates an answer to a ping.
+		 */
+		public PongDto() {
+			this("pong");
+		}
+	}
+
+	/**
+	 * Final answer to a command that took effect. When the command changed the value, all clients
+	 * also get the change.
+	 *
+	 * @param type always {@code accepted}
+	 * @param device device identifier
+	 * @param entity entity identifier
+	 * @param value current value, it can already be different from the commanded one
+	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record AcceptedDto(
+		@JsonProperty("type") String type,
+		@JsonProperty("device") String device,
+		@JsonProperty("entity") String entity,
+		@JsonProperty("value") Object value) {
+
+		/**
+		 * Creates an answer to an accepted command.
+		 *
+		 * @param device device identifier
+		 * @param entity entity identifier
+		 * @param value current value
+		 */
+		public AcceptedDto(final String device, final String entity, final Object value) {
+			this("accepted", device, entity, value);
+		}
+	}
+
+	/**
+	 * Final answer to a command that was refused.
 	 *
 	 * @param type always {@code rejected}
 	 * @param device device identifier
 	 * @param entity entity identifier
 	 * @param reason why the command was rejected
-	 * @param value current value, so the browser can revert its input
+	 * @param value current value, so the client can revert its input
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record RejectedDto(
@@ -453,6 +525,32 @@ public final class Messages {
 		 */
 		public RejectedDto(final String device, final String entity, final String reason, final Object value) {
 			this("rejected", device, entity, reason, value);
+		}
+	}
+
+	/**
+	 * Notice that a command waits, because its device still restores its values after a restart.
+	 * Sent only to the client that sent the command. When the device is ready, the command gets
+	 * its final answer, {@link AcceptedDto} or {@link RejectedDto}.
+	 *
+	 * @param type always {@code queued}
+	 * @param device device identifier
+	 * @param entity entity identifier
+	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record QueuedDto(
+		@JsonProperty("type") String type,
+		@JsonProperty("device") String device,
+		@JsonProperty("entity") String entity) {
+
+		/**
+		 * Creates a notice of a waiting command.
+		 *
+		 * @param device device identifier
+		 * @param entity entity identifier
+		 */
+		public QueuedDto(final String device, final String entity) {
+			this("queued", device, entity);
 		}
 	}
 }

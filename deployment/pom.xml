@@ -63,6 +63,23 @@
             <groupId>org.ow2.asm</groupId>
             <artifactId>asm</artifactId>
         </dependency>
+        <!--
+            Vue for the service panel. We copy a single file from this package into the panel, a
+            ready-made build for browsers that already contains everything Vue needs to run there.
+            The package also pulls in its own dependencies (template compiler, server-side rendering
+            and so on). We never use them, so we exclude them all.
+        -->
+        <dependency>
+            <groupId>org.mvnpm</groupId>
+            <artifactId>vue</artifactId>
+            <version>${vue.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
         <dependency>
             <groupId>com.github.sarxos</groupId>
             <artifactId>quarkus-home-assistant-testkit</artifactId>

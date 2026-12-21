@@ -12,10 +12,10 @@ import jakarta.inject.Singleton;
 
 
 /**
- * Fires {@link Changed} events with the entity qualifier and the exact value type, so observers can
- * declare {@code @Observes @Entity("pump") Changed<Boolean>} as well as
- * {@code @Observes Changed<?>}. Synchronous observers (domain rules) run first, asynchronous ones
- * (transports) afterwards.
+ * Tells the application and the transports about changes of entities. It fires {@link Changed}
+ * events with the entity qualifier and the exact value type, so observers can declare
+ * {@code @Observes @Entity("pump") Changed<Boolean>} as well as {@code @Observes Changed<?>}.
+ * Synchronous observers (domain rules) run first, asynchronous ones (transports) afterwards.
  * <p>
  * A failure of a synchronous observer goes back to the caller. A failure of an asynchronous
  * observer cannot go back, because the caller is gone. ArC logs it as an error, with the observer
@@ -36,6 +36,9 @@ public class ChangeBus {
 	@Inject
 	Event<Changed<?>> events;
 
+	@Inject
+	Event<OverrideChangedEvent> overrides;
+
 	/**
 	 * Fires the change to synchronous observers and then to asynchronous ones.
 	 *
@@ -51,5 +54,14 @@ public class ChangeBus {
 
 		event.fire(change);
 		event.fireAsync(change);
+	}
+
+	/**
+	 * Fires the start or the end of an override that did not change the value.
+	 *
+	 * @param change the change of the override
+	 */
+	void fire(final OverrideChangedEvent change) {
+		overrides.fireAsync(change);
 	}
 }

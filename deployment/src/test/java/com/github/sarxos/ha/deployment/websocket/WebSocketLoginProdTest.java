@@ -88,7 +88,9 @@ class WebSocketLoginProdTest {
 		final var handshake = open(Map.of("Authorization", basic(OPERATOR, PASSWORD)));
 
 		assertThat(handshake.status()).isEqualTo(SWITCHING_PROTOCOLS);
-		assertThat(handshake.message()).contains("snapshot");
+		assertThat(handshake.message())
+			.contains("snapshot")
+			.doesNotContain("bean_class");
 	}
 
 	@Test

@@ -5,6 +5,7 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpRequest;
@@ -148,6 +149,33 @@ public final class WebSocketClient {
 	}
 
 	/**
+	 * Opens the endpoint over a plain TCP socket and reads nothing after the handshake, like a page
+	 * that a phone put to sleep.
+	 *
+	 * @return The open socket, the caller closes it
+	 * @throws Exception when the connection fails
+	 */
+	public static Socket connect() throws Exception {
+
+		final var port = WEB_SOCKET.getPort();
+		final var socket = new Socket();
+
+		// A small buffer fills up soon, so the test is short. It must be set before the connection.
+
+		socket.setReceiveBufferSize(4096);
+		socket.connect(new InetSocketAddress("localhost", port));
+
+		final var host = "localhost:" + port;
+		final var bytes = upgrade(host, null, null).getBytes(StandardCharsets.US_ASCII);
+		final var output = socket.getOutputStream();
+
+		output.write(bytes);
+		output.flush();
+
+		return socket;
+	}
+
+	/**
 	 * Sends a handshake over a plain TCP socket and reads the status. The HTTP client of the JDK does
 	 * not let a test set the {@code Host} header, which a browser sends after DNS rebinding.
 	 *
@@ -172,18 +200,7 @@ public final class WebSocketClient {
 	 */
 	public static int handshake(final String host, final String origin, final String forwardedHost) throws Exception {
 
-		final var originLine = header("Origin", origin);
-		final var forwardedLine = header("X-Forwarded-Host", forwardedHost);
-		final var request = """
-			GET /ws/device HTTP/1.1\r
-			Host: %s\r
-			%s%sUpgrade: websocket\r
-			Connection: Upgrade\r
-			Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r
-			Sec-WebSocket-Version: 13\r
-			\r
-			""".formatted(host, originLine, forwardedLine);
-
+		final var request = upgrade(host, origin, forwardedHost);
 		final var port = WEB_SOCKET.getPort();
 
 		try (final var socket = new Socket("localhost", port)) {
@@ -211,6 +228,25 @@ public final class WebSocketClient {
 				return Integer.parseInt(status[1]);
 			}
 		}
+	}
+
+	/**
+	 * Makes the request that opens the endpoint.
+	 */
+	private static String upgrade(final String host, final String origin, final String forwardedHost) {
+
+		final var originLine = header("Origin", origin);
+		final var forwardedLine = header("X-Forwarded-Host", forwardedHost);
+
+		return """
+			GET /ws/device HTTP/1.1\r
+			Host: %s\r
+			%s%sUpgrade: websocket\r
+			Connection: Upgrade\r
+			Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r
+			Sec-WebSocket-Version: 13\r
+			\r
+			""".formatted(host, originLine, forwardedLine);
 	}
 
 	/**

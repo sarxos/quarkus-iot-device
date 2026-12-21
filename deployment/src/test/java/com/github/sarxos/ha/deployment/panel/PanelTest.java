@@ -1,15 +1,21 @@
 package com.github.sarxos.ha.deployment.panel;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.STRING;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.State;
@@ -24,6 +30,12 @@ import io.quarkus.test.common.http.TestHTTPResource;
  * from the build.
  */
 class PanelTest {
+
+	/**
+	 * Import of another panel module, for example {@code from './components/App.js'}. The group is
+	 * the path. Vue has no dot at the start, because the import map finds it.
+	 */
+	private static final Pattern RELATIVE_IMPORT = Pattern.compile("from '(\\.[^']+)'");
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
@@ -55,16 +67,78 @@ class PanelTest {
 	}
 
 	@Test
-	void test_servesScriptAndStyles() throws Exception {
+	void test_hasNoDevUiOutsideDevMode() throws Exception {
 
-		final var script = get(panel.resolve("panel.js"));
-		final var styles = get(panel.resolve("panel.css"));
+		final var response = get(panel);
 
-		assertThat(script.statusCode()).isEqualTo(200);
-		assertThat(script.body()).contains("new WebSocket");
-		assertThat(script.body()).contains("meta[name=\"ha-ws-path\"]");
-		assertThat(styles.statusCode()).isEqualTo(200);
-		assertThat(styles.body()).contains("--lumo-base-color");
+		assertThat(response.body()).contains("<meta name=\"ha-dev-ui-path\" content=\"\">");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"main.js",
+		"connection.js",
+		"devices.js",
+		"dev-ui.js",
+		"components/App.js",
+		"components/EntityValue.js",
+		"vendor/vue.esm-browser.prod.js"
+	})
+	void test_servesModulesAsJavaScript(final String file) throws Exception {
+
+		final var uri = panel.resolve(file);
+		final var response = get(uri);
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.headers().firstValue("Content-Type"))
+			.get(STRING)
+			.contains("javascript");
+	}
+
+	@Test
+	void test_servesStyles() throws Exception {
+
+		final var uri = panel.resolve("panel.css");
+		final var response = get(uri);
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.body()).contains("--lumo-base-color");
+	}
+
+	@Test
+	void test_servesEveryImportedModule() throws Exception {
+
+		final var pending = new ArrayDeque<URI>();
+		final var visited = new HashSet<URI>();
+
+		pending.add(panel.resolve("main.js"));
+
+		while (!pending.isEmpty()) {
+
+			final var uri = pending.remove();
+			final var isNew = visited.add(uri);
+
+			if (!isNew) {
+				continue;
+			}
+
+			final var response = get(uri);
+
+			assertThat(response.statusCode())
+				.as("Status of %s", uri)
+				.isEqualTo(200);
+
+			final var body = response.body();
+
+			RELATIVE_IMPORT
+				.matcher(body)
+				.results()
+				.map(match -> match.group(1))
+				.map(uri::resolve)
+				.forEach(pending::add);
+		}
+
+		assertThat(visited).contains(panel.resolve("components/App.js"));
 	}
 
 	/**

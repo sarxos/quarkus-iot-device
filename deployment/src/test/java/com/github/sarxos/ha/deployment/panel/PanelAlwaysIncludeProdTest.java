@@ -8,6 +8,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.jboss.shrinkwrap.api.asset.StringAsset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.quarkus.test.QuarkusProdModeTest;
 
@@ -40,5 +42,16 @@ class PanelAlwaysIncludeProdTest {
 
 		assertThat(response.statusCode()).isEqualTo(200);
 		assertThat(response.body()).contains("ha-ws-path");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", "main.js", "components/App.js" })
+	void test_browserChecksFileBeforeUse(final String file) throws Exception {
+
+		final var uri = PANEL.resolve(file);
+		final var response = get(uri);
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.headers().allValues("Cache-Control")).containsExactly("no-cache");
 	}
 }

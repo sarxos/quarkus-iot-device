@@ -3,10 +3,7 @@ package com.github.sarxos.ha.dev;
 import java.util.List;
 import java.util.function.Predicate;
 
-import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
-import com.github.sarxos.ha.dev.DevUiMessages.ChangeDto;
-import com.github.sarxos.ha.dev.DevUiMessages.CommandResultDto;
 import com.github.sarxos.ha.projection.DeviceView;
 import com.github.sarxos.ha.projection.LovelaceCard;
 import com.github.sarxos.ha.projection.ModelView;
@@ -16,21 +13,27 @@ import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityDescriptor;
 import com.github.sarxos.ha.runtime.EntityState;
 
+import io.quarkus.runtime.annotations.DevMCPEnableByDefault;
 import io.quarkus.runtime.annotations.JsonRpcDescription;
-import io.smallrye.mutiny.Multi;
-import io.smallrye.mutiny.operators.multi.processors.BroadcastProcessor;
-import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 
 /**
- * Gives data to the Dev UI card. The card calls {@link #getDevices()} once and then listens to
- * {@link #streamChanges()}. It changes values with {@link #command(String, String, String)}.
+ * JSON-RPC methods of the extension in dev mode. They have two users:
+ * <ul>
+ * <li>The Lovelace page of the Dev UI ({@code qwc-ha-lovelace.js}) lists the devices and shows
+ * their dashboard cards.</li>
+ * <li>Dev MCP gives the methods to AI agents as tools, with the descriptions from
+ * {@link JsonRpcDescription}. An agent can read the devices and send commands. The Dev MCP server
+ * is off until the user turns it on, for example with {@code quarkus.dev-mcp.enabled=true}. With
+ * {@link DevMCPEnableByDefault} the user does not have to turn on every tool too.</li>
+ * </ul>
+ * The devices page does not use them. It is the service panel, which talks to the WebSocket
+ * endpoint.
  * <p>
- * A command from the card is like a command from Home Assistant. The registry validates it in the
- * same way, and the change goes to all transports. The extension registers this class only in dev
- * mode.
+ * A command is like a command from Home Assistant. The registry validates it in the same way, and
+ * the change goes to all transports. The extension registers this class only in dev mode.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -38,9 +41,9 @@ import jakarta.inject.Singleton;
 public class HaJsonRpcService {
 
 	/**
-	 * Source of changes requested from the Dev UI.
+	 * Source of changes that an agent requested with a Dev MCP tool.
 	 */
-	public static final String SOURCE = "dev-ui";
+	public static final String SOURCE = "dev-mcp";
 
 	/**
 	 * Value of {@link CommandResultDto#accepted()} for a command that is not rejected.
@@ -62,11 +65,6 @@ public class HaJsonRpcService {
 	 */
 	private static final boolean NOT_QUEUED = false;
 
-	/**
-	 * Changes of entity values. A broadcast processor drops changes when no card listens.
-	 */
-	private final BroadcastProcessor<ChangeDto> changes = BroadcastProcessor.create();
-
 	@Inject
 	DeviceRegistry registry;
 
@@ -78,6 +76,7 @@ public class HaJsonRpcService {
 	 *
 	 * @return Devices in registration order
 	 */
+	@DevMCPEnableByDefault
 	@JsonRpcDescription("Returns devices of the application with their entities and current values")
 	public List<DeviceView> getDevices() {
 		return model.devices();
@@ -90,6 +89,7 @@ public class HaJsonRpcService {
 	 * @return YAML of the card
 	 * @throws IllegalArgumentException when no device has the identifier
 	 */
+	@DevMCPEnableByDefault
 	@JsonRpcDescription("Returns the YAML of a Home Assistant dashboard card with the entities of a device")
 	public String getLovelaceCard(@JsonRpcDescription("Device identifier") final String device) {
 
@@ -110,16 +110,6 @@ public class HaJsonRpcService {
 	}
 
 	/**
-	 * Streams changes of entity values.
-	 *
-	 * @return Changes, from now on
-	 */
-	@JsonRpcDescription("Streams changes of Home Assistant entity values")
-	public Multi<ChangeDto> streamChanges() {
-		return changes;
-	}
-
-	/**
 	 * Sets the value of an entity, like a command from Home Assistant.
 	 *
 	 * @param device device identifier
@@ -127,6 +117,7 @@ public class HaJsonRpcService {
 	 * @param value value in wire format, for example {@code ON} or {@code 42.5}
 	 * @return Accepted, queued, or rejected with a reason
 	 */
+	@DevMCPEnableByDefault
 	@JsonRpcDescription("Sets the value of a Home Assistant entity, like a command from Home Assistant")
 	public CommandResultDto command(
 		@JsonRpcDescription("Device identifier") final String device,
@@ -148,24 +139,6 @@ public class HaJsonRpcService {
 	}
 
 	/**
-	 * Passes a change of an entity value to the cards that listen to {@link #streamChanges()}.
-	 *
-	 * @param change the change
-	 */
-	void onChange(@ObservesAsync final Changed<?> change) {
-
-		final var deviceId = change.device();
-		final var entityId = change.entity();
-		final var value = change.newValue();
-		final var overridden = isOverridden(change.address());
-		final var source = change.source();
-
-		final var dto = new ChangeDto(deviceId, entityId, value, overridden, source);
-
-		changes.onNext(dto);
-	}
-
-	/**
 	 * Makes a predicate that finds a device by its identifier.
 	 *
 	 * @param id the device identifier
@@ -175,18 +148,5 @@ public class HaJsonRpcService {
 		return candidate -> candidate
 			.id()
 			.equals(id);
-	}
-
-	/**
-	 * Tells whether the value of an entity is overridden.
-	 *
-	 * @param address the entity address
-	 * @return True when the value is overridden, false also when the entity does not exist
-	 */
-	private boolean isOverridden(final EntityAddress address) {
-		return registry
-			.findEntity(address)
-			.map(EntityState::overridden)
-			.orElse(false);
 	}
 }

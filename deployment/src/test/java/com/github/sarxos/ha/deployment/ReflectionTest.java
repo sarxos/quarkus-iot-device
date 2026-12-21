@@ -51,12 +51,15 @@ class ReflectionTest {
 
 		final var registrations = context.consumeMulti(ReflectiveClassBuildItem.class);
 		final var expected = List.of(
-			Messages.CommandDto.class,
+			Messages.RequestDto.class,
 			Messages.SnapshotDto.class,
+			Messages.AcceptedDto.class,
+			Messages.PongDto.class,
 			Messages.DeviceDto.class,
 			Messages.EntityDto.class,
 			Messages.UpdateDto.class,
 			Messages.RejectedDto.class,
+			Messages.QueuedDto.class,
 			GreetingDto.class);
 
 		for (final var type : expected) {

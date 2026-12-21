@@ -11,7 +11,7 @@ import jakarta.inject.Singleton;
 
 /**
  * Gives the read-only view of all devices and their entities, with current values. Projections
- * (the WebSocket snapshot, the Dev UI card, the service panel) read the model here, so none of them
+ * (the WebSocket snapshot and the JSON-RPC methods of dev mode) read the model here, so none of them
  * maps the registry on its own.
  *
  * @author Bartosz Firyn (sarxos)

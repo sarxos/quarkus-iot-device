@@ -43,4 +43,13 @@ class PanelRootPathTest {
 		assertThat(response.statusCode()).isEqualTo(200);
 		assertThat(response.body()).contains("<meta name=\"ha-ws-path\" content=\"/app/ws/device\">");
 	}
+
+	@Test
+	void test_checksFilesBeforeUseUnderRootPath() throws Exception {
+
+		final var script = server.resolve("/app/q/ha/main.js");
+		final var response = get(script);
+
+		assertThat(response.headers().allValues("Cache-Control")).containsExactly("no-cache");
+	}
 }

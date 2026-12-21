@@ -65,7 +65,11 @@ public class DeviceRegistry {
 	 */
 	public static final String RESTORE = "restore";
 
-	private final ReentrantLockVisitor<Model> model = LockingVisitors.reentrantLockVisitor(new Model());
+	/**
+	 * All devices, entities and behaviors, together with the registry lock. The model itself is
+	 * available only inside a call of this visitor, while the lock is held.
+	 */
+	private final ReentrantLockVisitor<Model> lockedModel = LockingVisitors.reentrantLockVisitor(new Model());
 
 	/**
 	 * Dependencies of computed sensors. Accessed only under the registry lock.
@@ -107,6 +111,9 @@ public class DeviceRegistry {
 	@Inject
 	Event<CommandRejectedEvent> commandRejected;
 
+	@Inject
+	Event<QueuedCommandCompletedEvent> queuedCommandCompleted;
+
 	/**
 	 * Runs the action as one transaction under the registry lock. Ticks, commands and value changes
 	 * never interleave. All writes in the action are grouped - when the outermost transaction ends,
@@ -127,7 +134,7 @@ public class DeviceRegistry {
 	 * @return Devices in registration order
 	 */
 	public List<DeviceDescriptor> devices() {
-		return model.applyReadLocked(Model::allDevices);
+		return lockedModel.applyReadLocked(Model::allDevices);
 	}
 
 	/**
@@ -136,7 +143,7 @@ public class DeviceRegistry {
 	 * @return Entities of all devices, in registration order
 	 */
 	public List<EntityState<?>> entities() {
-		return model.applyReadLocked(Model::allEntities);
+		return lockedModel.applyReadLocked(Model::allEntities);
 	}
 
 	/**
@@ -146,7 +153,7 @@ public class DeviceRegistry {
 	 * @return Entities of the device, empty for an unknown device
 	 */
 	public List<EntityState<?>> entities(final String deviceId) {
-		return model.applyReadLocked(m -> m.entitiesOf(deviceId));
+		return lockedModel.applyReadLocked(model -> model.entitiesOf(deviceId));
 	}
 
 	/**
@@ -156,7 +163,7 @@ public class DeviceRegistry {
 	 * @return The entity, or empty when not found or not unique
 	 */
 	public Optional<EntityState<?>> findEntity(final EntityAddress address) {
-		return model.applyReadLocked(m -> m.find(address));
+		return lockedModel.applyReadLocked(model -> model.find(address));
 	}
 
 	/**
@@ -170,7 +177,7 @@ public class DeviceRegistry {
 	 * @return Accepted, rejected with a reason, or queued
 	 */
 	public CommandResult command(final EntityAddress address, final String raw, final String source) {
-		return write(m -> deliver(m, new SetValue(address, raw, source)));
+		return write(model -> deliver(model, new SetValue(address, raw, source)));
 	}
 
 	/**
@@ -190,13 +197,13 @@ public class DeviceRegistry {
 
 		final var restored = window.isZero() ? List.<EntityState<?>> of() : entities;
 
-		write(m -> {
+		write(model -> {
 			restore
 				.initiate(restored, deadline)
-				.forEach(m::become);
+				.forEach(model::become);
 			restore
 				.takeEarly()
-				.forEach(value -> restoreValue(m, value.address(), value.raw()));
+				.forEach(value -> restoreValue(model, value.address(), value.raw()));
 			return null;
 		});
 	}
@@ -233,9 +240,9 @@ public class DeviceRegistry {
 			return;
 		}
 
-		write(m -> {
+		write(model -> {
 			if (restore.isStarted()) {
-				restoreValue(m, address, raw);
+				restoreValue(model, address, raw);
 			} else {
 				restore.keep(address, raw);
 			}
@@ -246,10 +253,10 @@ public class DeviceRegistry {
 	/**
 	 * Gives a value from before the restart to the device of its entity.
 	 */
-	private void restoreValue(final Model m, final EntityAddress address, final String raw) {
-		m
+	private void restoreValue(final Model model, final EntityAddress address, final String raw) {
+		model
 			.find(address)
-			.ifPresent(state -> deliver(m, deviceIdOf(state), new RestoreValue(state, raw)));
+			.ifPresent(state -> deliver(model, deviceIdOf(state), new RestoreValue(state, raw)));
 	}
 
 	/**
@@ -263,7 +270,7 @@ public class DeviceRegistry {
 
 		final var deviceId = deviceIdOf(state);
 
-		return model.applyReadLocked(m -> m
+		return lockedModel.applyReadLocked(model -> model
 			.behaviorOf(deviceId)
 			.isHolding(state));
 	}
@@ -284,10 +291,10 @@ public class DeviceRegistry {
 
 		final var end = restore.end(at);
 
-		write(m -> {
-			m
+		write(model -> {
+			model
 				.restoringDeviceIds()
-				.forEach(deviceId -> deliver(m, deviceId, end));
+				.forEach(deviceId -> deliver(model, deviceId, end));
 			return null;
 		});
 
@@ -302,8 +309,8 @@ public class DeviceRegistry {
 	 */
 	void register(final EntityState<?> state) {
 
-		write(m -> {
-			m.add(state);
+		write(model -> {
+			model.add(state);
 			return null;
 		});
 
@@ -346,7 +353,7 @@ public class DeviceRegistry {
 	 * @return The result of the action
 	 */
 	private <R> R write(final Function<Model, R> action) {
-		return model.applyWriteLocked(m -> {
+		return lockedModel.applyWriteLocked(model -> {
 
 			final var outermost = depth == 0;
 
@@ -354,7 +361,7 @@ public class DeviceRegistry {
 
 			try {
 
-				final var result = action.apply(m);
+				final var result = action.apply(model);
 
 				if (outermost) {
 					settle();
@@ -464,13 +471,13 @@ public class DeviceRegistry {
 	 * Gives an order to the behavior of the device of its entity. The address may have no device,
 	 * when the entity is unique, so the device is taken from the entity.
 	 */
-	private CommandResult deliver(final Model m, final SetValue order) {
+	private CommandResult deliver(final Model model, final SetValue order) {
 
-		final var found = m.find(order.address());
+		final var found = model.find(order.address());
 
 		if (found.isEmpty()) {
 			final var reason = "Unknown entity " + order.address();
-			reject(m, order, reason);
+			reject(model, order, reason);
 			return CommandResult.rejected(reason);
 		}
 
@@ -479,7 +486,7 @@ public class DeviceRegistry {
 			.address()
 			.device();
 
-		return deliver(m, deviceId, order);
+		return deliver(model, deviceId, order);
 	}
 
 	/**
@@ -489,15 +496,15 @@ public class DeviceRegistry {
 	 * take effect at once.
 	 */
 	private CommandResult deliver(
-		final Model m,
+		final Model model,
 		final String deviceId,
 		final DeviceMessage message) {
 
-		final var current = m.behaviorOf(deviceId);
-		final var transition = current.receive(message, new Context(m));
+		final var current = model.behaviorOf(deviceId);
+		final var transition = current.receive(message, new Context(model));
 		final var next = transition.next();
 
-		m.become(deviceId, next);
+		model.become(deviceId, next);
 
 		if (next != current && next instanceof Running) {
 			ready(deviceId);
@@ -531,7 +538,7 @@ public class DeviceRegistry {
 	 * Logs a rejected command, and tells the transports, so they show it to the user. A failure of
 	 * an observer is logged, and does not go to the caller.
 	 */
-	private void reject(final Model m, final SetValue order, final String reason) {
+	private void reject(final Model model, final SetValue order, final String reason) {
 
 		final var address = order.address();
 		final var raw = order.raw();
@@ -539,7 +546,7 @@ public class DeviceRegistry {
 
 		Log.warnf("Command %s=%s from %s rejected: %s", address, raw, source, reason);
 
-		m
+		model
 			.resolve(address)
 			.map(resolved -> new CommandRejectedEvent(resolved, raw, source, reason))
 			.ifPresent(this::fireRejected);
@@ -555,6 +562,29 @@ public class DeviceRegistry {
 	}
 
 	/**
+	 * Tells the transports the final result of a command that waited in a queue. A failure of an
+	 * observer is logged, and does not go to the caller.
+	 */
+	private void complete(final Model model, final SetValue order, final CommandResult result) {
+
+		final var source = order.source();
+
+		model
+			.resolve(order.address())
+			.map(resolved -> new QueuedCommandCompletedEvent(resolved, source, result))
+			.ifPresent(this::fireCompleted);
+	}
+
+	private void fireCompleted(final QueuedCommandCompletedEvent completed) {
+		try {
+			queuedCommandCompleted.fire(completed);
+		} catch (final RuntimeException e) {
+			Log.errorf(e, "Observers could not handle the result of the queued command for %s",
+				completed.address());
+		}
+	}
+
+	/**
 	 * Registry operations for the behaviors. Made for one delivery of a message, under the registry
 	 * lock, with the model the lock guards.
 	 */
@@ -563,24 +593,29 @@ public class DeviceRegistry {
 		/**
 		 * The model, guarded by the registry lock that the delivery holds.
 		 */
-		private final Model m;
+		private final Model model;
 
-		Context(final Model m) {
-			this.m = m;
+		Context(final Model model) {
+			this.model = model;
 		}
 
 		@Override
 		public CommandResult execute(final SetValue order) {
 
-			final var result = dispatch(m, order);
+			final var result = dispatch(model, order);
 
 			settle();
 
 			if (result instanceof CommandResult.Rejected rejected) {
-				reject(m, order, rejected.reason());
+				reject(model, order, rejected.reason());
 			}
 
 			return result;
+		}
+
+		@Override
+		public void complete(final SetValue order, final CommandResult result) {
+			DeviceRegistry.this.complete(model, order, result);
 		}
 
 		@Override
@@ -589,12 +624,12 @@ public class DeviceRegistry {
 		}
 	}
 
-	private CommandResult dispatch(final Model m, final SetValue order) {
+	private CommandResult dispatch(final Model model, final SetValue order) {
 
 		final var address = order.address();
 		final var raw = order.raw();
 		final var source = order.source();
-		final var found = m.find(address);
+		final var found = model.find(address);
 
 		if (found.isEmpty()) {
 			return CommandResult.rejected("Unknown entity " + address);

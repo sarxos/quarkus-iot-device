@@ -54,7 +54,7 @@ public final class Sample<P, T> implements State<T> {
 	/**
 	 * Creates the source of the values of a sampling entity.
 	 *
-	 * @param <P> type of the bean that gives the values
+	 * @param <P> type of the CDI bean that gives the values (it HAS TO be a CDI bean)
 	 * @param <T> value type of the entity
 	 * @param sampler function that reads one value from the bean
 	 * @return Placeholder state, replaced by the framework at start

@@ -161,6 +161,26 @@ class DeviceBehaviorTest {
 	}
 
 	@Test
+	void test_completesEveryQueuedOrder() {
+
+		final var restoring = new Restoring(DEVICE_ID, List.of(eco));
+
+		context.failing = Set.of("18");
+
+		restoring.receive(order(eco, "18"), context);
+		restoring.receive(order(eco, "19"), context);
+
+		assertThat(context.completed).isEmpty();
+
+		restoring.receive(new EndRestore(NOW), context);
+
+		assertThat(context.completed)
+			.extracting(CommandResult::getClass)
+			.map(Class::getSimpleName)
+			.containsExactly("Rejected", "Accepted");
+	}
+
+	@Test
 	void test_holdsEntitiesThatAwaitOrGotValues() {
 
 		final var restoring = new Restoring(DEVICE_ID, List.of(comfort, eco));
@@ -214,6 +234,11 @@ class DeviceBehaviorTest {
 		private final List<String> calls = new ArrayList<>();
 
 		/**
+		 * Final results of the orders that waited, in the order they came.
+		 */
+		private final List<CommandResult> completed = new ArrayList<>();
+
+		/**
 		 * Raw values whose orders fail with an exception.
 		 */
 		private Set<String> failing = Set.of();
@@ -239,6 +264,11 @@ class DeviceBehaviorTest {
 			}
 
 			return CommandResult.accepted();
+		}
+
+		@Override
+		public void complete(final SetValue order, final CommandResult result) {
+			completed.add(result);
 		}
 
 		@Override

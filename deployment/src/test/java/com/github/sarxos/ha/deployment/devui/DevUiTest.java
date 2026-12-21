@@ -21,8 +21,8 @@ import tools.jackson.databind.JsonNode;
 
 
 /**
- * The Dev UI card gets devices and entities with their current values over JSON-RPC, and it changes
- * values with commands validated like commands from Home Assistant. It also gets a Home Assistant
+ * The JSON-RPC methods of dev mode give devices and entities with their current values, change
+ * values with commands validated like commands from Home Assistant, and give a Home Assistant
  * dashboard card for each device.
  */
 class DevUiTest extends DevUIJsonRPCTest {

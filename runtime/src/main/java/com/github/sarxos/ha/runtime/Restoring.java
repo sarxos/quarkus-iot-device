@@ -36,8 +36,9 @@ import io.quarkus.logging.Log;
  * The values restore together, because one value alone can break a rule that all values together
  * keep. When the device rejects them, it keeps its initial values.
  * <p>
- * A failure of the restore or of a queued order is logged, and the device still becomes
- * {@link Running}. Otherwise it would queue its orders without end.
+ * Each queued order gets its final result with {@link DeviceContext#complete}. A failure of the
+ * restore or of a queued order is logged, and the device still becomes {@link Running}. Otherwise
+ * it would queue its orders without end.
  * <p>
  * Not thread safe. The registry calls it only under its lock.
  *
@@ -156,15 +157,23 @@ final class Restoring implements DeviceBehavior {
 
 	private static void replay(final SetValue order, final DeviceContext context) {
 
+		final var result = execute(order, context);
+
+		context.complete(order, result);
+	}
+
+	private static CommandResult execute(final SetValue order, final DeviceContext context) {
+
 		final var address = order.address();
 		final var raw = order.raw();
 		final var source = order.source();
 
 		try {
-			context.execute(order);
+			return context.execute(order);
 		} catch (final RuntimeException | StackOverflowError e) {
 			Log.errorf(e, "Command %s=%s from %s failed after it waited until the device was ready",
 				address, raw, source);
+			return CommandResult.rejected("The command failed, the application log has the cause");
 		}
 	}
 

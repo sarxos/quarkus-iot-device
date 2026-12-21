@@ -239,11 +239,12 @@ public final class EntityState<T> implements State<T> {
 	private void overrideAndFire(final T newValue, final String source) {
 
 		final var oldValue = effective();
+		final var wasOverridden = overridden;
 
 		this.override = newValue;
 		this.overridden = true;
 
-		fireIfChanged(oldValue, source);
+		fireOverride(oldValue, wasOverridden, source);
 	}
 
 	private void clearOverrideAndFire(final String source) {
@@ -258,11 +259,30 @@ public final class EntityState<T> implements State<T> {
 		}
 
 		final var oldValue = effective();
+		final var wasOverridden = overridden;
 
 		this.override = null;
 		this.overridden = false;
 
-		fireIfChanged(oldValue, source);
+		fireOverride(oldValue, wasOverridden, source);
+	}
+
+	/**
+	 * Tells about an override that started or ended. {@link Changed} is enough when the value
+	 * changed too, because observers can read the override from this state.
+	 */
+	private void fireOverride(final T oldValue, final boolean wasOverridden, final String source) {
+
+		final var isValueSame = Objects.equals(oldValue, effective());
+		final var isOverrideSame = wasOverridden == overridden;
+
+		if (!isValueSame) {
+			fireIfChanged(oldValue, source);
+			return;
+		}
+		if (!isOverrideSame) {
+			bus.fire(new OverrideChangedEvent(address(), source));
+		}
 	}
 
 	private void fireIfChanged(final T oldValue, final String source) {

@@ -13,7 +13,7 @@
     <artifactId>quarkus-home-assistant-dev</artifactId>
     <name>quarkus-home-assistant-dev</name>
     <description>
-        Dev mode part of the Home Assistant extension. Serves data for the Dev UI card.
+        Dev mode part of the Home Assistant extension. Gives JSON-RPC methods to the Dev UI and to Dev MCP.
         Added to the application only in dev mode.
     </description>
 
@@ -21,10 +21,6 @@
         <dependency>
             <groupId>com.github.sarxos</groupId>
             <artifactId>quarkus-home-assistant</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.smallrye.reactive</groupId>
-            <artifactId>mutiny</artifactId>
         </dependency>
     </dependencies>
 </project>

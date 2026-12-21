@@ -25,6 +25,15 @@ interface DeviceContext {
 	CommandResult execute(final SetValue order);
 
 	/**
+	 * Tells the transports the final result of an order that waited in a queue. The transport that
+	 * sent the order knows only that it waits.
+	 *
+	 * @param order the order
+	 * @param result accepted or rejected
+	 */
+	void complete(final SetValue order, final CommandResult result);
+
+	/**
 	 * Restores values of entities, all together. Each value is parsed and range checked alone. Then
 	 * all values are assigned, and each device is validated once, so all values take effect, or
 	 * none of them does.
