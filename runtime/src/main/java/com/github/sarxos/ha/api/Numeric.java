@@ -44,7 +44,7 @@ public @interface Numeric {
 	String unit() default "";
 
 	/**
-	 * Lowest accepted value. Commands below it are rejected.
+	 * Lowest accepted value, a finite number. Commands below it are rejected.
 	 *
 	 * @return Minimum value
 	 */
@@ -52,7 +52,7 @@ public @interface Numeric {
 	double min() default 0;
 
 	/**
-	 * Highest accepted value. Commands above it are rejected.
+	 * Highest accepted value, a finite number. Commands above it are rejected.
 	 *
 	 * @return Maximum value
 	 */

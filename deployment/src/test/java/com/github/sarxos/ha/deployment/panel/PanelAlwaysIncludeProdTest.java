@@ -3,6 +3,7 @@ package com.github.sarxos.ha.deployment.panel;
 import static com.github.sarxos.ha.deployment.panel.PanelProdTest.NO_BROKER;
 import static com.github.sarxos.ha.deployment.panel.PanelProdTest.PANEL;
 import static com.github.sarxos.ha.deployment.panel.PanelTest.get;
+import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.getStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.jboss.shrinkwrap.api.asset.StringAsset;
@@ -44,8 +45,42 @@ class PanelAlwaysIncludeProdTest {
 		assertThat(response.body()).contains("ha-ws-path");
 	}
 
+	@Test
+	void test_hasAsyncApiDocument() throws Exception {
+
+		final var document = PANEL.resolve("asyncapi.json");
+		final var response = get(document);
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.body())
+			.contains("\"asyncapi\" : \"3.0.0\"")
+			.contains("home/lamp/light/set");
+	}
+
+	@Test
+	void test_asyncApiDocumentRejectsPublicHostAfterDnsRebinding() throws Exception {
+
+		final var document = PANEL.resolve("asyncapi.json");
+		final var status = getStatus(document, "evil.example.com:8081", null);
+
+		assertThat(status).isEqualTo(403);
+	}
+
+	/**
+	 * The viewer of the document is large and only the Dev UI needs it.
+	 */
 	@ParameterizedTest
-	@ValueSource(strings = { "", "main.js", "components/App.js" })
+	@ValueSource(strings = { "asyncapi/", "asyncapi/vendor/asyncapi.js" })
+	void test_hasNoAsyncApiViewer(final String file) throws Exception {
+
+		final var uri = PANEL.resolve(file);
+		final var response = get(uri);
+
+		assertThat(response.statusCode()).isEqualTo(404);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", "main.js", "components/App.js", "asyncapi.json" })
 	void test_browserChecksFileBeforeUse(final String file) throws Exception {
 
 		final var uri = PANEL.resolve(file);

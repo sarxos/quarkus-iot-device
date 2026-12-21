@@ -25,6 +25,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <assertj.version>3.27.7</assertj.version>
         <vue.version>3.5.48</vue.version>
+        <asyncapi-react.version>3.3.5</asyncapi-react.version>
+        <asyncapi-specs.version>6.11.1</asyncapi-specs.version>
+        <json-schema-validator.version>3.0.6</json-schema-validator.version>
     </properties>
 
     <dependencyManagement>

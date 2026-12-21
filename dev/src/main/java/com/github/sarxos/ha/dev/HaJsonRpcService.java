@@ -8,10 +8,7 @@ import com.github.sarxos.ha.projection.DeviceView;
 import com.github.sarxos.ha.projection.LovelaceCard;
 import com.github.sarxos.ha.projection.ModelView;
 import com.github.sarxos.ha.runtime.CommandResult;
-import com.github.sarxos.ha.runtime.DeviceDescriptor;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
-import com.github.sarxos.ha.runtime.EntityDescriptor;
-import com.github.sarxos.ha.runtime.EntityState;
 
 import io.quarkus.runtime.annotations.DevMCPEnableByDefault;
 import io.quarkus.runtime.annotations.JsonRpcDescription;
@@ -93,20 +90,14 @@ public class HaJsonRpcService {
 	@JsonRpcDescription("Returns the YAML of a Home Assistant dashboard card with the entities of a device")
 	public String getLovelaceCard(@JsonRpcDescription("Device identifier") final String device) {
 
-		final var descriptor = registry
+		final var view = model
 			.devices()
 			.stream()
 			.filter(deviceWithSameIdAs(device))
 			.findFirst()
 			.orElseThrow(() -> new IllegalArgumentException("No device has id " + device));
 
-		final var entities = registry
-			.entities(device)
-			.stream()
-			.<EntityDescriptor> map(EntityState::descriptor)
-			.toList();
-
-		return LovelaceCard.yaml(descriptor, entities);
+		return LovelaceCard.yaml(view);
 	}
 
 	/**
@@ -144,7 +135,7 @@ public class HaJsonRpcService {
 	 * @param id the device identifier
 	 * @return Predicate that is true for the device with this identifier
 	 */
-	private static Predicate<DeviceDescriptor> deviceWithSameIdAs(final String id) {
+	private static Predicate<DeviceView> deviceWithSameIdAs(final String id) {
 		return candidate -> candidate
 			.id()
 			.equals(id);

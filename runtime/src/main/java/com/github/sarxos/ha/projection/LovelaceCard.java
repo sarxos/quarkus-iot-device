@@ -6,9 +6,6 @@ import static org.apache.commons.lang3.StringUtils.leftPad;
 
 import java.util.List;
 
-import com.github.sarxos.ha.runtime.DeviceDescriptor;
-import com.github.sarxos.ha.runtime.EntityDescriptor;
-
 
 /**
  * Makes the YAML of a Home Assistant dashboard card for one device. The user pastes it into a
@@ -16,7 +13,7 @@ import com.github.sarxos.ha.runtime.EntityDescriptor;
  * <p>
  * The card is a vertical stack. On top is an entities card with every entity of the device. Below
  * is a history graph of the sensors with the measurement state class, when the device has such
- * sensors. Entities are named by {@link EntityDescriptor#homeAssistantId()}, the identifier that
+ * sensors. Entities are named by {@link EntityView#homeAssistantId()}, the identifier that
  * discovery gives to Home Assistant.
  * <p>
  * The structure of the card is small and fixed, so the YAML is written directly, without a YAML
@@ -49,15 +46,15 @@ public final class LovelaceCard {
 	}
 
 	/**
-	 * Makes the YAML of the card.
+	 * Makes the YAML of the card. The card shows the entities in the order of the view.
 	 *
-	 * @param device the device
-	 * @param entities the entities of the device, in the order the card shows them
+	 * @param device the view of the device
 	 * @return YAML of the card, ending with a new line
 	 */
-	public static String yaml(final DeviceDescriptor device, final List<EntityDescriptor> entities) {
+	public static String yaml(final DeviceView device) {
 
 		final var name = device.name();
+		final var entities = device.entities();
 		final var title = quoted(name);
 		final var yaml = new StringBuilder()
 			.append("type: vertical-stack\n")
@@ -94,7 +91,7 @@ public final class LovelaceCard {
 	 * @param yaml the YAML written so far
 	 * @param entities the entities to list
 	 */
-	private static void entities(final StringBuilder yaml, final List<EntityDescriptor> entities) {
+	private static void entities(final StringBuilder yaml, final List<EntityView> entities) {
 
 		// Without items the key would hold null, and Home Assistant wants a list.
 
@@ -122,7 +119,7 @@ public final class LovelaceCard {
 	 * @param entity the entity
 	 * @return True for sensors with the measurement state class
 	 */
-	private static boolean isMeasurement(final EntityDescriptor entity) {
+	private static boolean isMeasurement(final EntityView entity) {
 		return MEASUREMENT.equals(entity.stateClass());
 	}
 

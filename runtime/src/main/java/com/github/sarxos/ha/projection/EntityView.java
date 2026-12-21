@@ -17,6 +17,7 @@ import com.github.sarxos.ha.runtime.EntityState;
  *
  * @author Bartosz Firyn (sarxos)
  * @param id entity identifier
+ * @param homeAssistantId entity identifier in Home Assistant, for example {@code switch.tank_pump}
  * @param name human readable name
  * @param kind Home Assistant component, for example {@code switch}
  * @param writable whether Home Assistant may change the value
@@ -35,6 +36,7 @@ import com.github.sarxos.ha.runtime.EntityState;
  */
 public record EntityView(
 	String id,
+	String homeAssistantId,
 	String name,
 	String kind,
 	boolean writable,
@@ -86,6 +88,7 @@ public record EntityView(
 		final var descriptor = state.descriptor();
 		final var kind = descriptor.kind();
 		final var id = descriptor.id();
+		final var homeAssistantId = descriptor.homeAssistantId();
 		final var name = descriptor.name();
 		final var component = kind.component();
 		final var writable = kind.writable();
@@ -105,6 +108,7 @@ public record EntityView(
 
 		return builder()
 			.id(id)
+			.homeAssistantId(homeAssistantId)
 			.name(name)
 			.kind(component)
 			.writable(writable)
@@ -167,6 +171,7 @@ public record EntityView(
 	public static final class Builder {
 
 		private String id;
+		private String homeAssistantId;
 		private String name;
 		private String kind;
 		private boolean writable;
@@ -194,6 +199,17 @@ public record EntityView(
 		 */
 		public Builder id(final String id) {
 			this.id = id;
+			return this;
+		}
+
+		/**
+		 * Sets the entity identifier in Home Assistant.
+		 *
+		 * @param homeAssistantId the identifier, for example {@code switch.tank_pump}
+		 * @return This builder
+		 */
+		public Builder homeAssistantId(final String homeAssistantId) {
+			this.homeAssistantId = homeAssistantId;
 			return this;
 		}
 
@@ -358,7 +374,8 @@ public record EntityView(
 		 */
 		public EntityView build() {
 			return new EntityView(
-				id, name, kind, writable,
+				id, homeAssistantId,
+				name, kind, writable,
 				valueType, unit,
 				deviceClass, stateClass,
 				min, max, step,

@@ -182,6 +182,7 @@ class ModelViewTest {
 
 		final var pump = entity("pump");
 
+		assertThat(pump.homeAssistantId()).isEqualTo("switch.pool_pump");
 		assertThat(pump.kind()).isEqualTo("switch");
 		assertThat(pump.writable()).isTrue();
 		assertThat(pump.valueType()).isEqualTo("Boolean");

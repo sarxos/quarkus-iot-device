@@ -201,6 +201,42 @@ public final class WebSocketClient {
 	public static int handshake(final String host, final String origin, final String forwardedHost) throws Exception {
 
 		final var request = upgrade(host, origin, forwardedHost);
+
+		return exchange(request);
+	}
+
+	/**
+	 * Gets a page over a plain TCP socket, with any {@code Host} header, and reads only the status.
+	 *
+	 * @param uri the address of the page, only its path is used
+	 * @param host the {@code Host} header, for example {@code evil.example.com:8081}
+	 * @param authorization the {@code Authorization} header, null to send none
+	 * @return HTTP status of the answer
+	 * @throws Exception when the connection fails
+	 */
+	public static int getStatus(final URI uri, final String host, final String authorization) throws Exception {
+
+		final var path = uri.getPath();
+		final var authorizationLine = header("Authorization", authorization);
+		final var request = """
+			GET %s HTTP/1.1\r
+			Host: %s\r
+			%sConnection: close\r
+			\r
+			""".formatted(path, host, authorizationLine);
+
+		return exchange(request);
+	}
+
+	/**
+	 * Sends a raw request and reads the status of the answer.
+	 *
+	 * @param request the request with all its headers
+	 * @return HTTP status of the answer
+	 * @throws Exception when the connection fails
+	 */
+	private static int exchange(final String request) throws Exception {
+
 		final var port = WEB_SOCKET.getPort();
 
 		try (final var socket = new Socket("localhost", port)) {
@@ -220,7 +256,7 @@ public final class WebSocketClient {
 				final var line = reader.readLine();
 
 				if (line == null) {
-					throw new IllegalStateException("Server closed the handshake without a status line");
+					throw new IllegalStateException("Server closed the connection without a status line");
 				}
 
 				final var status = line.split(" ");

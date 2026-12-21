@@ -1,17 +1,10 @@
 package com.github.sarxos.ha.projection;
 
-import static com.github.sarxos.ha.api.BinarySensorDeviceClass.MOISTURE;
-import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
-import static com.github.sarxos.ha.api.StateClass.TOTAL_INCREASING;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-
-import com.github.sarxos.ha.runtime.DeviceDescriptor;
-import com.github.sarxos.ha.runtime.EntityDescriptor;
-import com.github.sarxos.ha.runtime.EntityKind;
 
 
 /**
@@ -19,22 +12,18 @@ import com.github.sarxos.ha.runtime.EntityKind;
  */
 class LovelaceCardTest {
 
-	private static final DeviceDescriptor TANK = new DeviceDescriptor("tank_01", "Rain \"tank\"", "", "", Object.class);
+	private static final String TANK = "Rain \"tank\"";
 
 	@Test
 	void test_listsEntitiesAndDrawsHistoryOfMeasurements() {
 
-		final var level = entity("level", EntityKind.SENSOR)
-			.stateClass(MEASUREMENT)
-			.build();
-		final var pump = entity("pump", EntityKind.SWITCH)
-			.build();
-		final var upper = entity("upper_level", EntityKind.NUMERIC).build();
-		final var leak = entity("leak", EntityKind.BINARY_SENSOR)
-			.deviceClass(MOISTURE)
-			.build();
+		final var level = sensor("sensor.tank_01_level", "measurement");
+		final var pump = entity("switch.tank_01_pump");
+		final var upper = entity("number.tank_01_upper_level");
+		final var leak = entity("binary_sensor.tank_01_leak");
+		final var device = device(TANK, level, pump, upper, leak);
 
-		final var yaml = LovelaceCard.yaml(TANK, List.of(level, pump, upper, leak));
+		final var yaml = LovelaceCard.yaml(device);
 
 		assertThat(yaml).isEqualTo("""
 			type: vertical-stack
@@ -56,28 +45,21 @@ class LovelaceCardTest {
 	@Test
 	void test_leavesOutHistoryWithoutMeasurements() {
 
-		final var uptime = entity("uptime", EntityKind.SENSOR)
-			.stateClass(TOTAL_INCREASING)
-			.build();
+		final var uptime = sensor("sensor.tank_01_uptime", "total_increasing");
+		final var device = device(TANK, uptime);
 
-		final var yaml = LovelaceCard.yaml(TANK, List.of(uptime));
+		final var yaml = LovelaceCard.yaml(device);
 
 		assertThat(yaml)
 			.contains("- entity: sensor.tank_01_uptime")
 			.doesNotContain("history-graph");
 	}
 
-	/**
-	 * Starts an entity of the test device.
-	 *
-	 * @param id the entity identifier, also used as its name
-	 * @param kind the entity kind
-	 * @return Builder with device, identifier, name, kind and value type set
-	 */
 	@Test
 	void test_writesEmptyListForDeviceWithoutEntities() {
 
-		final var yaml = LovelaceCard.yaml(TANK, List.of());
+		final var device = device(TANK);
+		final var yaml = LovelaceCard.yaml(device);
 
 		assertThat(yaml).isEqualTo("""
 			type: vertical-stack
@@ -91,36 +73,45 @@ class LovelaceCardTest {
 	@Test
 	void test_escapesControlCharactersInTitle() {
 
-		final var device = new DeviceDescriptor("tank_02", "Tank\r\n\u0007", "", "", Object.class);
-		final var yaml = LovelaceCard.yaml(device, List.of());
+		final var device = device("Tank\r\n\u0007");
+		final var yaml = LovelaceCard.yaml(device);
 
 		assertThat(yaml).contains("title: \"Tank\\u000d\\n\\u0007\"\n");
 	}
 
-	private static EntityDescriptor.Builder entity(final String id, final EntityKind kind) {
-
-		final var valueType = valueType(kind);
-
-		return EntityDescriptor
-			.builder()
-			.device(TANK)
-			.id(id)
-			.name(id)
-			.kind(kind)
-			.valueType(valueType);
+	/**
+	 * Makes the view of a device with the given entities.
+	 *
+	 * @param name the device name, the title of the card
+	 * @param entities the views of the entities
+	 * @return View of the device
+	 */
+	private static DeviceView device(final String name, final EntityView... entities) {
+		return new DeviceView("tank_01", name, "", "", "Tank", List.of(entities));
 	}
 
 	/**
-	 * Returns the value type of an entity kind - a boolean for switches and binary sensors, a
-	 * number for the others.
+	 * Makes the view of an entity that is not a sensor.
 	 *
-	 * @param kind the entity kind
-	 * @return Value type
+	 * @param homeAssistantId the identifier in Home Assistant
+	 * @return View of the entity
 	 */
-	private static Class<?> valueType(final EntityKind kind) {
-		return switch (kind) {
-			case SWITCH, BINARY_SENSOR -> Boolean.class;
-			case SENSOR, NUMERIC -> Double.class;
-		};
+	private static EntityView entity(final String homeAssistantId) {
+		return sensor(homeAssistantId, null);
+	}
+
+	/**
+	 * Makes the view of a sensor.
+	 *
+	 * @param homeAssistantId the identifier in Home Assistant
+	 * @param stateClass the state class, may be {@code null}
+	 * @return View of the sensor
+	 */
+	private static EntityView sensor(final String homeAssistantId, final String stateClass) {
+		return EntityView
+			.builder()
+			.homeAssistantId(homeAssistantId)
+			.stateClass(stateClass)
+			.build();
 	}
 }

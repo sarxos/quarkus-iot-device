@@ -11,8 +11,8 @@ import jakarta.inject.Singleton;
 
 /**
  * Gives the read-only view of all devices and their entities, with current values. Projections
- * (the WebSocket snapshot and the JSON-RPC methods of dev mode) read the model here, so none of them
- * maps the registry on its own.
+ * (the WebSocket snapshot, the Lovelace card, the AsyncAPI document and the JSON-RPC methods of dev
+ * mode) read the model here, so none of them maps the registry on its own.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -31,7 +31,7 @@ public class ModelView {
 		return registry
 			.devices()
 			.stream()
-			.map(this::view)
+			.map(this::toView)
 			.toList();
 	}
 
@@ -41,7 +41,7 @@ public class ModelView {
 	 * @param device the device description
 	 * @return View of the device
 	 */
-	private DeviceView view(final DeviceDescriptor device) {
+	private DeviceView toView(final DeviceDescriptor device) {
 
 		final var states = registry.entities(device.id());
 

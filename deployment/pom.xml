@@ -80,6 +80,41 @@
                 </exclusion>
             </exclusions>
         </dependency>
+        <!--
+            Viewer of the AsyncAPI document for the Dev UI, the same component that AsyncAPI Studio
+            uses. We copy its script and its styles, and only in dev mode. The script already
+            contains React and everything else it needs, so we exclude all dependencies.
+        -->
+        <dependency>
+            <groupId>org.mvnpm.at.asyncapi</groupId>
+            <artifactId>react-component</artifactId>
+            <version>${asyncapi-react.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- The official JSON Schema of AsyncAPI. Tests check our document against it. -->
+        <dependency>
+            <groupId>org.mvnpm.at.asyncapi</groupId>
+            <artifactId>specs</artifactId>
+            <version>${asyncapi-specs.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <version>${json-schema-validator.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.github.sarxos</groupId>
             <artifactId>quarkus-home-assistant-testkit</artifactId>

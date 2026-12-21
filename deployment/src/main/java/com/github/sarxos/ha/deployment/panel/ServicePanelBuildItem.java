@@ -42,4 +42,15 @@ public final class ServicePanelBuildItem extends SimpleBuildItem {
 	public String page() {
 		return location.page();
 	}
+
+	/**
+	 * Returns the endpoint of a file next to the panel, from the HTTP root path. Static resources
+	 * and routes use this form of the path. A browser needs {@link #page()} instead.
+	 *
+	 * @param file the name of the file, for example {@code asyncapi.json}
+	 * @return Endpoint of the file, for example {@code /q/ha/asyncapi.json}
+	 */
+	public String endpointOf(final String file) {
+		return location.endpointOf(file);
+	}
 }

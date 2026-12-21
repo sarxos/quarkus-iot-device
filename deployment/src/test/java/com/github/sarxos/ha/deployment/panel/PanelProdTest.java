@@ -45,4 +45,13 @@ class PanelProdTest {
 
 		assertThat(response.statusCode()).isEqualTo(404);
 	}
+
+	@Test
+	void test_hasNoAsyncApiDocument() throws Exception {
+
+		final var document = PANEL.resolve("asyncapi.json");
+		final var response = get(document);
+
+		assertThat(response.statusCode()).isEqualTo(404);
+	}
 }

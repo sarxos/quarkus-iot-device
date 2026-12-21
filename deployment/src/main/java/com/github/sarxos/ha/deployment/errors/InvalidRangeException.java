@@ -4,8 +4,8 @@ import org.jboss.jandex.FieldInfo;
 
 
 /**
- * A number entity declares a range that cannot hold any value, a step that cannot move, or an
- * initial value outside its range.
+ * A number entity declares a range that cannot hold any value, a range or a step that is not a
+ * finite number, a step that cannot move, or an initial value outside its range.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -14,6 +14,22 @@ public final class InvalidRangeException extends ModelException {
 
 	private InvalidRangeException(final String message) {
 		super(message);
+	}
+
+	/**
+	 * Creates the exception for a minimum or a maximum that is infinite or not a number.
+	 * Home Assistant reads them as JSON, and JSON has no such numbers.
+	 *
+	 * @param field the number field
+	 * @param min the declared minimum
+	 * @param max the declared maximum
+	 * @return New exception
+	 */
+	public static InvalidRangeException limitNotFinite(final FieldInfo field, final double min, final double max) {
+		return new InvalidRangeException("""
+			Number %s has min %s and max %s, but both must be finite numbers. \
+			Set a limit that the device never reaches, for example 1000000.\
+			""".formatted(describe(field), min, max));
 	}
 
 	/**
@@ -51,7 +67,7 @@ public final class InvalidRangeException extends ModelException {
 	}
 
 	/**
-	 * Creates the exception for a step that is zero or negative.
+	 * Creates the exception for a step that is zero, negative, infinite or not a number.
 	 *
 	 * @param field the number field
 	 * @param step the declared step
@@ -59,7 +75,7 @@ public final class InvalidRangeException extends ModelException {
 	 */
 	public static InvalidRangeException stepNotPositive(final FieldInfo field, final double step) {
 		return new InvalidRangeException("""
-			Number %s has step %s, but the step must be positive. \
+			Number %s has step %s, but the step must be a positive, finite number. \
 			Set step to a positive number, for example 1.""".formatted(describe(field), step));
 	}
 }

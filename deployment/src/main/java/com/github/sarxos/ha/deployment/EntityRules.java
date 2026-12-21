@@ -334,6 +334,14 @@ final class EntityRules {
 		return Optional.of(EntityTypeMismatchException.field(entity.field(), annotation, valueTypes));
 	}
 
+	/**
+	 * Checks the range, the step and the declared initial value of a number. When one of the limits
+	 * is not a finite number, the other checks of the range make no sense and are skipped.
+	 *
+	 * @param entity the number
+	 * @param attributes the attributes of the number
+	 * @return Errors, empty when the number is correct
+	 */
 	private static List<ModelException> range(final EntityBuildItem entity, final EntityAttributes attributes) {
 
 		final var field = entity.field();
@@ -341,14 +349,18 @@ final class EntityRules {
 		final var max = attributes.max();
 		final var step = attributes.step();
 		final var errors = new ArrayList<ModelException>();
+		final var isRangeFinite = Double.isFinite(min) && Double.isFinite(max);
+		final var isStepValid = Double.isFinite(step) && step > 0;
 
-		if (min > max) {
+		if (!isRangeFinite) {
+			errors.add(InvalidRangeException.limitNotFinite(field, min, max));
+		} else if (min > max) {
 			errors.add(InvalidRangeException.minAboveMax(field, min, max));
 		} else if (isInitialOutside(attributes)) {
 			final var initial = attributes.initial();
 			errors.add(InvalidRangeException.initialOutside(field, initial, min, max));
 		}
-		if (step <= 0) {
+		if (!isStepValid) {
 			errors.add(InvalidRangeException.stepNotPositive(field, step));
 		}
 

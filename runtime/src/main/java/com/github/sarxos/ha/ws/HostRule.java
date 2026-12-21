@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 
 
 /**
- * Tells whether a handshake without a login names a host that a foreign page cannot take over.
+ * Tells whether a request without a login names a host that a foreign page cannot take over.
  * <p>
  * The {@link OriginRule} compares the {@code Origin} of a page with the {@code Host} header. A
  * page of a public domain can still pass it with DNS rebinding. The domain first gives the address
@@ -92,7 +92,7 @@ final class HostRule {
 	}
 
 	/**
-	 * Tells whether a handshake without a login may open the endpoint under this host.
+	 * Tells whether a request without a login may use this host.
 	 *
 	 * @param header the {@code Host} header, for example {@code barrel.local:8080}
 	 * @return True for an IP address, a private name or a configured name

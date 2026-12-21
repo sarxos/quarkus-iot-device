@@ -1,0 +1,9 @@
+/*
+ * The AsyncAPI component has its own styles, but it takes the font from the page. The component has
+ * only a light theme, so the page is light also inside the dark Dev UI.
+ */
+body {
+	margin: 0;
+	background: #fff;
+	font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}

@@ -9,6 +9,7 @@ import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.PANEL;
 import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.SWITCHING_PROTOCOLS;
 import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.basic;
 import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.get;
+import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.getStatus;
 import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.open;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -72,6 +73,31 @@ class WebSocketLoginProdTest {
 		final var guest = get(PANEL, Map.of("Authorization", basic(GUEST, PASSWORD)));
 
 		assertThat(guest.statusCode()).isEqualTo(403);
+	}
+
+	@Test
+	void test_asyncApiDocumentNeedsLoginAndRole() throws Exception {
+
+		final var document = PANEL.resolve("asyncapi.json");
+		final var anonymous = get(document, Map.of());
+		final var guest = get(document, Map.of("Authorization", basic(GUEST, PASSWORD)));
+		final var operator = get(document, Map.of("Authorization", basic(OPERATOR, PASSWORD)));
+
+		assertThat(anonymous.statusCode()).isEqualTo(401);
+		assertThat(guest.statusCode()).isEqualTo(403);
+		assertThat(operator.statusCode()).isEqualTo(200);
+	}
+
+	/**
+	 * A browser does not send the login to a foreign name, so with a login every host name is fine.
+	 */
+	@Test
+	void test_asyncApiDocumentWithLoginAllowsPublicHost() throws Exception {
+
+		final var document = PANEL.resolve("asyncapi.json");
+		final var status = getStatus(document, "barrel.example.com:8081", basic(OPERATOR, PASSWORD));
+
+		assertThat(status).isEqualTo(200);
 	}
 
 	@Test

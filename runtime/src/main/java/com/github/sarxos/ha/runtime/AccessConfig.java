@@ -39,9 +39,9 @@ public interface AccessConfig {
 	 * Host names under which the application is open without a login, besides the names that
 	 * public DNS cannot give - IP addresses, {@code localhost}, names without a dot and names in
 	 * {@code .local}, {@code .lan}, {@code .home}, {@code .home.arpa}, {@code .internal} and
-	 * {@code .localhost}. Without a login, the endpoint refuses other names, because a page of a
-	 * public domain could point that domain to the application (DNS rebinding). With a login it
-	 * does not check the name.
+	 * {@code .localhost}. Without a login, the endpoint and the AsyncAPI document refuse other
+	 * names, because a page of a public domain could point that domain to the application (DNS
+	 * rebinding). With a login the name is not checked.
 	 *
 	 * @return Additional host names, for example {@code barrel.example.com}
 	 */

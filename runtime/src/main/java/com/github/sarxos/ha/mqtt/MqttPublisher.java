@@ -29,6 +29,11 @@ import jakarta.inject.Singleton;
 class MqttPublisher {
 
 	/**
+	 * QoS of every message - the broker gets the message at least once.
+	 */
+	static final MqttQoS QOS = MqttQoS.AT_LEAST_ONCE;
+
+	/**
 	 * Shortest time between two WARN logs about messages that were not delivered.
 	 */
 	private static final long WARN_INTERVAL_NANOS = Duration
@@ -83,8 +88,7 @@ class MqttPublisher {
 
 	private void send(final String topic, final String payload, final boolean isRetained) {
 
-		final var deliverAtLeastOnce = MqttQoS.AT_LEAST_ONCE;
-		final var metadata = new SendingMqttMessageMetadata(topic, deliverAtLeastOnce, isRetained);
+		final var metadata = new SendingMqttMessageMetadata(topic, QOS, isRetained);
 		final var message = Message
 			.of(payload, this::onDelivered, e -> onFailed(topic, e))
 			.addMetadata(metadata);

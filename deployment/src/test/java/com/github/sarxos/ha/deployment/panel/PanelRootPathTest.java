@@ -45,6 +45,16 @@ class PanelRootPathTest {
 	}
 
 	@Test
+	void test_servesAsyncApiDocumentUnderRootPath() throws Exception {
+
+		final var document = server.resolve("/app/q/ha/asyncapi.json");
+		final var response = get(document);
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.body()).contains("\"asyncapi\" : \"3.0.0\"");
+	}
+
+	@Test
 	void test_checksFilesBeforeUseUnderRootPath() throws Exception {
 
 		final var script = server.resolve("/app/q/ha/main.js");

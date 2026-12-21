@@ -30,10 +30,25 @@ import tools.jackson.databind.ObjectMapper;
 @Singleton
 class RejectedCommands {
 
+	/**
+	 * Identifier of the event entity in every device, also a level of its topics.
+	 */
+	static final String EVENT_ID = "rejected_command";
+
+	/**
+	 * Name of the event entity visible in Home Assistant.
+	 */
+	static final String NAME = "Rejected command";
+
+	/**
+	 * Type of the event, the only one this entity has.
+	 */
+	static final String EVENT_TYPE = "rejected";
+
+	/**
+	 * Home Assistant component of event entities.
+	 */
 	private static final String COMPONENT = "event";
-	private static final String EVENT_ID = "rejected_command";
-	private static final String NAME = "Rejected command";
-	private static final String EVENT_TYPE = "rejected";
 
 	@Inject
 	DeviceRegistry registry;
