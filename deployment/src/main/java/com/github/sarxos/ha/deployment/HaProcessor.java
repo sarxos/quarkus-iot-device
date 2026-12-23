@@ -312,6 +312,25 @@ class HaProcessor {
 	}
 
 	/**
+	 * Binds the interceptor of sensor methods to the device classes with sensor methods. A call of
+	 * a sensor method then returns the value of its entity, and only the sampler or the evaluator
+	 * runs the body.
+	 *
+	 * @param sampling the sampling sensor methods
+	 * @param computed the computed sensor methods
+	 * @return Transformation of device classes
+	 */
+	@BuildStep
+	AnnotationsTransformerBuildItem doAddSensorMethodBinding(
+		final List<SamplingSensorBuildItem> sampling,
+		final List<ComputedSensorBuildItem> computed) {
+
+		final var transformation = SensorMethodTransformation.create(sampling, computed);
+
+		return new AnnotationsTransformerBuildItem(transformation);
+	}
+
+	/**
 	 * Hides entity annotations of sampling entities from ArC, so Quarkus does not inject them and
 	 * the fields keep their samples until the start.
 	 *
@@ -510,9 +529,9 @@ class HaProcessor {
 	}
 
 	/**
-	 * Checks the calls of sensor methods - no computed sensor calls a sampling sensor method, and
-	 * no sensor method calls itself. The check reads the bytecode of the devices, so it finds calls
-	 * through other methods, in lambdas and in mixins.
+	 * Checks the calls of sensor methods - no two sensor methods call each other. The check reads
+	 * the bytecode of the devices, so it finds calls through other methods, in lambdas and in
+	 * mixins.
 	 *
 	 * @param phase the validation phase of ArC, taken only to run in that phase
 	 * @param combined the index of the application

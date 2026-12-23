@@ -19,10 +19,11 @@ import io.quarkus.test.QuarkusExtensionTest;
 
 
 /**
- * A sensor method that calls itself fails the build - directly, through a helper method, through
- * another sensor method, in a lambda, and a sampling method that retries a read by calling itself.
- * Two sensor methods that call each other give one error. A helper method with parameters that
- * calls itself does not fail the build.
+ * Two or more sensor methods that call each other fail the build, with one error per cycle. A call
+ * of a sensor method returns the value of its entity, so a sensor method that calls only itself is
+ * no cycle: directly, through a helper method, in a lambda, or a sampling method that retries a
+ * read by calling itself. It gets its previous value. A helper method with parameters that calls
+ * itself does not fail the build either.
  */
 class SensorCycleTest {
 
@@ -34,6 +35,7 @@ class SensorCycleTest {
 			PairLoop.class,
 			LambdaLoop.class,
 			RetryLoop.class,
+			TripleLoop.class,
 			ValidRecursion.class))
 		.assertException(SensorCycleTest::assertErrors);
 
@@ -98,6 +100,28 @@ class SensorCycleTest {
 	}
 
 	/**
+	 * Three computed sensors in one cycle. This is one cycle, so one error.
+	 */
+	@HaDevice(name = "Triple loop")
+	static class TripleLoop {
+
+		@Sensor(name = "A")
+		double a() {
+			return b() + 1;
+		}
+
+		@Sensor(name = "B")
+		double b() {
+			return c() + 1;
+		}
+
+		@Sensor(name = "C")
+		double c() {
+			return a() + 1;
+		}
+	}
+
+	/**
 	 * A sampling sensor that retries a failed read by calling itself. When the hardware never
 	 * answers, the calls never end.
 	 */
@@ -157,42 +181,30 @@ class SensorCycleTest {
 	}
 
 	/**
-	 * Expects one error for each cycle, and no error for the valid recursion.
+	 * Expects one error for each cycle of two or more sensor methods, and no error for a sensor
+	 * method that calls only itself.
 	 *
 	 * @param failure the build failure
 	 */
 	private static void assertErrors(final Throwable failure) {
 
-		// The last frame of a cycle has the first line of the method body. The frame of a lambda
-		// has the line of the instruction that creates the lambda, here the line of of(). The line
-		// numbers are the lines of this file, so they change when the devices above move.
+		// The last frame of a cycle has the first line of the method body. The line numbers are the
+		// lines of this file, so they change when the devices above move.
 
-		final var self = """
-			SensorCycleTest$SelfLoop#value() calls itself:
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$SelfLoop.value(SensorCycleTest.java:48)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$SelfLoop.value(SensorCycleTest.java:48)""";
-		final var helper = """
-			SensorCycleTest$HelperLoop#value() calls itself:
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$HelperLoop.value(SensorCycleTest.java:60)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$HelperLoop.helper(SensorCycleTest.java:64)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$HelperLoop.value(SensorCycleTest.java:60)""";
 		final var pair = """
-			SensorCycleTest$PairLoop#a() calls itself:
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$PairLoop.a(SensorCycleTest.java:76)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$PairLoop.b(SensorCycleTest.java:81)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$PairLoop.a(SensorCycleTest.java:76)""";
-		final var lambda = """
-			SensorCycleTest$LambdaLoop#value() calls itself:
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$LambdaLoop.value(SensorCycleTest.java:94)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$LambdaLoop.lambda$value$0(SensorCycleTest.java:95)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$LambdaLoop.value(SensorCycleTest.java:93)""";
-		final var retry = """
-			SensorCycleTest$RetryLoop#level() calls itself:
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$RetryLoop.level(SensorCycleTest.java:114)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$RetryLoop.level(SensorCycleTest.java:112)""";
+			SensorCycleTest$PairLoop#a() reads itself through other sensor methods:
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$PairLoop.a(SensorCycleTest.java:78)
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$PairLoop.b(SensorCycleTest.java:83)
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$PairLoop.a(SensorCycleTest.java:78)""";
+		final var triple = """
+			SensorCycleTest$TripleLoop#a() reads itself through other sensor methods:
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$TripleLoop.a(SensorCycleTest.java:110)
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$TripleLoop.b(SensorCycleTest.java:115)
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$TripleLoop.c(SensorCycleTest.java:120)
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$TripleLoop.a(SensorCycleTest.java:110)""";
 
 		ModelErrors
-			.expectAll(SensorCycleException.class, self, helper, pair, lambda, retry)
+			.expectAll(SensorCycleException.class, pair, triple)
 			.accept(failure);
 
 		final var errors = ModelErrors
@@ -201,6 +213,6 @@ class SensorCycleTest {
 			.filter(SensorCycleException.class::isInstance)
 			.toList();
 
-		assertThat(errors).hasSize(5);
+		assertThat(errors).hasSize(2);
 	}
 }

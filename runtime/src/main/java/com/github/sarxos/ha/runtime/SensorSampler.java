@@ -38,9 +38,12 @@ public class SensorSampler {
 	public static final int REGISTRATION_PRIORITY = VALIDATION_PRIORITY - 100;
 
 	/**
-	 * Arguments of a sensor method, which has no parameters.
+	 * Startup priority of the registration of sampling sensor methods, just before the computed
+	 * sensors. A computed sensor that calls a sampling sensor method at start then finds its
+	 * entity. The read is a dependency, so the computed sensor is computed again after the first
+	 * sample.
 	 */
-	private static final Object[] NO_ARGUMENTS = {};
+	static final int SAMPLING_REGISTRATION_PRIORITY = REGISTRATION_PRIORITY - 1;
 
 	/**
 	 * The sensor methods with their invokers, created at build time.
@@ -72,6 +75,9 @@ public class SensorSampler {
 	@Inject
 	TimeService time;
 
+	@Inject
+	SensorMethodCalls calls;
+
 	/**
 	 * States of the sensor methods. Set once at startup, read on every tick.
 	 */
@@ -83,7 +89,7 @@ public class SensorSampler {
 	 *
 	 * @param event the startup event
 	 */
-	void register(@Observes @Priority(REGISTRATION_PRIORITY) final StartupEvent event) {
+	void register(@Observes @Priority(SAMPLING_REGISTRATION_PRIORITY) final StartupEvent event) {
 		registered = sensors
 			.sensors()
 			.stream()
@@ -121,6 +127,7 @@ public class SensorSampler {
 
 		state.resampleWith(() -> sample(registered));
 		registry.register(state);
+		calls.register(state);
 
 		return registered;
 	}
@@ -153,17 +160,18 @@ public class SensorSampler {
 	private static void sample(final RegisteredSensor sensor) {
 
 		final var state = sensor.state();
+		final var address = state.address();
 		final var invoker = sensor.invoker();
 		final Object value;
 
-		// A method that calls itself without end overflows the stack. The error is caught like an
-		// exception, so it does not stop the other sensors of the tick. The build finds such
-		// cycles in the device class, but not through other beans or reflection.
+		// A call of a sensor method inside the body returns a value and never calls the body
+		// again. A helper method that calls itself without end still overflows the stack. The
+		// error is caught like an exception, so it does not stop the other sensors of the tick.
 
 		try {
-			value = invoker.invoke(null, NO_ARGUMENTS);
+			value = SensorMethodCalls.evaluate(address, invoker);
 		} catch (final Exception | StackOverflowError e) {
-			Log.warnf(e, "Sensor method of %s failed, the value stays %s", state.address(), state.get());
+			Log.warnf(e, "Sensor method of %s failed, the value stays %s", address, state.get());
 			return;
 		}
 

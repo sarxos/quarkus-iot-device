@@ -3,7 +3,6 @@ package com.github.sarxos.ha.runtime;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -97,15 +96,56 @@ final class DependencyGraph {
 	}
 
 	/**
-	 * Computes again all dirty sensors, each once. A sensor that becomes dirty during this round,
-	 * for example through a synchronous observer, waits for the next round.
+	 * Computes again all dirty sensors, each once. A sensor that reads another dirty sensor is
+	 * computed after it, so it never mixes a new input with an old value of the other sensor (a
+	 * glitch). The order comes from the dependencies of the last computation. A sensor that
+	 * becomes dirty after its computation in this round, for example through a synchronous
+	 * observer, waits for the next round.
 	 */
 	void recompute() {
 
-		final var round = List.copyOf(dirty);
+		final var pending = new LinkedHashSet<EntityState<?>>(dirty);
 
 		dirty.clear();
-		round.forEach(this::recompute);
+
+		while (!pending.isEmpty()) {
+
+			final var sensor = pending
+				.iterator()
+				.next();
+
+			recomputeAfterDependencies(sensor, pending);
+		}
+	}
+
+	/**
+	 * Computes the dirty sensors the sensor read the last time, and then the sensor. A sensor is
+	 * removed from the pending set before its dependencies, so a cycle of sensors ends.
+	 *
+	 * @param sensor the computed sensor
+	 * @param pending the sensors of this round not computed yet
+	 */
+	private void recomputeAfterDependencies(
+		final EntityState<?> sensor,
+		final Set<EntityState<?>> pending) {
+
+		final var isPending = pending.remove(sensor);
+
+		if (!isPending) {
+			return;
+		}
+
+		final var reads = dependencies.getOrDefault(sensor, Set.of());
+
+		for (final var read : reads) {
+			recomputeAfterDependencies(read, pending);
+		}
+
+		// A dependency computed just now marked the sensor dirty again. This computation reads the
+		// new value, so the mark is not needed.
+
+		dirty.remove(sensor);
+		recompute(sensor);
 	}
 
 	/**

@@ -98,6 +98,16 @@ public final class EntityState<T> implements State<T> {
 		return effective();
 	}
 
+	/**
+	 * Returns the effective value without recording a read. A sensor method that calls itself in
+	 * its body gets the previous value this way, and the read is not a dependency of the sensor.
+	 *
+	 * @return Current value, or {@code null} when not known yet
+	 */
+	T peek() {
+		return effective();
+	}
+
 	@Override
 	public void set(final T value) {
 		update(value, Changed.INTERNAL);

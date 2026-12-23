@@ -1,7 +1,6 @@
 package com.github.sarxos.ha.deployment;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.fail;
 
 import java.util.Optional;
 
@@ -9,19 +8,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.api.HaDevice;
-import com.github.sarxos.ha.api.Numeric;
 import com.github.sarxos.ha.api.Sensor;
-import com.github.sarxos.ha.api.State;
-import com.github.sarxos.ha.deployment.errors.SamplingCallException;
+import com.github.sarxos.ha.testkit.DeviceProbe;
 
 import io.quarkus.test.QuarkusExtensionTest;
+import jakarta.inject.Inject;
 
 
 /**
- * A computed sensor that calls a sampling sensor method fails the build - a direct call, a call
- * through a helper method, a call in a lambda and a call from a default method of a mixin. A
- * computed sensor that reads a State field and calls a helper without a sampling method does not
- * fail the build.
+ * A computed sensor can call a sampling sensor method - a direct call, a call through a helper
+ * method, a call in a lambda and a call from a default method of a mixin. The call returns the
+ * last sample, so the computed sensor does no IO, and it is computed again after each new sample.
+ * The build forbade such calls before.
  */
 class SamplingCallTest {
 
@@ -32,20 +30,24 @@ class SamplingCallTest {
 			HelperTank.class,
 			LambdaTank.class,
 			Doubled.class,
-			MixinTank.class,
-			ValidTank.class))
-		.assertException(SamplingCallTest::assertErrors);
+			MixinTank.class))
+		.overrideConfigKey("ha.tick.enabled", "false");
 
 	/**
 	 * Calls a sampling method directly.
 	 */
-	@HaDevice(name = "Direct tank")
+	@HaDevice(
+		id = "direct",
+		name = "Direct tank")
 	static class DirectTank {
+
+		volatile int levelCalls;
 
 		@Sensor(
 			name = "Level",
-			every = "10s")
+			every = "1s")
 		double level() {
+			levelCalls++;
 			return 40;
 		}
 
@@ -58,13 +60,18 @@ class SamplingCallTest {
 	/**
 	 * Calls a sampling method through a helper method.
 	 */
-	@HaDevice(name = "Helper tank")
+	@HaDevice(
+		id = "helper",
+		name = "Helper tank")
 	static class HelperTank {
+
+		volatile int levelCalls;
 
 		@Sensor(
 			name = "Level",
-			every = "10s")
+			every = "1s")
 		double level() {
+			levelCalls++;
 			return 40;
 		}
 
@@ -81,13 +88,18 @@ class SamplingCallTest {
 	/**
 	 * Calls a sampling method in a lambda.
 	 */
-	@HaDevice(name = "Lambda tank")
+	@HaDevice(
+		id = "lambda",
+		name = "Lambda tank")
 	static class LambdaTank {
+
+		volatile int levelCalls;
 
 		@Sensor(
 			name = "Level",
-			every = "10s")
+			every = "1s")
 		double level() {
+			levelCalls++;
 			return 40;
 		}
 
@@ -116,89 +128,63 @@ class SamplingCallTest {
 	/**
 	 * Gets the computed sensor from a mixin, and the mixin calls the sampling method of the device.
 	 */
-	@HaDevice(name = "Mixin tank")
+	@HaDevice(
+		id = "mixin",
+		name = "Mixin tank")
 	static class MixinTank implements Doubled {
+
+		volatile int levelCalls;
 
 		@Override
 		@Sensor(
 			name = "Level",
-			every = "10s")
+			every = "1s")
 		public double level() {
+			levelCalls++;
 			return 40;
 		}
 	}
 
-	/**
-	 * Reads a State field and calls a helper method without a sampling method. This is correct.
-	 */
-	@HaDevice(name = "Valid tank")
-	static class ValidTank {
+	@Inject
+	DeviceProbe<DirectTank> direct;
 
-		@Numeric(name = "Level")
-		State<Double> level;
+	@Inject
+	DeviceProbe<HelperTank> helper;
 
-		@Sensor(
-			name = "Temperature",
-			every = "10s")
-		double temperature() {
-			return 20;
-		}
+	@Inject
+	DeviceProbe<LambdaTank> lambda;
 
-		@Sensor(name = "Volume")
-		double volume() {
-			return liters() * 1000;
-		}
+	@Inject
+	DeviceProbe<MixinTank> mixin;
 
-		double liters() {
-			return level.get() * 2.5;
-		}
-	}
+	@Inject
+	DirectTank directTank;
+
+	@Inject
+	HelperTank helperTank;
+
+	@Inject
+	LambdaTank lambdaTank;
+
+	@Inject
+	MixinTank mixinTank;
 
 	@Test
-	void test_failsBuild() {
-		fail("The build must fail, so this method is never called.");
-	}
+	void test_computedSensorsReadLastSample() {
 
-	/**
-	 * Expects one error for each wrong tank, and no error for the valid tank.
-	 *
-	 * @param failure the build failure
-	 */
-	private static void assertErrors(final Throwable failure) {
+		// One tick samples all devices. Each computed sensor is computed again after the sample,
+		// and none of them calls the body of the sampling method.
 
-		// The frame of a lambda has the line of the instruction that creates the lambda. The
-		// compiler gives it the line of the call before it, here the line of of(). The line
-		// numbers are the lines of this file, so they change when the devices above move.
+		direct.tick();
 
-		final var direct = """
-			SamplingCallTest$DirectTank#volume() calls sampling sensor DirectTank#level():
-			\tat com.github.sarxos.ha.deployment.SamplingCallTest$DirectTank.volume(SamplingCallTest.java:54)
-			\tat com.github.sarxos.ha.deployment.SamplingCallTest$DirectTank.level(SamplingCallTest.java:49)""";
-		final var helper = """
-			SamplingCallTest$HelperTank#volume() calls sampling sensor HelperTank#level():
-			\tat com.github.sarxos.ha.deployment.SamplingCallTest$HelperTank.volume(SamplingCallTest.java:73)
-			\tat com.github.sarxos.ha.deployment.SamplingCallTest$HelperTank.liters(SamplingCallTest.java:77)
-			\tat com.github.sarxos.ha.deployment.SamplingCallTest$HelperTank.level(SamplingCallTest.java:68)""";
-		final var lambda = """
-			SamplingCallTest$LambdaTank#volume() calls sampling sensor LambdaTank#level():
-			\tat com.github.sarxos.ha.deployment.SamplingCallTest$LambdaTank.volume(SamplingCallTest.java:97)
-			\tat com.github.sarxos.ha.deployment.SamplingCallTest$LambdaTank.lambda$volume$0(SamplingCallTest.java:98)
-			\tat com.github.sarxos.ha.deployment.SamplingCallTest$LambdaTank.level(SamplingCallTest.java:91)""";
-		final var mixin = """
-			SamplingCallTest$Doubled#doubled() calls sampling sensor MixinTank#level():
-			\tat com.github.sarxos.ha.deployment.SamplingCallTest$Doubled.doubled(SamplingCallTest.java:112)
-			\tat com.github.sarxos.ha.deployment.SamplingCallTest$MixinTank.level(SamplingCallTest.java:127)""";
+		direct.expect("volume", 100.0);
+		helper.expect("volume", 100_000.0);
+		lambda.expect("volume", 100.0);
+		mixin.expect("doubled", 80.0);
 
-		ModelErrors
-			.expectAll(SamplingCallException.class, direct, helper, lambda, mixin)
-			.accept(failure);
-
-		final var errors = ModelErrors
-			.all(failure)
-			.stream()
-			.filter(SamplingCallException.class::isInstance)
-			.toList();
-
-		assertThat(errors).hasSize(4);
+		assertThat(directTank.levelCalls).isEqualTo(1);
+		assertThat(helperTank.levelCalls).isEqualTo(1);
+		assertThat(lambdaTank.levelCalls).isEqualTo(1);
+		assertThat(mixinTank.levelCalls).isEqualTo(1);
 	}
 }

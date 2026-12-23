@@ -2,7 +2,6 @@ package com.github.sarxos.ha.deployment;
 
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.joining;
-import static java.util.stream.Collectors.toSet;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -21,16 +20,15 @@ import com.github.sarxos.ha.deployment.callgraph.CallFrame;
 import com.github.sarxos.ha.deployment.callgraph.CallGraph;
 import com.github.sarxos.ha.deployment.callgraph.MethodRef;
 import com.github.sarxos.ha.deployment.errors.ModelException;
-import com.github.sarxos.ha.deployment.errors.SamplingCallException;
 import com.github.sarxos.ha.deployment.errors.SensorCycleException;
+import com.github.sarxos.ha.runtime.SensorMethodInterceptor;
 
 
 /**
  * Rules for sensor methods that need the bytecode of the device. The rules see calls through other
  * methods of the device, in lambdas and in mixins:
  * <ul>
- * <li>a computed sensor must not call a sampling sensor method,</li>
- * <li>a sensor method, computed or sampling, must not call itself.</li>
+ * <li>two sensor methods, computed or sampling, must not call each other.</li>
  * </ul>
  *
  * @author Bartosz Firyn (sarxos)
@@ -50,14 +48,13 @@ final class SensorMethodRules {
 	}
 
 	/**
-	 * Checks the calls of all sensor methods. The bytecode of a device is read once, for both
-	 * rules.
+	 * Checks the calls of all sensor methods. The bytecode of a device is read once.
 	 *
 	 * @param index the index of the application
 	 * @param computed the computed sensors of all devices
 	 * @param sampling the sampling sensors of all devices
 	 * @param loader the class loader that can see the class files of the devices
-	 * @return One error per computed sensor that calls a sampling sensor, and one per cycle
+	 * @return One error per cycle of sensor methods
 	 */
 	static List<ModelException> check(
 		final IndexView index,
@@ -88,10 +85,8 @@ final class SensorMethodRules {
 			final var samplers = samplingByDevice.getOrDefault(device, List.of());
 			final var type = index.getClassByName(device);
 			final var graph = graph(index, type, loader);
-			final var samplingCalls = checkSamplingCalls(graph, sensors, samplers);
 			final var cycles = checkCycles(graph, sensors, samplers);
 
-			problems.addAll(samplingCalls);
 			problems.addAll(cycles);
 		}
 
@@ -99,86 +94,17 @@ final class SensorMethodRules {
 	}
 
 	/**
-	 * Checks that no computed sensor of the device calls a sampling sensor method.
-	 *
-	 * @param graph the call graph of the device
-	 * @param sensors the computed sensors of the device
-	 * @param samplers the sampling sensors of the device
-	 * @return One error per computed sensor that calls a sampling sensor
-	 */
-	private static List<ModelException> checkSamplingCalls(
-		final CallGraph graph,
-		final List<ComputedSensorBuildItem> sensors,
-		final List<SamplingSensorBuildItem> samplers) {
-
-		final var targets = targets(graph, samplers);
-
-		// Without sampling methods there is nothing to call.
-
-		if (targets.isEmpty()) {
-			return List.of();
-		}
-
-		return sensors
-			.stream()
-			.map(sensor -> checkSamplingCalls(graph, targets, sensor))
-			.flatMap(Optional::stream)
-			.toList();
-	}
-
-	/**
-	 * Checks one computed sensor. It finds the method the device runs for the sensor, and
-	 * searches a chain of calls from it to a sampling method.
-	 *
-	 * @param graph the call graph of the device
-	 * @param targets the sampling methods the device runs
-	 * @param sensor the computed sensor
-	 * @return The error, empty when the sensor calls no sampling method
-	 * @see CallGraph#findPath(MethodRef, Set)
-	 */
-	private static Optional<ModelException> checkSamplingCalls(
-		final CallGraph graph,
-		final Set<MethodRef> targets,
-		final ComputedSensorBuildItem sensor) {
-
-		final var method = sensor.method();
-
-		return graph
-			.resolveNoArg(method.name())
-			.flatMap(start -> graph.findPath(start, targets))
-			.map(path -> samplingCallError(method, path));
-	}
-
-	/**
-	 * Creates the error for a computed sensor that calls a sampling method.
-	 *
-	 * @param method the computed sensor method
-	 * @param path the chain of calls, the first is the sensor and the last is the sampling method
-	 * @return Error with the sampling method and the chain
-	 */
-	private static ModelException samplingCallError(
-		final MethodInfo method,
-		final List<CallFrame> path) {
-
-		final var sampling = path
-			.getLast()
-			.method()
-			.describe();
-		final var chain = chain(path);
-
-		return SamplingCallException.of(method, sampling, chain);
-	}
-
-	/**
-	 * Checks that no sensor method of the device, computed or sampling, calls itself. Each cycle
-	 * gives one error. When two sensor methods call each other, for example
-	 * {@code a() -> b() -> a()}, only the first of them gets the error.
+	 * Checks that no two sensor methods of the device read each other. A call of a sensor method
+	 * returns the value of its entity, see {@link SensorMethodInterceptor}. A sensor method that
+	 * calls itself therefore gets its previous value, and that is no error. Two sensor methods that call each
+	 * other are a cycle of reads: each new value of one computes the other again. Each cycle gives
+	 * one error, for the first sensor method in it.
 	 *
 	 * @param graph the call graph of the device
 	 * @param sensors the computed sensors of the device
 	 * @param samplers the sampling sensors of the device
 	 * @return One error per cycle
-	 * @see CallGraph#findCycle(MethodRef)
+	 * @see CallGraph#findPath(MethodRef, Set)
 	 */
 	private static List<ModelException> checkCycles(
 		final CallGraph graph,
@@ -195,46 +121,93 @@ final class SensorMethodRules {
 			.concat(computedMethods, samplingMethods)
 			.toList();
 
+		// The methods the device runs, in the order of the sensors. The device has no body for a
+		// method without a ref, so the method calls nothing.
+
+		final var refs = methods
+			.stream()
+			.map(method -> graph.resolveNoArg(method.name()))
+			.toList();
+
 		// Methods of the cycles already reported, so a cycle through many sensor methods gives
 		// one error.
 
 		final var reported = new HashSet<MethodRef>();
 		final var problems = new ArrayList<ModelException>();
 
-		for (final var method : methods) {
+		for (var i = 0; i < methods.size(); i++) {
+			for (var j = i + 1; j < methods.size(); j++) {
 
-			final var start = graph.resolveNoArg(method.name());
+				final var first = refs.get(i);
+				final var second = refs.get(j);
 
-			// The device has no body for the method, so the method calls nothing.
+				// A method without a body in the device calls nothing, so it is in no cycle.
 
-			if (start.isEmpty()) {
-				continue;
+				if (first.isEmpty() || second.isEmpty()) {
+					continue;
+				}
+
+				final var firstRef = first.get();
+				final var secondRef = second.get();
+				final var isFirstReported = reported.contains(firstRef);
+				final var isSecondReported = reported.contains(secondRef);
+
+				if (isFirstReported && isSecondReported) {
+					continue;
+				}
+
+				final var cycle = findCycle(graph, firstRef, secondRef);
+
+				if (cycle.isEmpty()) {
+					continue;
+				}
+
+				final var path = cycle.get();
+				final var sensor = methods.get(i);
+				final var chain = chain(path);
+
+				path
+					.stream()
+					.map(CallFrame::method)
+					.forEach(reported::add);
+
+				problems.add(SensorCycleException.of(sensor, chain));
 			}
-
-			final var isReported = reported.contains(start.get());
-
-			if (isReported) {
-				continue;
-			}
-
-			final var cycle = graph.findCycle(start.get());
-
-			if (cycle.isEmpty()) {
-				continue;
-			}
-
-			final var path = cycle.get();
-			final var chain = chain(path);
-
-			path
-				.stream()
-				.map(CallFrame::method)
-				.forEach(reported::add);
-
-			problems.add(SensorCycleException.of(method, chain));
 		}
 
 		return List.copyOf(problems);
+	}
+
+	/**
+	 * Finds a cycle through two sensor methods - a chain of calls from the first to the second,
+	 * and back. The first and the last frame is the first method, for example {@code [a, b, a]}.
+	 *
+	 * @param graph the call graph of the device
+	 * @param first the first sensor method
+	 * @param second the second sensor method
+	 * @return The steps of the cycle, empty when one method does not reach the other
+	 * @see CallGraph#findPath(MethodRef, Set)
+	 */
+	private static Optional<List<CallFrame>> findCycle(
+		final CallGraph graph,
+		final MethodRef first,
+		final MethodRef second) {
+
+		final var there = graph.findPath(first, Set.of(second));
+		final var back = graph.findPath(second, Set.of(first));
+
+		if (there.isEmpty() || back.isEmpty()) {
+			return Optional.empty();
+		}
+
+		// The last frame of the way there is the first frame of the way back, the second method.
+
+		final var path = new ArrayList<CallFrame>(there.get());
+
+		path.removeLast();
+		path.addAll(back.get());
+
+		return Optional.of(List.copyOf(path));
 	}
 
 	/**
@@ -278,25 +251,6 @@ final class SensorMethodRules {
 		final var interfaceNames = names(hierarchy.interfaces());
 
 		return CallGraph.of(classNames, interfaceNames, loader);
-	}
-
-	/**
-	 * Finds the sampling methods the device runs. A sampling method overridden in the device
-	 * class gives the override, because the framework calls the device bean.
-	 *
-	 * @param graph the call graph of the device
-	 * @param samplers the sampling sensors of the device
-	 * @return Sampling methods with a body
-	 */
-	private static Set<MethodRef> targets(
-		final CallGraph graph,
-		final List<SamplingSensorBuildItem> samplers) {
-		return samplers
-			.stream()
-			.map(SamplingSensorBuildItem::method)
-			.map(method -> graph.resolveNoArg(method.name()))
-			.flatMap(Optional::stream)
-			.collect(toSet());
 	}
 
 	/**

@@ -46,11 +46,6 @@ public class ComputedSensorEvaluator {
 	 */
 	private record RegisteredSensor(EntityState<Object> state, Invoker<Object, Object> invoker) {}
 
-	/**
-	 * Arguments of a sensor method, which has no parameters.
-	 */
-	private static final Object[] NO_ARGUMENTS = {};
-
 	@Inject
 	ComputedSensors sensors;
 
@@ -68,6 +63,9 @@ public class ComputedSensorEvaluator {
 
 	@Inject
 	HaConfig config;
+
+	@Inject
+	SensorMethodCalls calls;
 
 	/**
 	 * Creates and registers the states of all computed sensors in one transaction. The registry
@@ -97,6 +95,7 @@ public class ComputedSensorEvaluator {
 		final var registered = new RegisteredSensor(state, invoker);
 
 		registry.register(state);
+		calls.register(state);
 		registry.compute(state, () -> evaluate(registered));
 	}
 
@@ -116,7 +115,8 @@ public class ComputedSensorEvaluator {
 		final var invoker = sensor.invoker();
 
 		final var start = time.nanoTime();
-		final var tracked = ReadTracker.track(() -> invoker.invoke(null, NO_ARGUMENTS));
+		final var address = state.address();
+		final var tracked = ReadTracker.track(() -> SensorMethodCalls.evaluate(address, invoker));
 		final var elapsed = elapsedSince(start);
 
 		warnWhenSlow(state, elapsed);

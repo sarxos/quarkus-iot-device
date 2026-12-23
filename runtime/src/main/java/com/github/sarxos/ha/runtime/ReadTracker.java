@@ -60,8 +60,8 @@ final class ReadTracker {
 	 * Message of the exception that wraps a {@link StackOverflowError} of a computation.
 	 */
 	private static final String OVERFLOW_MESSAGE = """
-		The computation calls itself without end, so the stack overflowed. Look for a cycle of \
-		calls through other beans.""";
+		The computation calls itself without end, so the stack overflowed. Look for a helper \
+		method that calls itself without end.""";
 
 	/**
 	 * Entities read by the computation. Only the thread of the computation writes to it.
@@ -129,10 +129,10 @@ final class ReadTracker {
 			return tracker.failure(e);
 		} catch (final StackOverflowError e) {
 
-			// The computation calls itself without end. The build finds such cycles in the device
-			// class, but not through other beans or reflection. The stack is free again at this
-			// frame, so the error can be handled like an exception. The sensor stays unknown, and
-			// the registry keeps working.
+			// The computation calls itself without end, through a helper method. A call of a sensor
+			// method returns a value and never calls the body again, so a sensor method alone is
+			// never the cause. The stack is free again at this frame, so the error can be handled
+			// like an exception. The sensor stays unknown, and the registry keeps working.
 
 			final var overflow = new IllegalStateException(OVERFLOW_MESSAGE, e);
 

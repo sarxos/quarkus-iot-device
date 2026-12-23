@@ -18,7 +18,7 @@ import java.util.function.Function;
  *
  * At start the framework replaces the sample with the real entity state. The field then holds the
  * last sampled value, so rules, observers and tests read the same value as Home Assistant. Every
- * period the framework takes the bean of type {@code P} from CDI and applies the sampler to it. CDI
+ * period the framework takes the bean of type {@code B} from CDI and applies the sampler to it. CDI
  * selects the bean, so a simulator and real hardware can be exchanged with alternatives or build
  * profiles.
  * <p>
@@ -28,38 +28,38 @@ import java.util.function.Function;
  * static method reference and a method reference with an object do not compile. Such samplers read
  * hardware that CDI cannot exchange, or read a field before injection.
  * <p>
- * The build reads the type {@code P} from the bytecode of the device constructor. It fails when no
+ * The build reads the type {@code B} from the bytecode of the device constructor. It fails when no
  * bean has this type, or when {@code T} is not the value type of the entity.
  *
  * @author Bartosz Firyn (sarxos)
- * @param <P> type of the bean that gives the values, for example a hardware probe
+ * @param <B> type of the bean that gives the values, for example a hardware probe
  * @param <T> value type of the entity
  */
-public final class Sample<P, T> implements State<T> {
+public final class Sample<B, T> implements State<T> {
 
 	/**
 	 * Function that reads one value from the bean.
 	 */
-	private final Function<P, T> sampler;
+	private final Function<B, T> sampler;
 
 	/**
 	 * Creates the sample. Use {@link #of(Function)}.
 	 *
 	 * @param sampler function that reads one value from the bean
 	 */
-	private Sample(final Function<P, T> sampler) {
+	private Sample(final Function<B, T> sampler) {
 		this.sampler = sampler;
 	}
 
 	/**
 	 * Creates the source of the values of a sampling entity.
 	 *
-	 * @param <P> type of the CDI bean that gives the values (it HAS TO be a CDI bean)
+	 * @param <B> type of the CDI bean that gives the values (it HAS TO be a CDI bean)
 	 * @param <T> value type of the entity
 	 * @param sampler function that reads one value from the bean
 	 * @return Placeholder state, replaced by the framework at start
 	 */
-	public static <P, T> State<T> of(final Function<P, T> sampler) {
+	public static <B, T> State<T> of(final Function<B, T> sampler) {
 		return new Sample<>(sampler);
 	}
 
@@ -69,7 +69,7 @@ public final class Sample<P, T> implements State<T> {
 	 * @param source the bean that gives the values
 	 * @return Sampled value
 	 */
-	public T sample(final P source) {
+	public T sample(final B source) {
 		return sampler.apply(source);
 	}
 

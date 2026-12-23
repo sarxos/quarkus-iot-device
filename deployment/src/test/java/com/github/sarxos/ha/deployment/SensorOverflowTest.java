@@ -13,6 +13,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Sensor;
+import com.github.sarxos.ha.api.StateUnavailableException;
 import com.github.sarxos.ha.runtime.ComputedSensorEvaluator;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityState;
@@ -25,9 +26,11 @@ import jakarta.inject.Inject;
 
 
 /**
- * A sensor method that calls itself through another bean overflows the stack. The build cannot
- * find this cycle, because it reads only the device class. The framework handles the error like
- * an exception - the sensor keeps no value, a warning goes to the log, and the other sensors work.
+ * A sensor method that calls itself through another bean does not overflow the stack any more. The
+ * call of the sensor method returns the previous value of the sensor. The sensors here have no
+ * previous value, so the call throws {@link StateUnavailableException}. The framework handles it
+ * like any exception - the sensor keeps no value, a warning goes to the log, and the other sensors
+ * work.
  */
 class SensorOverflowTest {
 
@@ -40,6 +43,11 @@ class SensorOverflowTest {
 	/**
 	 * Loggers of the warnings this test expects.
 	 */
+	// The log record comes from the class loader of the application, so the test compares names
+	// of classes, not classes.
+
+	private static final String UNAVAILABLE = StateUnavailableException.class.getName();
+
 	private static final Set<String> LOGGERS = Set.of(
 		ComputedSensorEvaluator.class.getName(),
 		SensorSampler.class.getName());
@@ -134,11 +142,12 @@ class SensorOverflowTest {
 	@Test
 	void test_handlesStackOverflowLikeException() {
 
-		// The computation at start overflowed the stack, so the computed sensor has no value.
+		// The computation at start read its own value, which is not known yet, so the computed
+		// sensor has no value.
 
 		assertThat(entity(VALUE).get()).isNull();
 
-		// The tick calls both sampling methods. The overflow of one does not stop the other.
+		// The tick calls both sampling methods. The failure of one does not stop the other.
 
 		ticker.fire();
 
@@ -159,14 +168,13 @@ class SensorOverflowTest {
 		});
 		assertThat(records).anySatisfy(record -> {
 			assertThat(record.getLoggerName()).isEqualTo(ComputedSensorEvaluator.class.getName());
-			assertThat(record.getThrown())
-				.isInstanceOf(IllegalStateException.class)
-				.hasMessageContaining("stack overflowed")
-				.hasCauseInstanceOf(StackOverflowError.class);
+			assertThat(record.getThrown()).hasMessageContaining("spiral.value");
+			assertThat(record.getThrown().getClass().getName()).isEqualTo(UNAVAILABLE);
 		});
 		assertThat(records).anySatisfy(record -> {
 			assertThat(record.getLoggerName()).isEqualTo(SensorSampler.class.getName());
-			assertThat(record.getThrown()).isInstanceOf(StackOverflowError.class);
+			assertThat(record.getThrown()).hasMessageContaining("spiral.sample");
+			assertThat(record.getThrown().getClass().getName()).isEqualTo(UNAVAILABLE);
 		});
 	}
 
