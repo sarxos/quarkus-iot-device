@@ -16,7 +16,7 @@ import org.jboss.jandex.FieldInfo;
  * Hides entity annotations of sampling entities from ArC.
  * <p>
  * Entity annotations are qualifiers, and Quarkus adds {@code @Inject} to every field with a
- * qualifier. Injection would replace the {@code Sample} given in the field declaration before the
+ * qualifier. Injection would replace the {@code Source} given in the field declaration before the
  * framework can read it. Without the annotation ArC does not inject the field, and the field keeps
  * the sample until {@code EntitySampler} replaces it at start.
  * <p>

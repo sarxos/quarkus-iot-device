@@ -15,8 +15,10 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.HaDevice;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.StateUnavailableException;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
@@ -113,30 +115,28 @@ class SensorMethodCallTest {
 
 		volatile StackTraceElement[] trace;
 
-		@Sensor(
-			name = "Flow",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Flow")
 		double flow() {
 			flowCalls++;
 			return flowmeter.read();
 		}
 
+		@Computing
 		@Sensor(name = "Doubled")
 		double doubled() {
 			doubledCalls++;
 			return flow() * 2;
 		}
 
-		@Sensor(
-			name = "Report",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Report")
 		String report() {
 			return "doubled=" + doubled();
 		}
 
-		@Sensor(
-			name = "Count",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Count")
 		long count() {
 
 			countCalls++;
@@ -149,29 +149,27 @@ class SensorMethodCallTest {
 		}
 
 		@Counted
-		@Sensor(
-			name = "Timed",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Timed")
 		double timed() {
 			return 5;
 		}
 
+		@Computing
 		@Sensor(name = "Broken")
 		double broken() {
 			throw new IllegalStateException("Never computes");
 		}
 
-		@Sensor(
-			name = "Traced",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Traced")
 		double traced() {
 			trace = new Throwable().getStackTrace();
 			return 1;
 		}
 
-		@Sensor(
-			name = "Fixed",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Fixed")
 		final double fixed() {
 			fixedCalls++;
 			return 7;
@@ -183,9 +181,8 @@ class SensorMethodCallTest {
 	 */
 	abstract static class Base {
 
-		@Sensor(
-			name = "Level",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Level")
 		double level() {
 			return 1;
 		}

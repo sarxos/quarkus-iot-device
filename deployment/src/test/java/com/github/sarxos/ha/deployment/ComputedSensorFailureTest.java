@@ -7,6 +7,7 @@ import java.util.logging.Level;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
@@ -81,6 +82,7 @@ class ComputedSensorFailureTest {
 		 *
 		 * @return The flow in liters per minute
 		 */
+		@Computing
 		@Sensor(
 			name = "Flow",
 			unit = "L/min")

@@ -16,6 +16,10 @@ import jakarta.inject.Qualifier;
 /**
  * Read-only ON/OFF state, for example a fault indicator. Home Assistant component
  * {@code binary_sensor}.
+ * <p>
+ * It works like {@link Sensor}: on a field the device sets the value, or the framework samples a
+ * {@link Source} with {@link Sampling}. On a method the framework calls the method, every period
+ * with {@link Sampling} or when its inputs change with {@link Computing}.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -40,14 +44,4 @@ public @interface BinarySensor {
 	 */
 	@Nonbinding
 	BinarySensorDeviceClass deviceClass() default BinarySensorDeviceClass.NONE;
-
-	/**
-	 * How often the framework samples the field, for example {@code 1s} or {@code 5m}. The format
-	 * is the same as in {@link Sensor#every()}. Only for a field whose initial value is
-	 * {@link Sample#of(java.util.function.Function)}.
-	 *
-	 * @return Period between samples, empty for a field the device sets
-	 */
-	@Nonbinding
-	String every() default "";
 }

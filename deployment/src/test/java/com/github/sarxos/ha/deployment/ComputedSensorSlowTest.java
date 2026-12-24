@@ -8,6 +8,7 @@ import java.util.logging.Level;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
 import com.github.sarxos.ha.api.Sensor;
@@ -84,6 +85,7 @@ class ComputedSensorSlowTest {
 		 *
 		 * @return The weight
 		 */
+		@Computing
 		@Sensor(name = "Slow")
 		double slow() {
 
@@ -99,6 +101,7 @@ class ComputedSensorSlowTest {
 		 *
 		 * @return The weight
 		 */
+		@Computing
 		@Sensor(name = "Fast")
 		double fast() {
 			return weight.get();

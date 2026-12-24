@@ -11,8 +11,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import com.github.sarxos.ha.api.BinarySensor;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.HaDevice;
-import com.github.sarxos.ha.api.Sample;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
+import com.github.sarxos.ha.api.Source;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.runtime.DeviceModel;
 import com.github.sarxos.ha.runtime.EntityState;
@@ -24,7 +25,7 @@ import jakarta.inject.Singleton;
 
 
 /**
- * Sampling entities - entity fields whose initial value is {@code Sample.of(...)}. The framework
+ * Sampling entities - entity fields whose initial value is {@code Source.of(...)}. The framework
  * replaces the sample with the entity state at start and samples the source bean every period.
  *
  * @author Bartosz Firyn (sarxos)
@@ -151,17 +152,17 @@ class SamplingEntityTest {
 
 		static final double HEIGHT = 100;
 
+		@Sampling(every = "2s")
 		@BinarySensor(
 			name = "Leak",
-			deviceClass = MOISTURE,
-			every = "2s")
-		State<Boolean> leak = Sample.of(Probe::isWet);
+			deviceClass = MOISTURE)
+		State<Boolean> leak = Source.of(Probe::isWet);
 
+		@Sampling(every = "1s")
 		@Sensor(
 			name = "Level",
-			unit = "cm",
-			every = "1s")
-		State<Double> level = Sample.of((Gauge g) -> HEIGHT - g.distance);
+			unit = "cm")
+		State<Double> level = Source.of((Gauge g) -> HEIGHT - g.distance);
 
 		boolean isLeaking() {
 			return leak.get();
@@ -173,11 +174,11 @@ class SamplingEntityTest {
 	 */
 	abstract static class Room {
 
+		@Sampling(every = "1s")
 		@BinarySensor(
 			name = "Flood",
-			deviceClass = MOISTURE,
-			every = "1s")
-		State<Boolean> flood = Sample.of(Probe::isWet);
+			deviceClass = MOISTURE)
+		State<Boolean> flood = Source.of(Probe::isWet);
 	}
 
 	@HaDevice(

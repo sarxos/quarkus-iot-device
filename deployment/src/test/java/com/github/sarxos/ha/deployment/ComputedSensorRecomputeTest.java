@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.api.Changed;
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.Entity;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.HaDevice;
@@ -86,6 +87,7 @@ class ComputedSensorRecomputeTest {
 		 *
 		 * @return The volume in liters
 		 */
+		@Computing
 		@Sensor(
 			name = "Volume",
 			unit = "L")
@@ -104,6 +106,7 @@ class ComputedSensorRecomputeTest {
 		 *
 		 * @return "high" when the level is 50 or more, else "low"
 		 */
+		@Computing
 		@Sensor(name = "Band")
 		String band() {
 			return levelMain.get() >= 50 ? "high" : "low";

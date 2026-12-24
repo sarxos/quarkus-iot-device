@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.api.Changed;
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
 import com.github.sarxos.ha.api.Sensor;
@@ -54,6 +55,7 @@ class ComputedSensorChainTest {
 			initial = 1)
 		State<Double> factor;
 
+		@Computing
 		@Sensor(name = "Total")
 		double total() {
 
@@ -62,6 +64,7 @@ class ComputedSensorChainTest {
 			return doubled() + current;
 		}
 
+		@Computing
 		@Sensor(name = "Doubled")
 		double doubled() {
 

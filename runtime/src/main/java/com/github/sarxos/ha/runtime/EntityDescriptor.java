@@ -32,8 +32,8 @@ import com.github.sarxos.ha.api.StateClass;
  * @param initial initial value declared in the annotation, for numbers
  * @param every period between samples of a sampling sensor method or a sampling entity,
  *            {@code null} for a field the device sets and a computed sensor
- * @param computed true for a sensor method without a period, which the framework calculates from
- *            other entities
+ * @param computed true for a sensor method with {@code @Computing}, which the framework
+ *            calculates from other entities
  */
 public record EntityDescriptor(
 	DeviceDescriptor device,
@@ -85,7 +85,7 @@ public record EntityDescriptor(
 
 	/**
 	 * Tells whether the framework samples this entity every period: it calls a sensor method, or
-	 * applies the {@code Sample} of a sampling entity to its source bean.
+	 * applies the {@code Source} of a sampling entity to its source bean.
 	 *
 	 * @return True for a sampling sensor method and a sampling entity, false for a field the device
 	 *         sets and a computed sensor
@@ -97,7 +97,7 @@ public record EntityDescriptor(
 	/**
 	 * Tells whether the framework calculates the value of this entity from other entities.
 	 *
-	 * @return True for a sensor method without a period, false for a field and a sampling sensor
+	 * @return True for a sensor method with {@code @Computing}, false for a field and a sampling sensor
 	 *         method
 	 */
 	public boolean isComputed() {
@@ -287,7 +287,7 @@ public record EntityDescriptor(
 		}
 
 		/**
-		 * Marks a sensor method without a period, which the framework calculates from other
+		 * Marks a sensor method with {@code @Computing}, which the framework calculates from other
 		 * entities.
 		 *
 		 * @param computed true for a computed sensor

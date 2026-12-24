@@ -7,6 +7,7 @@ import java.util.logging.Level;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
@@ -68,6 +69,7 @@ class ComputedSensorNoReadsTest {
 		 *
 		 * @return Always "1.0"
 		 */
+		@Computing
 		@Sensor(name = "Version")
 		String version() {
 			return "1.0";
@@ -78,6 +80,7 @@ class ComputedSensorNoReadsTest {
 		 *
 		 * @return Two times the pressure
 		 */
+		@Computing
 		@Sensor(name = "Doubled")
 		double doubled() {
 			return pressure.get() * 2;
@@ -88,6 +91,7 @@ class ComputedSensorNoReadsTest {
 		 *
 		 * @return Never returns
 		 */
+		@Computing
 		@Sensor(name = "Broken")
 		String broken() {
 			throw new IllegalStateException("The broken sensor always fails");

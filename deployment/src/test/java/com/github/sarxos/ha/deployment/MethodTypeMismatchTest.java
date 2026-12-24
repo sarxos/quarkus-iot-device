@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.api.HaDevice;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.deployment.errors.EntityTypeMismatchException;
 
@@ -36,16 +37,14 @@ class MethodTypeMismatchTest {
 	@HaDevice(name = "Probe")
 	static class Probe {
 
-		@Sensor(
-			name = "Ping",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Ping")
 		void ping() {
 			// Nothing to return.
 		}
 
-		@Sensor(
-			name = "Names",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Names")
 		List<String> names() {
 			return List.of();
 		}

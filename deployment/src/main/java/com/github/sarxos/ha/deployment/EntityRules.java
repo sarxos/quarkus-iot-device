@@ -1,13 +1,15 @@
 package com.github.sarxos.ha.deployment;
 
+import static com.github.sarxos.ha.deployment.HaDotNames.ENTITY_ANNOTATIONS;
+import static com.github.sarxos.ha.deployment.HaDotNames.POLICY_ANNOTATIONS;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isNumericEntity;
+import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isReadOnlyEntity;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isSensorEntity;
 import static com.github.sarxos.ha.deployment.utils.IdUtils.isValidId;
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
-import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -18,6 +20,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.apache.commons.lang3.Range;
+import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
@@ -33,12 +36,14 @@ import com.github.sarxos.ha.deployment.errors.InvalidEntityMethodException;
 import com.github.sarxos.ha.deployment.errors.InvalidSamplingPeriodException;
 import com.github.sarxos.ha.deployment.errors.InvalidRangeException;
 import com.github.sarxos.ha.deployment.errors.ModelException;
+import com.github.sarxos.ha.deployment.errors.SensorPolicyException;
 import com.github.sarxos.ha.runtime.Names;
 
 
 /**
- * Checks declarations of entities - value types, ranges of numbers, units and periods of sensors,
- * entity methods, and identifiers that are unique within a device and fit into Home Assistant.
+ * Checks declarations of entities - value types, ranges of numbers, units of sensors, entity
+ * methods and their policies, and identifiers that are unique within a device and fit into Home
+ * Assistant.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -64,8 +69,9 @@ final class EntityRules {
 		final var duplicates = duplicates(entities).stream();
 		final var ids = ids(entities).stream();
 		final var ambiguous = ambiguous(entities).stream();
+		final var orphans = orphanPolicies(index).stream();
 		final var identifiers = Stream
-			.of(duplicates, ids, ambiguous)
+			.of(duplicates, ids, ambiguous, orphans)
 			.flatMap(identity());
 
 		return Stream
@@ -223,13 +229,15 @@ final class EntityRules {
 		final var annotation = entity.annotation();
 		final var attributes = EntityAttributes.of(annotation, index);
 
-		// Only a sensor can be a method. Other checks of such a method would only add noise.
+		// Only a read-only entity can be a method. Other checks of such a method would only add
+		// noise.
 
-		if (entity.isMethod() && !isSensorEntity(entity)) {
-			return Stream.of(notSensor(entity));
+		if (entity.isMethod() && !isReadOnlyEntity(entity)) {
+			return Stream.of(notReadOnly(entity));
 		}
 		if (entity.isMethod()) {
 			errors.addAll(method(entity.method()));
+			policy(entity.method()).ifPresent(errors::add);
 		}
 
 		valueType(entity).ifPresent(errors::add);
@@ -239,13 +247,12 @@ final class EntityRules {
 		}
 		if (isSensorEntity(entity)) {
 			unit(entity, attributes).ifPresent(errors::add);
-			period(entity, attributes).ifPresent(errors::add);
 		}
 
 		return errors.stream();
 	}
 
-	private static ModelException notSensor(final EntityBuildItem entity) {
+	private static ModelException notReadOnly(final EntityBuildItem entity) {
 
 		final var method = entity.method();
 		final var annotation = entity
@@ -253,7 +260,7 @@ final class EntityRules {
 			.name()
 			.local();
 
-		return InvalidEntityMethodException.notSensor(method, annotation);
+		return InvalidEntityMethodException.notReadOnly(method, annotation);
 	}
 
 	/**
@@ -279,26 +286,31 @@ final class EntityRules {
 	}
 
 	/**
-	 * Checks the period of a sensor method. A sensor method with a period must have a valid one. A
-	 * sensor method without a period is a computed sensor. The period of a field is checked by
-	 * {@link SamplingEntityRules}.
+	 * Checks the policy of a sensor method. The method must have exactly one policy:
+	 * {@code @Sampling} with a positive period, or {@code @Computing}. The policy of a field is
+	 * checked by {@link SamplingEntityRules}.
+	 *
+	 * @param method the sensor method
+	 * @return Error, empty when the policy is valid
 	 */
-	private static Optional<ModelException> period(final EntityBuildItem entity, final EntityAttributes attributes) {
+	private static Optional<ModelException> policy(final MethodInfo method) {
 
-		final var every = attributes.every();
-		final var isDeclared = !isBlank(every);
+		final var isSampling = SensorPolicies.isSampling(method);
+		final var isComputing = SensorPolicies.isComputing(method);
 
-		// The period of a field belongs to a sampling entity, which SamplingEntityRules checks.
-
-		if (entity.isField()) {
+		if (isSampling && isComputing) {
+			return Optional.of(SensorPolicyException.both(method));
+		}
+		if (isComputing) {
 			return Optional.empty();
 		}
-
-		if (!isDeclared) {
-			return Optional.empty();
+		if (!isSampling) {
+			return Optional.of(SensorPolicyException.missing(method));
 		}
 
-		final var method = entity.method();
+		final var every = SensorPolicies
+			.every(method)
+			.orElseThrow();
 		final var period = SamplingPeriods.parse(every);
 
 		if (period.isPresent()) {
@@ -306,6 +318,57 @@ final class EntityRules {
 		}
 
 		return Optional.of(InvalidSamplingPeriodException.invalid(method, every));
+	}
+
+	/**
+	 * Checks that each policy annotation in the application stands next to an entity annotation.
+	 * Without one, the framework would ignore the policy silently. A policy next to an entity
+	 * annotation of a class that is no device is reported by the rule for such entities.
+	 *
+	 * @param index the index of the application
+	 * @return One error per field or method with a policy and without an entity annotation
+	 */
+	private static List<ModelException> orphanPolicies(final IndexView index) {
+		return POLICY_ANNOTATIONS
+			.stream()
+			.flatMap(policy -> index
+				.getAnnotations(policy)
+				.stream())
+			.filter(EntityRules::isOrphan)
+			.<ModelException> map(EntityRules::orphan)
+			.toList();
+	}
+
+	/**
+	 * Tells whether the policy annotation stands on a member without an entity annotation.
+	 *
+	 * @param policy the policy annotation
+	 * @return True when the member declares no entity
+	 */
+	private static boolean isOrphan(final AnnotationInstance policy) {
+
+		final var target = policy.target();
+		final var isEntity = ENTITY_ANNOTATIONS
+			.stream()
+			.anyMatch(target::hasDeclaredAnnotation);
+
+		return !isEntity;
+	}
+
+	/**
+	 * Makes the error for a policy annotation without an entity annotation.
+	 *
+	 * @param policy the policy annotation
+	 * @return Error that names the member and the policy
+	 */
+	private static SensorPolicyException orphan(final AnnotationInstance policy) {
+
+		final var target = policy.target();
+		final var name = policy
+			.name()
+			.local();
+
+		return SensorPolicyException.withoutEntity(target, name);
 	}
 
 	private static Optional<ModelException> valueType(final EntityBuildItem entity) {

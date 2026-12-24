@@ -2,7 +2,6 @@ package com.github.sarxos.ha.deployment;
 
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toMap;
-import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,7 +14,6 @@ import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.ClassType;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.FieldInfo;
-import org.jboss.jandex.IndexView;
 
 import com.github.sarxos.ha.deployment.errors.ModelException;
 import com.github.sarxos.ha.deployment.errors.SamplingEntityException;
@@ -30,12 +28,13 @@ import jakarta.enterprise.inject.Default;
 
 
 /**
- * Checks entity fields with {@code every} and sampling entities - fields whose initial value is
- * {@code Sample.of(...)}.
+ * Checks entity fields with {@code @Sampling} and sampling entities - fields whose initial value
+ * is {@code Source.of(...)}.
  * <ul>
- * <li>A field with {@code every} must be sampled.</li>
- * <li>A sampling entity must have a valid {@code every}.</li>
- * <li>A sampling entity must be read-only, a sensor or a binary sensor.</li>
+ * <li>A field with {@code @Sampling} or a source must be read-only, a sensor or a binary
+ * sensor.</li>
+ * <li>A field with {@code @Sampling} must have a source.</li>
+ * <li>A field with a source must have {@code @Sampling} with a positive period.</li>
  * <li>The sample must give the type of its source, so the sampler is a method reference or a
  * lambda with a typed parameter, written in the declaration.</li>
  * <li>Exactly one bean must answer a lookup of the source type with the default qualifier, after
@@ -44,7 +43,7 @@ import jakarta.enterprise.inject.Default;
  * {@code @ApplicationScoped} or {@code @Dependent}.</li>
  * </ul>
  * The compiler already checks that the sampler returns the value type of the entity, because
- * {@code State<T>} of the field fixes {@code T} of {@code Sample.of}.
+ * {@code State<T>} of the field fixes {@code T} of {@code Source.of}.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -77,14 +76,12 @@ final class SamplingEntityRules {
 	/**
 	 * Checks all entity fields and returns all problems found.
 	 *
-	 * @param index the index holding the annotation classes
 	 * @param entities the entities of all devices
 	 * @param sampled the sampling entities
 	 * @param context the validation context of ArC, which gives the beans
 	 * @return Problems found, empty when the fields are valid
 	 */
 	static List<ModelException> check(
-		final IndexView index,
 		final List<EntityBuildItem> entities,
 		final List<SamplingEntityBuildItem> sampled,
 		final ValidationContext context) {
@@ -105,37 +102,55 @@ final class SamplingEntityRules {
 
 		fields
 			.values()
-			.forEach(entity -> errors.addAll(check(index, entity, byField, context)));
+			.forEach(entity -> errors.addAll(check(entity, byField, context)));
 
 		return errors;
 	}
 
+	/**
+	 * Checks one entity field.
+	 *
+	 * @param entity the entity field
+	 * @param byField the sampling entities by field
+	 * @param context the validation context of ArC, which gives the beans
+	 * @return Problems found, empty when the field is valid
+	 */
 	private static List<ModelException> check(
-		final IndexView index,
 		final EntityBuildItem entity,
 		final Map<FieldInfo, SamplingEntityBuildItem> byField,
 		final ValidationContext context) {
 
 		final var field = entity.field();
-		final var every = EntityAttributes
-			.of(entity.annotation(), index)
-			.every();
+		final var every = SensorPolicies.every(field);
 		final var sample = byField.get(field);
+		final var hasSample = sample != null;
 
-		if (sample == null && isBlank(every)) {
+		if (!hasSample && every.isEmpty()) {
 			return List.of();
 		}
-		if (sample == null) {
-			return List.of(SamplingEntityException.withoutSample(field, every));
+
+		// A source or a period on an entity that takes commands is wrong in itself. The other
+		// checks of such a field would only add noise.
+
+		final var writable = writable(entity);
+
+		if (writable.isPresent()) {
+			return List.of(writable.get());
+		}
+		if (!hasSample) {
+			return List.of(SamplingEntityException.withoutSample(field, every.get()));
+		}
+		if (every.isEmpty()) {
+			return List.of(SamplingEntityException.withoutSampling(field));
 		}
 
 		final var errors = new ArrayList<ModelException>();
+		final var period = SamplingPeriods.parse(every.get());
 
-		if (SamplingPeriods.parse(every).isEmpty()) {
-			errors.add(SamplingEntityException.invalidPeriod(field, every));
+		if (period.isEmpty()) {
+			errors.add(SamplingEntityException.invalidPeriod(field, every.get()));
 		}
 
-		writable(entity).ifPresent(errors::add);
 		source(sample, context).ifPresent(errors::add);
 
 		return errors;

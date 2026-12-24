@@ -18,7 +18,7 @@ final class ApiNames {
 	static final String HA_DEVICE = "com.github.sarxos.ha.api.HaDevice";
 
 	/**
-	 * The sensor annotation {@code @Sensor}. The only entity annotation allowed on a method.
+	 * The sensor annotation {@code @Sensor}.
 	 */
 	static final String SENSOR = "com.github.sarxos.ha.api.Sensor";
 

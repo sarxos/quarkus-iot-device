@@ -1,6 +1,5 @@
 package com.github.sarxos.ha.deployment;
 
-import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.jboss.jandex.Type.Kind.CLASS;
 
 import java.util.HashMap;
@@ -70,7 +69,7 @@ final class EntityDescriptors {
 			.valueType(valueType(entity));
 
 		switch (kind) {
-			case SENSOR -> sensor(builder, entity, attributes);
+			case SENSOR -> sensor(builder, attributes);
 			case BINARY_SENSOR -> binarySensor(builder, attributes);
 			case SWITCH -> {
 				// A switch has no attributes besides the name.
@@ -78,14 +77,7 @@ final class EntityDescriptors {
 			case NUMERIC -> numeric(builder, attributes);
 		}
 
-		// A field with a period is a sampling entity, its initial value is Sample.of(...). A wrong
-		// period, or a period without a sample, is left out here. The validation steps report it.
-
-		if (entity.isField()) {
-			SamplingPeriods
-				.parse(attributes.every())
-				.ifPresent(builder::every);
-		}
+		policy(builder, entity);
 
 		return builder.build();
 	}
@@ -104,32 +96,31 @@ final class EntityDescriptors {
 		return new DeviceDescriptor(id, name, manufacturer, model, beanClass);
 	}
 
-	private static void sensor(
-		final EntityDescriptor.Builder builder,
-		final EntityBuildItem entity,
-		final EntityAttributes attributes) {
-
+	private static void sensor(final EntityDescriptor.Builder builder, final EntityAttributes attributes) {
 		builder
 			.unit(attributes.unit())
 			.deviceClass(attributes.sensorDeviceClass())
 			.stateClass(attributes.stateClass());
+	}
 
-		// Today only a sensor method has a period. A sensor field is a State set by code. Sampling
-		// of fields (volatile, atomic types) may, or may not, be implemented later. A wrong period
-		// is left out here, the validation steps report it. A sensor method without a period is a
-		// computed sensor.
+	/**
+	 * Describes the policy of a read-only entity. A field or method with {@code @Sampling} gets
+	 * its period, and a method with {@code @Computing} is a computed sensor. A wrong period, a
+	 * missing policy or both policies are left out here, the validation steps report them.
+	 *
+	 * @param builder the descriptor being built
+	 * @param entity the entity
+	 */
+	private static void policy(final EntityDescriptor.Builder builder, final EntityBuildItem entity) {
 
-		if (entity.isMethod()) {
+		final var target = entity.target();
+		final var computed = SensorPolicies.isComputing(target);
 
-			final var every = attributes.every();
-			final var computed = isBlank(every);
+		SensorPolicies
+			.period(target)
+			.ifPresent(builder::every);
 
-			SamplingPeriods
-				.parse(every)
-				.ifPresent(builder::every);
-
-			builder.computed(computed);
-		}
+		builder.computed(computed);
 	}
 
 	private static void binarySensor(final EntityDescriptor.Builder builder, final EntityAttributes attributes) {

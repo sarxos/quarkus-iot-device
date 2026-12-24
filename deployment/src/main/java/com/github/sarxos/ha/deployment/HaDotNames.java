@@ -8,9 +8,11 @@ import org.jboss.jandex.DotName;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.github.sarxos.ha.api.BinarySensor;
 import com.github.sarxos.ha.api.Changed;
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.Entity;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
@@ -54,6 +56,21 @@ final class HaDotNames {
 	 * Annotation declaring a number entity.
 	 */
 	static final DotName NUMERIC = DotName.createSimple(Numeric.class);
+
+	/**
+	 * Policy annotation of a read-only entity that the framework reads every period.
+	 */
+	static final DotName SAMPLING = DotName.createSimple(Sampling.class);
+
+	/**
+	 * Policy annotation of a sensor method that the framework computes from other entities.
+	 */
+	static final DotName COMPUTING = DotName.createSimple(Computing.class);
+
+	/**
+	 * Policy annotations, which tell when the framework gets the value of a read-only entity.
+	 */
+	static final List<DotName> POLICY_ANNOTATIONS = List.of(SAMPLING, COMPUTING);
 
 	/**
 	 * Event qualifier selecting the changes of one entity.

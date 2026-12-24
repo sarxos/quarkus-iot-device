@@ -5,9 +5,10 @@ import static com.github.sarxos.ha.api.BinarySensorDeviceClass.RUNNING;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
 import static com.github.sarxos.ha.api.NumericMode.SLIDER;
-import com.github.sarxos.ha.api.Sample;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import static com.github.sarxos.ha.api.SensorDeviceClass.TEMPERATURE;
+import com.github.sarxos.ha.api.Source;
 import com.github.sarxos.ha.api.State;
 import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
 import com.github.sarxos.ha.api.Switch;
@@ -49,13 +50,13 @@ public class Thermostat {
 	 * Measured room temperature. The framework reads the {@link Thermometer} every second. CDI
 	 * selects it, the simulator or real hardware.
 	 */
+	@Sampling(every = "1s")
 	@Sensor(
 		name = "Temperature",
 		unit = "°C",
 		deviceClass = TEMPERATURE,
-		stateClass = MEASUREMENT,
-		every = "1s")
-	State<Double> temperature = Sample.of(Thermometer::read);
+		stateClass = MEASUREMENT)
+	State<Double> temperature = Source.of(Thermometer::read);
 
 	/**
 	 * Temperature kept when the eco mode is off.

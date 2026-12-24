@@ -8,8 +8,9 @@ import com.github.sarxos.ha.api.BinarySensor;
 import com.github.sarxos.ha.api.Diagnostics;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
-import com.github.sarxos.ha.api.Sample;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
+import com.github.sarxos.ha.api.Source;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
 
@@ -29,13 +30,13 @@ import jakarta.validation.constraints.AssertTrue;
 	model = "BeczkoChron v1")
 public class Beczkochron implements Diagnostics {
 
+	@Sampling(every = "1s")
 	@Sensor(
 		name = "Poziom cieczy",
 		unit = "cm",
 		deviceClass = DISTANCE,
-		stateClass = MEASUREMENT,
-		every = "1s")
-	State<Double> liquidLevel = Sample.of(LevelSensor::read);
+		stateClass = MEASUREMENT)
+	State<Double> liquidLevel = Source.of(LevelSensor::read);
 
 	@Switch(name = "Pompa")
 	State<Boolean> pump;

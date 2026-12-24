@@ -2,6 +2,7 @@ package com.github.sarxos.ha.deployment.utils;
 
 import java.lang.reflect.Modifier;
 
+import com.github.sarxos.ha.api.BinarySensor;
 import com.github.sarxos.ha.api.Numeric;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.deployment.EntityBuildItem;
@@ -37,6 +38,21 @@ public final class EntityItemUtils {
 	 */
 	public static boolean isSensorEntity(final EntityBuildItem entity) {
 		return entity.kind() == EntityKind.SENSOR;
+	}
+
+	/**
+	 * Tells whether the entity is read-only: a Home Assistant {@code sensor} or
+	 * {@code binary_sensor}. Only such an entity can be a method, and only such an entity has a
+	 * policy ({@code @Sampling} or {@code @Computing}).
+	 *
+	 * @param entity the entity
+	 * @return True for entities declared with {@link Sensor} or {@link BinarySensor}
+	 */
+	public static boolean isReadOnlyEntity(final EntityBuildItem entity) {
+
+		final var kind = entity.kind();
+
+		return kind == EntityKind.SENSOR || kind == EntityKind.BINARY_SENSOR;
 	}
 
 	/**

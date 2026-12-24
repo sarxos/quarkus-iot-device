@@ -10,8 +10,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.HaDevice;
-import com.github.sarxos.ha.api.Sample;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
+import com.github.sarxos.ha.api.Source;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.testkit.DeviceProbe;
 
@@ -79,19 +80,17 @@ class OverrideReleaseTest {
 		/**
 		 * Level of the silo, a sampling entity.
 		 */
-		@Sensor(
-			name = "Level",
-			every = "1m")
-		State<Double> level = Sample.of(Meter::level);
+		@Sampling(every = "1m")
+		@Sensor(name = "Level")
+		State<Double> level = Source.of(Meter::level);
 
 		/**
 		 * Temperature in the silo, a sampling sensor method.
 		 *
 		 * @return The temperature that the test set
 		 */
-		@Sensor(
-			name = "Temperature",
-			every = "1m")
+		@Sampling(every = "1m")
+		@Sensor(name = "Temperature")
 		double temperature() {
 			return meter.temperature;
 		}

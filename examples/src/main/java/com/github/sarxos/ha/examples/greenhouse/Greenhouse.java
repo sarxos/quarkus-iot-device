@@ -9,6 +9,7 @@ import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.Entity;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
@@ -65,12 +66,12 @@ public class Greenhouse {
 	 *
 	 * @return Temperature in degrees Celsius
 	 */
+	@Sampling(every = "30s")
 	@Sensor(
 		name = "Air temperature",
 		unit = "°C",
 		deviceClass = TEMPERATURE,
-		stateClass = MEASUREMENT,
-		every = "30s")
+		stateClass = MEASUREMENT)
 	double airTemperature() {
 		return thermometer.read();
 	}

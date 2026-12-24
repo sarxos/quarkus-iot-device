@@ -4,8 +4,8 @@ import org.jboss.jandex.MethodInfo;
 
 
 /**
- * A sensor method declares an invalid {@code every}. A method without {@code every} is valid, it
- * is a computed sensor. Fields with {@code every} are checked as sampling entities.
+ * A sensor method declares {@code @Sampling} with an invalid {@code every}. Fields with
+ * {@code @Sampling} are checked as sampling entities, see {@link SamplingEntityException}.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -25,7 +25,7 @@ public final class InvalidSamplingPeriodException extends ModelException {
 	 */
 	public static InvalidSamplingPeriodException invalid(final MethodInfo method, final String every) {
 		return new InvalidSamplingPeriodException("""
-			Sensor method %s has every = "%s", which is not a positive period. \
+			Sensor method %s has @Sampling(every = "%s"), which is not a positive period. \
 			Use a period such as 60s, 5m or PT1H.""".formatted(describe(method), every));
 	}
 }

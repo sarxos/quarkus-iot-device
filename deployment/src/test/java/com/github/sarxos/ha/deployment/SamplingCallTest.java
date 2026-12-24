@@ -7,7 +7,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.HaDevice;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.testkit.DeviceProbe;
 
@@ -43,14 +45,14 @@ class SamplingCallTest {
 
 		volatile int levelCalls;
 
-		@Sensor(
-			name = "Level",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Level")
 		double level() {
 			levelCalls++;
 			return 40;
 		}
 
+		@Computing
 		@Sensor(name = "Volume")
 		double volume() {
 			return level() * 2.5;
@@ -67,14 +69,14 @@ class SamplingCallTest {
 
 		volatile int levelCalls;
 
-		@Sensor(
-			name = "Level",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Level")
 		double level() {
 			levelCalls++;
 			return 40;
 		}
 
+		@Computing
 		@Sensor(name = "Volume")
 		double volume() {
 			return liters() * 1000;
@@ -95,14 +97,14 @@ class SamplingCallTest {
 
 		volatile int levelCalls;
 
-		@Sensor(
-			name = "Level",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Level")
 		double level() {
 			levelCalls++;
 			return 40;
 		}
 
+		@Computing
 		@Sensor(name = "Volume")
 		double volume() {
 			return Optional
@@ -119,6 +121,7 @@ class SamplingCallTest {
 
 		double level();
 
+		@Computing
 		@Sensor(name = "Doubled")
 		default double doubled() {
 			return level() * 2;
@@ -136,9 +139,8 @@ class SamplingCallTest {
 		volatile int levelCalls;
 
 		@Override
-		@Sensor(
-			name = "Level",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Level")
 		public double level() {
 			levelCalls++;
 			return 40;

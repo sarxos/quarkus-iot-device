@@ -1,6 +1,8 @@
 package com.github.sarxos.ha.deployment.devui;
 
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.HaDevice;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 
 
@@ -13,13 +15,13 @@ import com.github.sarxos.ha.api.Sensor;
 	name = "Meter")
 public class ReloadedMeter {
 
-	@Sensor(
-		name = "Flow",
-		every = "1s")
+	@Sampling(every = "1s")
+	@Sensor(name = "Flow")
 	double flow() {
 		return 3.0;
 	}
 
+	@Computing
 	@Sensor(name = "Doubled")
 	double doubled() {
 		return flow() * 2;

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.api.Changed;
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.Entity;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.HaDevice;
@@ -73,6 +74,7 @@ class ComputedSensorLoopTest {
 		 *
 		 * @return The input plus 1
 		 */
+		@Computing
 		@Sensor(name = "Next")
 		double next() {
 

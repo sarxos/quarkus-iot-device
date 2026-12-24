@@ -20,7 +20,7 @@ import jakarta.inject.Singleton;
 
 /**
  * Calls sensor methods on ticks and publishes their results. Each method is called on the first
- * tick after start, and then every period declared in {@code @Sensor(every = ...)}.
+ * tick after start, and then every period declared in {@code @Sampling(every = ...)}.
  * <p>
  * A sensor method has no injection point, so nothing creates its state when the device is
  * created. This bean creates and registers the states at startup, before the registry validates

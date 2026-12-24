@@ -9,8 +9,10 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.deployment.errors.SensorCycleException;
@@ -45,6 +47,7 @@ class SensorCycleTest {
 	@HaDevice(name = "Self loop")
 	static class SelfLoop {
 
+		@Computing
 		@Sensor(name = "Value")
 		double value() {
 			return value() + 1;
@@ -57,6 +60,7 @@ class SensorCycleTest {
 	@HaDevice(name = "Helper loop")
 	static class HelperLoop {
 
+		@Computing
 		@Sensor(name = "Value")
 		double value() {
 			return helper();
@@ -73,11 +77,13 @@ class SensorCycleTest {
 	@HaDevice(name = "Pair loop")
 	static class PairLoop {
 
+		@Computing
 		@Sensor(name = "A")
 		double a() {
 			return b() + 1;
 		}
 
+		@Computing
 		@Sensor(name = "B")
 		double b() {
 			return a() - 1;
@@ -90,6 +96,7 @@ class SensorCycleTest {
 	@HaDevice(name = "Lambda loop")
 	static class LambdaLoop {
 
+		@Computing
 		@Sensor(name = "Value")
 		double value() {
 			return Optional
@@ -105,16 +112,19 @@ class SensorCycleTest {
 	@HaDevice(name = "Triple loop")
 	static class TripleLoop {
 
+		@Computing
 		@Sensor(name = "A")
 		double a() {
 			return b() + 1;
 		}
 
+		@Computing
 		@Sensor(name = "B")
 		double b() {
 			return c() + 1;
 		}
 
+		@Computing
 		@Sensor(name = "C")
 		double c() {
 			return a() + 1;
@@ -128,9 +138,8 @@ class SensorCycleTest {
 	@HaDevice(name = "Retry loop")
 	static class RetryLoop {
 
-		@Sensor(
-			name = "Level",
-			every = "10s")
+		@Sampling(every = "10s")
+		@Sensor(name = "Level")
 		double level() {
 			try {
 				return read();
@@ -157,6 +166,7 @@ class SensorCycleTest {
 		@Numeric(name = "Second")
 		State<Double> second;
 
+		@Computing
 		@Sensor(name = "Total")
 		double total() {
 			return sum(List.of(first.get(), second.get()));
@@ -193,15 +203,15 @@ class SensorCycleTest {
 
 		final var pair = """
 			SensorCycleTest$PairLoop#a() reads itself through other sensor methods:
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$PairLoop.a(SensorCycleTest.java:78)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$PairLoop.b(SensorCycleTest.java:83)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$PairLoop.a(SensorCycleTest.java:78)""";
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$PairLoop.a(SensorCycleTest.java:83)
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$PairLoop.b(SensorCycleTest.java:89)
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$PairLoop.a(SensorCycleTest.java:83)""";
 		final var triple = """
 			SensorCycleTest$TripleLoop#a() reads itself through other sensor methods:
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$TripleLoop.a(SensorCycleTest.java:110)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$TripleLoop.b(SensorCycleTest.java:115)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$TripleLoop.c(SensorCycleTest.java:120)
-			\tat com.github.sarxos.ha.deployment.SensorCycleTest$TripleLoop.a(SensorCycleTest.java:110)""";
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$TripleLoop.a(SensorCycleTest.java:118)
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$TripleLoop.b(SensorCycleTest.java:124)
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$TripleLoop.c(SensorCycleTest.java:130)
+			\tat com.github.sarxos.ha.deployment.SensorCycleTest$TripleLoop.a(SensorCycleTest.java:118)""";
 
 		ModelErrors
 			.expectAll(SensorCycleException.class, pair, triple)

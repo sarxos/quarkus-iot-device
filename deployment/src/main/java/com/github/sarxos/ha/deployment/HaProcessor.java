@@ -214,19 +214,12 @@ class HaProcessor {
 	 * Finds the sensor methods the framework can call. Invalid methods are skipped here and
 	 * reported by the validation steps.
 	 *
-	 * @param combined the index of the application
 	 * @param entities the entities of all devices
 	 * @return One build item per callable sensor method
 	 */
 	@BuildStep
-	List<SamplingSensorBuildItem> doFindSamplingSensors(
-		final CombinedIndexBuildItem combined,
-		final List<EntityBuildItem> entities) {
-
-		final var index = combined.getIndex();
-		final var sensors = SamplingSensorScanner.scan(index, entities);
-
-		return sensors;
+	List<SamplingSensorBuildItem> doFindSamplingSensors(final List<EntityBuildItem> entities) {
+		return SamplingSensorScanner.scan(entities);
 	}
 
 	/**
@@ -253,22 +246,15 @@ class HaProcessor {
 	}
 
 	/**
-	 * Finds the computed sensors, the sensor methods without a period. Invalid methods are skipped
-	 * here and reported by the validation steps.
+	 * Finds the computed sensors, the sensor methods with {@code @Computing}. Invalid methods are
+	 * skipped here and reported by the validation steps.
 	 *
-	 * @param combined the index of the application
 	 * @param entities the entities of all devices
 	 * @return One build item per computed sensor
 	 */
 	@BuildStep
-	List<ComputedSensorBuildItem> doFindComputedSensors(
-		final CombinedIndexBuildItem combined,
-		final List<EntityBuildItem> entities) {
-
-		final var index = combined.getIndex();
-		final var sensors = ComputedSensorScanner.scan(index, entities);
-
-		return sensors;
+	List<ComputedSensorBuildItem> doFindComputedSensors(final List<EntityBuildItem> entities) {
+		return ComputedSensorScanner.scan(entities);
 	}
 
 	/**
@@ -294,7 +280,7 @@ class HaProcessor {
 	}
 
 	/**
-	 * Finds the sampling entities, the entity fields whose initial value is {@code Sample.of(...)}.
+	 * Finds the sampling entities, the entity fields whose initial value is {@code Source.of(...)}.
 	 * The initial value is not in the index, so the step reads the bytecode of the constructors.
 	 *
 	 * @param entities the entities of all devices
@@ -450,10 +436,9 @@ class HaProcessor {
 	}
 
 	/**
-	 * Checks entity fields with a period and sampling entities.
+	 * Checks entity fields with {@code @Sampling} and sampling entities.
 	 *
 	 * @param phase the validation phase of ArC, which gives the beans
-	 * @param combined the index of the application
 	 * @param entities the entities of all devices
 	 * @param sampled the sampling entities
 	 * @return One error per problem found
@@ -461,13 +446,11 @@ class HaProcessor {
 	@BuildStep
 	List<ValidationErrorBuildItem> doValidateSamplingEntities(
 		final ValidationPhaseBuildItem phase,
-		final CombinedIndexBuildItem combined,
 		final List<EntityBuildItem> entities,
 		final List<SamplingEntityBuildItem> sampled) {
 
-		final var index = combined.getIndex();
 		final var context = phase.getContext();
-		final var problems = SamplingEntityRules.check(index, entities, sampled, context);
+		final var problems = SamplingEntityRules.check(entities, sampled, context);
 
 		return errors(problems);
 	}

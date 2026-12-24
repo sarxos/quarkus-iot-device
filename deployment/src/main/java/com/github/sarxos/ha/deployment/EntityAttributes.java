@@ -25,7 +25,6 @@ final class EntityAttributes {
 	private static final String DEVICE_CLASS = "deviceClass";
 	private static final String STATE_CLASS = "stateClass";
 	private static final String MODE = "mode";
-	private static final String EVERY = "every";
 
 	private final AnnotationInstance annotation;
 	private final IndexView index;
@@ -159,27 +158,6 @@ final class EntityAttributes {
 		final var constant = enumValue(MODE);
 
 		return NumericMode.valueOf(constant);
-	}
-
-	/**
-	 * Returns the period between calls of a sensor method, as written in the annotation.
-	 *
-	 * @return Period, empty when not set
-	 */
-	String every() {
-
-		// Only sensors and binary sensors declare a period. Other entity annotations have no such
-		// attribute, so they never have a period.
-
-		final var declared = index
-			.getClassByName(annotation.name())
-			.method(EVERY);
-
-		if (declared == null) {
-			return "";
-		}
-
-		return stringValue(EVERY);
 	}
 
 	private String stringValue(final String name) {

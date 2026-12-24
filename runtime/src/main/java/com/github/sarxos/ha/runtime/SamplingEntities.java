@@ -7,7 +7,7 @@ import com.github.sarxos.ha.api.EntityAddress;
 
 /**
  * Sampling entities of all devices - fields whose initial value is a
- * {@link com.github.sarxos.ha.api.Sample}. The extension finds them at build time in the bytecode
+ * {@link com.github.sarxos.ha.api.Source}. The extension finds them at build time in the bytecode
  * of the device constructors. ArC creates this object as a synthetic bean with
  * {@link SamplingEntitiesCreator}.
  *

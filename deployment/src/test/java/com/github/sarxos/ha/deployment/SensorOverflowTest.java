@@ -10,8 +10,10 @@ import java.util.logging.LogRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.HaDevice;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.StateUnavailableException;
 import com.github.sarxos.ha.runtime.ComputedSensorEvaluator;
@@ -76,6 +78,7 @@ class SensorOverflowTest {
 		 *
 		 * @return Never returns, the stack overflows
 		 */
+		@Computing
 		@Sensor(name = "Value")
 		double value() {
 			return relay.value(this);
@@ -86,9 +89,8 @@ class SensorOverflowTest {
 		 *
 		 * @return Never returns, the stack overflows
 		 */
-		@Sensor(
-			name = "Sample",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Sample")
 		double sample() {
 			return relay.sample(this);
 		}
@@ -98,9 +100,8 @@ class SensorOverflowTest {
 		 *
 		 * @return Always 7
 		 */
-		@Sensor(
-			name = "Steady",
-			every = "1s")
+		@Sampling(every = "1s")
+		@Sensor(name = "Steady")
 		double steady() {
 			return 7;
 		}

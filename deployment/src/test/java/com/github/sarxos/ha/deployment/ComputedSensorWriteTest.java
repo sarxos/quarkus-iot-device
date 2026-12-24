@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
@@ -75,6 +76,7 @@ class ComputedSensorWriteTest {
 		 *
 		 * @return "hot" above 80 degrees, else "ok"
 		 */
+		@Computing
 		@Sensor(name = "Status")
 		String status() {
 

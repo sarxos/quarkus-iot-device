@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
@@ -172,10 +173,10 @@ class DevUiTest extends DevUIJsonRPCTest {
 			initial = 21)
 		State<Double> target;
 
+		@Sampling(every = "60s")
 		@Sensor(
 			name = "Power",
-			unit = "W",
-			every = "60s")
+			unit = "W")
 		double power() {
 			return 15.0;
 		}

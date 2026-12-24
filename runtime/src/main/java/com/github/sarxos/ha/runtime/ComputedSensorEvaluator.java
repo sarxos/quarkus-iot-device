@@ -21,7 +21,7 @@ import jakarta.inject.Singleton;
 
 
 /**
- * Evaluates computed sensors - sensor methods without a period. The value of a computed sensor
+ * Evaluates computed sensors - sensor methods with {@code @Computing}. The value of a computed sensor
  * comes from other entities of the device.
  * <p>
  * A computed sensor has no injection point, so nothing creates its state when the device is
@@ -171,7 +171,7 @@ public class ComputedSensorEvaluator {
 		final var message = """
 			Computed sensor %s took %s ms, more than %s ms. The sensor method runs under \
 			the registry lock, and all other changes wait for it. Make the method fast and \
-			without IO (files, network, hardware). Read IO in a sampling sensor with every."""
+			without IO (files, network, hardware). Read IO in a sensor method with @Sampling."""
 			.formatted(address, elapsedMillis, thresholdMillis);
 
 		Log.warn(message);

@@ -6,7 +6,7 @@ import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.List;
 
-import com.github.sarxos.ha.api.Sample;
+import com.github.sarxos.ha.api.Source;
 import com.github.sarxos.ha.api.Tick;
 import com.github.sarxos.ha.api.TimeService;
 import com.github.sarxos.ha.runtime.SamplingEntities.SamplingEntity;
@@ -22,14 +22,14 @@ import jakarta.inject.Singleton;
 
 
 /**
- * Samples the sampling entities - entity fields whose initial value is a {@link Sample}.
+ * Samples the sampling entities - entity fields whose initial value is a {@link Source}.
  * <p>
- * At start it takes the sample out of each field, puts a real entity state into the field and
+ * At start it takes the source out of each field, puts a real entity state into the field and
  * registers the state. From then on the field holds the last sampled value, like any other entity
  * field. On the first tick, and then every period of the field, it applies the sampler to the
  * source bean and sets the result on the state.
  * <p>
- * The build does not inject these fields, so the device constructor leaves the sample in them.
+ * The build does not inject these fields, so the device constructor leaves the source in them.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -57,7 +57,7 @@ public class EntitySampler {
 	private volatile List<BoundEntity> bound = List.of();
 
 	/**
-	 * Replaces the samples in the device fields with entity states. It runs before the validation
+	 * Replaces the sources in the device fields with entity states. It runs before the validation
 	 * at start, which needs every entity.
 	 *
 	 * @param event the startup event, used only to run at start
@@ -90,7 +90,7 @@ public class EntitySampler {
 		final var device = bean(entity.deviceClass());
 		final var source = bean(entity.sourceClass());
 		final var member = member(entity);
-		final var sample = (Sample<Object, Object>) read(member, device, entity);
+		final var sample = (Source<Object, Object>) read(member, device, entity);
 		final var initial = initialValue(descriptor);
 		final var state = new EntityState<Object>(descriptor, initial, registry, bus, time);
 		final var every = descriptor.every();
@@ -163,15 +163,15 @@ public class EntitySampler {
 			throw new IllegalStateException("Cannot read field " + member, e);
 		}
 
-		// The build found Sample.of in the constructor, but code that runs after the constructor,
+		// The build found Source.of in the constructor, but code that runs after the constructor,
 		// for example @PostConstruct, can put another value into the field.
 
-		if (value instanceof Sample<?, ?>) {
+		if (value instanceof Source<?, ?>) {
 			return value;
 		}
 
 		throw new DefinitionException("""
-			Field %s must hold the Sample given in its declaration, but it holds %s. \
+			Field %s must hold the Source given in its declaration, but it holds %s. \
 			Do not assign the field outside its declaration.""".formatted(member, value));
 	}
 
@@ -205,7 +205,7 @@ public class EntitySampler {
 		try {
 			value = entity
 				.sample()
-				.sample(entity.source());
+				.read(entity.source());
 		} catch (final Exception e) {
 			Log.warnf(e, "Sampling of %s failed, the value stays %s", state.address(), state.get());
 			return;
@@ -218,13 +218,13 @@ public class EntitySampler {
 	 * A sampling entity after start.
 	 *
 	 * @param state the entity state, which the field now holds
-	 * @param sample the sample taken out of the field
+	 * @param sample the source taken out of the field
 	 * @param source the bean that gives the values
 	 * @param every the period between samples
 	 */
 	private record BoundEntity(
 		EntityState<Object> state,
-		Sample<Object, Object> sample,
+		Source<Object, Object> sample,
 		Object source,
 		Duration every) {}
 }

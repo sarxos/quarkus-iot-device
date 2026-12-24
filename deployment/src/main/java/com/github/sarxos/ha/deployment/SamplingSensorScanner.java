@@ -2,14 +2,13 @@ package com.github.sarxos.ha.deployment;
 
 import java.util.List;
 
-import org.jboss.jandex.IndexView;
-
 import com.github.sarxos.ha.deployment.utils.EntityItemUtils;
 
 
 /**
- * Finds sensor methods that the framework can call. It runs before the validation steps, so it
- * skips invalid methods silently. The validation steps report them and stop the build.
+ * Finds sampling sensors - sensor methods with {@code @Sampling} that the framework can call. It
+ * runs before the validation steps, so it skips invalid methods silently. The validation steps
+ * report them and stop the build.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -22,31 +21,36 @@ final class SamplingSensorScanner {
 	/**
 	 * Finds the sensor methods of all devices that the framework can call.
 	 *
-	 * @param index the index holding the annotation classes
 	 * @param entities the entities of all devices
 	 * @return One build item per callable sensor method
 	 */
-	static List<SamplingSensorBuildItem> scan(final IndexView index, final List<EntityBuildItem> entities) {
+	static List<SamplingSensorBuildItem> scan(final List<EntityBuildItem> entities) {
 		return entities
 			.stream()
 			.filter(EntityBuildItem::isMethod)
-			.filter(EntityItemUtils::isSensorEntity)
+			.filter(EntityItemUtils::isReadOnlyEntity)
 			.filter(EntityItemUtils::isNoArgMethod)
 			.filter(EntityItemUtils::isAccessible) // not private
-			.filter(entity -> hasPeriod(index, entity))
+			.filter(SamplingSensorScanner::isSampling)
 			.map(SamplingSensorBuildItem::new)
 			.toList();
 	}
 
-	private static boolean hasPeriod(final IndexView index, final EntityBuildItem entity) {
+	/**
+	 * Tells whether the method has only {@code @Sampling}, with a positive period. A method with
+	 * both policies is invalid, and the validation steps report it.
+	 *
+	 * @param entity the sensor method
+	 * @return True when the framework samples the method
+	 */
+	private static boolean isSampling(final EntityBuildItem entity) {
 
-		final var annotation = entity.annotation();
-		final var every = EntityAttributes
-			.of(annotation, index)
-			.every();
-
-		return SamplingPeriods
-			.parse(every)
+		final var method = entity.method();
+		final var hasPeriod = SensorPolicies
+			.period(method)
 			.isPresent();
+		final var isComputing = SensorPolicies.isComputing(method);
+
+		return hasPeriod && !isComputing;
 	}
 }

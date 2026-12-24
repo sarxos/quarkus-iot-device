@@ -1,10 +1,11 @@
 package com.github.sarxos.ha.examples.monitor;
 
 import com.github.sarxos.ha.api.HaDevice;
-import com.github.sarxos.ha.api.Sample;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import static com.github.sarxos.ha.api.SensorDeviceClass.DATA_SIZE;
 import static com.github.sarxos.ha.api.SensorDeviceClass.DURATION;
+import com.github.sarxos.ha.api.Source;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.StateClass;
 import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
@@ -34,23 +35,23 @@ public class SystemMonitor {
 	 * Seconds since the application started. Uptime only grows, and drops to zero on restart,
 	 * which is exactly what {@link StateClass#TOTAL_INCREASING} means.
 	 */
+	@Sampling(every = "1s")
 	@Sensor(
 		name = "Uptime",
 		unit = "s",
 		deviceClass = DURATION,
-		stateClass = TOTAL_INCREASING,
-		every = "1s")
-	State<Long> uptime = Sample.of(SystemInfo::uptime);
+		stateClass = TOTAL_INCREASING)
+	State<Long> uptime = Source.of(SystemInfo::uptime);
 
 	/**
 	 * Free heap memory of the JVM. It goes up and down, so it is a plain measurement. It does not
 	 * need to be read every second, so it is read every ten seconds.
 	 */
+	@Sampling(every = "10s")
 	@Sensor(
 		name = "Free memory",
 		unit = "MiB",
 		deviceClass = DATA_SIZE,
-		stateClass = MEASUREMENT,
-		every = "10s")
-	State<Long> freeMemory = Sample.of(SystemInfo::freeMemory);
+		stateClass = MEASUREMENT)
+	State<Long> freeMemory = Source.of(SystemInfo::freeMemory);
 }

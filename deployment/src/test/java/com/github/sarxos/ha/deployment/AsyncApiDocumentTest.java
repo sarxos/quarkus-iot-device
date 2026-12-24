@@ -21,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import com.github.sarxos.ha.api.BinarySensor;
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
 import com.github.sarxos.ha.api.Sensor;
@@ -109,6 +110,7 @@ class AsyncApiDocumentTest {
 		 *
 		 * @return Litres
 		 */
+		@Computing
 		@Sensor(
 			name = "Volume",
 			unit = "L")
@@ -121,6 +123,7 @@ class AsyncApiDocumentTest {
 		 *
 		 * @return Cycles
 		 */
+		@Computing
 		@Sensor(name = "Year")
 		long year() {
 			return cycles.get() * 365L;
@@ -131,6 +134,7 @@ class AsyncApiDocumentTest {
 		 *
 		 * @return Text with a quote, which JSON must escape
 		 */
+		@Computing
 		@Sensor(name = "Mode")
 		String mode() {
 			return "\"auto\" x" + cycles.get();

@@ -1,17 +1,14 @@
 package com.github.sarxos.ha.deployment;
 
-import static org.apache.commons.lang3.StringUtils.isBlank;
-
 import java.util.List;
-
-import org.jboss.jandex.IndexView;
 
 import com.github.sarxos.ha.deployment.utils.EntityItemUtils;
 
 
 /**
- * Finds computed sensors - sensor methods without a period. It runs before the validation steps,
- * so it skips invalid methods silently. The validation steps report them and stop the build.
+ * Finds computed sensors - sensor methods with {@code @Computing}. It runs before the validation
+ * steps, so it skips invalid methods silently. The validation steps report them and stop the
+ * build.
  *
  * @author Bartosz Firyn (sarxos)
  */
@@ -24,29 +21,34 @@ final class ComputedSensorScanner {
 	/**
 	 * Finds the computed sensors of all devices.
 	 *
-	 * @param index the index holding the annotation classes
 	 * @param entities the entities of all devices
 	 * @return One build item per computed sensor
 	 */
-	static List<ComputedSensorBuildItem> scan(final IndexView index, final List<EntityBuildItem> entities) {
+	static List<ComputedSensorBuildItem> scan(final List<EntityBuildItem> entities) {
 		return entities
 			.stream()
 			.filter(EntityBuildItem::isMethod)
-			.filter(EntityItemUtils::isSensorEntity)
+			.filter(EntityItemUtils::isReadOnlyEntity)
 			.filter(EntityItemUtils::isNoArgMethod)
 			.filter(EntityItemUtils::isAccessible) // not private
-			.filter(entity -> hasNoPeriod(index, entity))
+			.filter(ComputedSensorScanner::isComputing)
 			.map(ComputedSensorBuildItem::new)
 			.toList();
 	}
 
-	private static boolean hasNoPeriod(final IndexView index, final EntityBuildItem entity) {
+	/**
+	 * Tells whether the method has only {@code @Computing}. A method with both policies is
+	 * invalid, and the validation steps report it.
+	 *
+	 * @param entity the sensor method
+	 * @return True when the framework computes the method
+	 */
+	private static boolean isComputing(final EntityBuildItem entity) {
 
-		final var annotation = entity.annotation();
-		final var every = EntityAttributes
-			.of(annotation, index)
-			.every();
+		final var method = entity.method();
+		final var isComputing = SensorPolicies.isComputing(method);
+		final var isSampling = SensorPolicies.isSampling(method);
 
-		return isBlank(every);
+		return isComputing && !isSampling;
 	}
 }

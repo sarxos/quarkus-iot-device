@@ -3,7 +3,8 @@ package com.github.sarxos.ha.examples.leak;
 import com.github.sarxos.ha.api.BinarySensor;
 import static com.github.sarxos.ha.api.BinarySensorDeviceClass.MOISTURE;
 import com.github.sarxos.ha.api.HaDevice;
-import com.github.sarxos.ha.api.Sample;
+import com.github.sarxos.ha.api.Sampling;
+import com.github.sarxos.ha.api.Source;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
 
@@ -35,11 +36,11 @@ public class LeakGuard {
 	 * The framework reads the probe every second. CDI selects the probe, the simulator or real
 	 * hardware.
 	 */
+	@Sampling(every = "1s")
 	@BinarySensor(
 		name = "Leak",
-		deviceClass = MOISTURE,
-		every = "1s")
-	State<Boolean> leak = Sample.of(MoistureProbe::isWet);
+		deviceClass = MOISTURE)
+	State<Boolean> leak = Source.of(MoistureProbe::isWet);
 
 	/**
 	 * Water supply valve, ON means open. A switch starts OFF and, unlike a number, is not restored

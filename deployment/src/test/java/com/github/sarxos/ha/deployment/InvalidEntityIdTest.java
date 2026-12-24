@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.fail;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
@@ -52,6 +53,7 @@ class InvalidEntityIdTest {
 		@Switch(name = "Heater")
 		State<Boolean> heater;
 
+		@Computing
 		@Sensor(name = "Heat")
 		double ciepło() {
 			return 0;

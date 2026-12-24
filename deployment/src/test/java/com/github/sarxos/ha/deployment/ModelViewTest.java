@@ -10,8 +10,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.jboss.shrinkwrap.api.asset.StringAsset;
 
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
@@ -49,10 +51,10 @@ class ModelViewTest {
 		 *
 		 * @return Uptime in minutes
 		 */
+		@Sampling(every = "1m")
 		@Sensor(
 			name = "Uptime",
-			unit = "min",
-			every = "1m")
+			unit = "min")
 		default long uptime() {
 			return 5;
 		}
@@ -92,12 +94,12 @@ class ModelViewTest {
 		 *
 		 * @return Temperature in degrees Celsius
 		 */
+		@Sampling(every = "30s")
 		@Sensor(
 			name = "Water",
 			unit = "°C",
 			deviceClass = TEMPERATURE,
-			stateClass = MEASUREMENT,
-			every = "30s")
+			stateClass = MEASUREMENT)
 		double water() {
 			return 24.5;
 		}
@@ -107,10 +109,10 @@ class ModelViewTest {
 		 *
 		 * @return Flow in litres per minute
 		 */
+		@Sampling(every = "500ms")
 		@Sensor(
 			name = "Flow",
-			unit = "L/min",
-			every = "500ms")
+			unit = "L/min")
 		double flow() {
 			return 12;
 		}
@@ -121,9 +123,8 @@ class ModelViewTest {
 		 *
 		 * @return Pulses since the last read
 		 */
-		@Sensor(
-			name = "Pulses",
-			every = "PT0.0005S")
+		@Sampling(every = "PT0.0005S")
+		@Sensor(name = "Pulses")
 		long pulses() {
 			return 3;
 		}
@@ -133,6 +134,7 @@ class ModelViewTest {
 		 *
 		 * @return Difference in degrees Celsius
 		 */
+		@Computing
 		@Sensor(
 			name = "Margin",
 			unit = "°C")

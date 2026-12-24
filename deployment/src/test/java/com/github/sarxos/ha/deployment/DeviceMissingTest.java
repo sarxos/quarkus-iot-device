@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.api.HaDevice;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.deployment.errors.DeviceMissingException;
@@ -40,9 +41,8 @@ class DeviceMissingTest {
 		@Sensor(name = "Temperature")
 		State<Double> temperature;
 
-		@Sensor(
-			name = "Battery",
-			every = "60s")
+		@Sampling(every = "60s")
+		@Sensor(name = "Battery")
 		int battery() {
 			return 100;
 		}
@@ -50,9 +50,8 @@ class DeviceMissingTest {
 
 	interface Unused {
 
-		@Sensor(
-			name = "Unused",
-			every = "60s")
+		@Sampling(every = "60s")
+		@Sensor(name = "Unused")
 		default int unused() {
 			return 0;
 		}

@@ -21,11 +21,11 @@ import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Type;
 
-import com.github.sarxos.ha.api.Sample;
+import com.github.sarxos.ha.api.Source;
 
 
 /**
- * Finds entity fields whose initial value is {@code Sample.of(...)}.
+ * Finds entity fields whose initial value is {@code Source.of(...)}.
  * <p>
  * The initial value of a field is not in the index. The compiler puts it into every constructor of
  * the class, as instructions before the constructor body. The scanner reads the bytecode of the
@@ -33,7 +33,7 @@ import com.github.sarxos.ha.api.Sample;
  *
  * <pre>
  * invokedynamic   apply:()Ljava/util/function/Function;   // the sampler
- * invokestatic    Sample.of(Function)State
+ * invokestatic    Source.of(Function)State
  * putfield        leak:State
  * </pre>
  *
@@ -45,12 +45,12 @@ import com.github.sarxos.ha.api.Sample;
 final class SamplingEntityScanner {
 
 	/**
-	 * Internal name of {@link Sample}, as the bytecode names it.
+	 * Internal name of {@link Source}, as the bytecode names it.
 	 */
-	private static final String SAMPLE = Type.getInternalName(Sample.class);
+	private static final String SOURCE = Type.getInternalName(Source.class);
 
 	/**
-	 * Name of the factory method of {@link Sample}.
+	 * Name of the factory method of {@link Source}.
 	 */
 	private static final String OF = "of";
 
@@ -67,7 +67,7 @@ final class SamplingEntityScanner {
 	private static final int INSTANTIATED_TYPE = 2;
 
 	/**
-	 * Sampler type for a {@code Sample.of} whose argument is not a lambda written in place, for
+	 * Sampler type for a {@code Source.of} whose argument is not a lambda written in place, for
 	 * example a variable or a call that returns a function. The bytecode then does not tell the
 	 * source type, so the source is {@code Object}, which {@link SamplingEntityRules} rejects.
 	 */
@@ -155,7 +155,7 @@ final class SamplingEntityScanner {
 	}
 
 	/**
-	 * One field assigned from {@code Sample.of(...)}.
+	 * One field assigned from {@code Source.of(...)}.
 	 *
 	 * @param source type of the source bean
 	 */
@@ -207,7 +207,7 @@ final class SamplingEntityScanner {
 		private Type lastLambda;
 
 		/**
-		 * Sampler type given to the last {@code Sample.of}, null until the call is found.
+		 * Sampler type given to the last {@code Source.of}, null until the call is found.
 		 */
 		private Type pendingSample;
 
@@ -239,7 +239,7 @@ final class SamplingEntityScanner {
 			final boolean isInterface) {
 
 			final var isSampleOf = opcode == INVOKESTATIC
-				&& SAMPLE.equals(owner)
+				&& SOURCE.equals(owner)
 				&& OF.equals(name);
 
 			// The argument is evaluated just before the call. Only an invokedynamic there is a lambda
@@ -255,7 +255,7 @@ final class SamplingEntityScanner {
 			lastLambda = null;
 		}
 
-		// A lambda is the argument of Sample.of only when the call comes right after it. Any other
+		// A lambda is the argument of Source.of only when the call comes right after it. Any other
 		// instruction between them, for example a read of a variable, means another argument, so
 		// the lambda is forgotten.
 

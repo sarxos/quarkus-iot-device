@@ -11,6 +11,7 @@ import org.eclipse.microprofile.reactive.messaging.spi.Connector;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
@@ -118,6 +119,7 @@ class ComputedSensorTest {
 			initial = 40)
 		State<Double> level;
 
+		@Computing
 		@Sensor(
 			name = "Volume",
 			unit = "L",

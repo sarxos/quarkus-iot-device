@@ -31,12 +31,12 @@ public interface Diagnostics {
 	 *
 	 * @return Uptime in seconds
 	 */
+	@Sampling(every = "60s")
 	@Sensor(
 		name = "Uptime",
 		unit = "s",
 		deviceClass = DURATION,
-		stateClass = TOTAL_INCREASING,
-		every = "60s")
+		stateClass = TOTAL_INCREASING)
 	default long uptime() {
 
 		final var uptimeMillis = ManagementFactory
@@ -53,12 +53,12 @@ public interface Diagnostics {
 	 *
 	 * @return Free memory in MiB
 	 */
+	@Sampling(every = "60s")
 	@Sensor(
 		name = "Free memory",
 		unit = "MiB",
 		deviceClass = DATA_SIZE,
-		stateClass = MEASUREMENT,
-		every = "60s")
+		stateClass = MEASUREMENT)
 	default long freeMemory() {
 
 		final var freeBytes = Runtime

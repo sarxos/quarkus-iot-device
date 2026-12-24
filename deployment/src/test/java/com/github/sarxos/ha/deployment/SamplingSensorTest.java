@@ -9,6 +9,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.HaDevice;
+import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.runtime.DeviceModel;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
@@ -100,9 +101,8 @@ class SamplingSensorTest {
 
 		private long calls;
 
-		@Sensor(
-			name = "Calls",
-			every = "2s")
+		@Sampling(every = "2s")
+		@Sensor(name = "Calls")
 		long calls() {
 			return ++calls;
 		}
@@ -119,9 +119,8 @@ class SamplingSensorTest {
 
 	interface Versioned {
 
-		@Sensor(
-			name = "Version",
-			every = "60s")
+		@Sampling(every = "60s")
+		@Sensor(name = "Version")
 		default String version() {
 			return "1";
 		}
