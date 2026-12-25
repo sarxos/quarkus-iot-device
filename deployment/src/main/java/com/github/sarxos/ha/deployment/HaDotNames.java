@@ -13,11 +13,13 @@ import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.Entity;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Persistent;
 import com.github.sarxos.ha.api.Reducer;
 import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
+import com.github.sarxos.ha.api.Transient;
 import com.github.sarxos.ha.runtime.EntityKind;
 
 import jakarta.enterprise.context.Eager;
@@ -78,6 +80,23 @@ final class HaDotNames {
 	 * The annotation {@code @Reducer.When}, on an entity that shows one state of the reducer.
 	 */
 	static final DotName WHEN = DotName.createSimple(Reducer.When.class);
+
+	/**
+	 * Annotation marking a value that starts from its initial value after a restart.
+	 */
+	static final DotName TRANSIENT = DotName.createSimple(Transient.class);
+
+	/**
+	 * Annotation marking a value that gets back its value from before a restart. It is the default
+	 * for switches and numbers.
+	 */
+	static final DotName PERSISTENT = DotName.createSimple(Persistent.class);
+
+	/**
+	 * Annotations that decide whether a value survives a restart, in a fixed order, so the build
+	 * reports problems in the same order every time.
+	 */
+	static final List<DotName> PERSISTENCE_ANNOTATIONS = List.of(TRANSIENT, PERSISTENT);
 
 	/**
 	 * The type of a reducer parameter that gets the time of the step.
@@ -148,6 +167,11 @@ final class HaDotNames {
 	 * time. The state of a reducer is an entity too, declared by a method with {@code @Reducer}.
 	 */
 	static final List<DotName> ENTITY_ANNOTATIONS = List.of(SENSOR, BINARY_SENSOR, SWITCH, NUMERIC, REDUCER);
+
+	/**
+	 * Annotations of read-only entities, which the device sets and no human sets.
+	 */
+	static final List<DotName> SENSORS = List.of(SENSOR, BINARY_SENSOR);
 
 	/**
 	 * Entity annotations and the kinds of entities they declare.

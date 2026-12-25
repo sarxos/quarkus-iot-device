@@ -13,6 +13,7 @@ import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
+import com.github.sarxos.ha.api.Transient;
 
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
@@ -41,8 +42,11 @@ public class Greenhouse {
 	AirThermometer thermometer;
 
 	/**
-	 * The fan. ON means it blows hot air out.
+	 * The fan. ON means it blows hot air out. The device turns it ON and OFF from the air
+	 * temperature, no human sets it, so the fan is {@link Transient}. It starts OFF after a
+	 * restart, and the next temperature reading turns it ON again when the air is too hot.
 	 */
+	@Transient
 	@Switch(name = "Fan")
 	State<Boolean> fan;
 

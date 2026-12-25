@@ -5,6 +5,7 @@ import com.github.sarxos.ha.api.Numeric;
 import static com.github.sarxos.ha.api.NumericMode.SLIDER;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
+import com.github.sarxos.ha.api.Transient;
 
 
 /**
@@ -29,8 +30,10 @@ public class GardenLamp {
 	private static final boolean OFF = false;
 
 	/**
-	 * The lamp itself. ON means the relay is closed and the lamp is lit.
+	 * The lamp itself. ON means the relay is closed and the lamp is lit. It drives the relay, so it
+	 * is {@link Transient} and starts OFF after a restart.
 	 */
+	@Transient
 	@Switch(name = "Lamp")
 	State<Boolean> lamp;
 

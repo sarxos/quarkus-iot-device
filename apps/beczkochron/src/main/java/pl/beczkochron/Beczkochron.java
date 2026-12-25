@@ -13,6 +13,7 @@ import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.Source;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
+import com.github.sarxos.ha.api.Transient;
 
 import jakarta.validation.constraints.AssertTrue;
 
@@ -38,6 +39,7 @@ public class Beczkochron implements Diagnostics {
 		stateClass = MEASUREMENT)
 	State<Double> liquidLevel = Source.of(LevelSensor::read);
 
+	@Transient(why = "The pump must never start by itself after a restart. This is dangerous!")
 	@Switch(name = "Pompa")
 	State<Boolean> pump;
 

@@ -1,6 +1,7 @@
 package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.HaDotNames.OBJECT;
+import static com.github.sarxos.ha.deployment.HaDotNames.TRANSIENT;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isReducer;
 import static org.jboss.jandex.Type.Kind.CLASS;
 
@@ -12,6 +13,8 @@ import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.Type;
 
+import com.github.sarxos.ha.api.Reducer.When;
+import com.github.sarxos.ha.api.Transient;
 import com.github.sarxos.ha.runtime.DeviceDescriptor;
 import com.github.sarxos.ha.runtime.DeviceModel;
 import com.github.sarxos.ha.runtime.EntityDescriptor;
@@ -84,6 +87,8 @@ final class EntityDescriptors {
 			builder.when(load(entity.when()));
 		}
 
+		builder.persistent(isPersistent(entity));
+
 		// A reducer has no policy of a sensor method. The reducer rules report @Sampling or
 		// @Computing on it, and the descriptor must not make the reducer a sensor method.
 
@@ -92,6 +97,46 @@ final class EntityDescriptors {
 		}
 
 		return builder.build();
+	}
+
+	/**
+	 * Checks whether the entity gets back its value from before a restart. Only an entity that a
+	 * human sets, a switch or a number, can come back. It comes back by default, unless it has
+	 * {@link Transient}, or {@link When}, which makes its value a projection of the reducer
+	 * state. A wrong use of the annotations is reported by {@link PersistenceRules}.
+	 *
+	 * @param entity the entity
+	 * @return True for a switch or a number without {@link Transient} and without {@link When}
+	 */
+	private static boolean isPersistent(final EntityBuildItem entity) {
+
+		final var isSetByHuman = entity
+			.kind()
+			.writable();
+
+		if (!isSetByHuman) {
+			return false;
+		}
+
+		final var hasWhen = entity.hasWhen();
+
+		if (hasWhen) {
+			return false;
+		}
+
+		final var isField = entity.isField();
+
+		// Only a field can have @Transient, so an entity declared otherwise keeps the default.
+
+		if (!isField) {
+			return true;
+		}
+
+		final var isTransient = entity
+			.field()
+			.hasDeclaredAnnotation(TRANSIENT);
+
+		return !isTransient;
 	}
 
 	private static DeviceDescriptor describe(final IndexView index, final DeviceClassBuildItem device) {

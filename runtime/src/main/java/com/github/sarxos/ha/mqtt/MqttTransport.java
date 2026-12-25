@@ -18,11 +18,14 @@ import org.eclipse.microprofile.reactive.messaging.Incoming;
 
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
+import com.github.sarxos.ha.api.Reducer.When;
 import com.github.sarxos.ha.api.Tick;
+import com.github.sarxos.ha.api.Transient;
 import com.github.sarxos.ha.mqtt.OrphanDetector.DiscoveredEntity;
 import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.runtime.DeviceReadyEvent;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
+import com.github.sarxos.ha.runtime.EntityDescriptor;
 import com.github.sarxos.ha.runtime.EntityState;
 import com.github.sarxos.ha.runtime.HaConfig;
 import com.github.sarxos.ha.runtime.RestoreEndedEvent;
@@ -47,8 +50,9 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Home Assistant over MQTT: discovery, retained states, availability with last will, commands,
  * announcing again when Home Assistant comes online or the connection to the broker comes back (see
- * {@link StatusSubscriptionWatcher}), and restoring {@code number} values retained by the broker
- * after a restart. The registry restores the values, see {@link DeviceRegistry#startRestore}.
+ * {@link StatusSubscriptionWatcher}), and restoring the values of persistent entities (switches and
+ * numbers without {@link Transient}) retained by the broker after a restart. The registry
+ * restores the values, see {@link DeviceRegistry#startRestore}.
  * Entities that are no longer in the code are removed from Home Assistant, see
  * {@link OrphanDetector}. Rejected commands are shown in Home Assistant, see
  * {@link RejectedCommands}. Messages go out through {@link MqttPublisher}.
@@ -90,8 +94,8 @@ public class MqttTransport {
 	 * <p>
 	 * The connector subscribes to the Home Assistant status at about the same time as the
 	 * application starts, so {@link #onStatusSubscribed} can be called before {@link #onStart}. It
-	 * must not announce then. The restore has not started yet, so the number entities would publish
-	 * their initial values over the values that the broker retains for them, and these values would
+	 * must not announce then. The restore has not started yet, so the persistent entities would
+	 * publish their initial values over the values that the broker retains for them, and these values would
 	 * be lost. While this flag is false, {@link #onStatusSubscribed} does nothing, and the entities
 	 * are announced by {@link #onStart}.
 	 */
@@ -116,18 +120,20 @@ public class MqttTransport {
 	ObjectMapper mapper;
 
 	/**
-	 * Starts the restore of number entities and announces all entities, after the devices are
-	 * validated. Number entities are not published yet. They wait for their retained state from the
-	 * broker until their device is ready, so a value set in Home Assistant before a restart is not
-	 * overwritten with the initial value.
+	 * Starts the restore of persistent entities and announces all entities, after the devices are
+	 * validated. Persistent entities are switches and numbers without {@link Transient} and without
+	 * {@link When}, see {@link EntityDescriptor#isPersistent()}. They are not published yet. They
+	 * wait for their retained state from the broker until their device is ready, so a value set in
+	 * Home Assistant before a restart is not overwritten with the initial value.
 	 *
 	 * @param event the startup event
 	 */
 	void onStart(@Observes @Priority(VALIDATION_PRIORITY + 100) final StartupEvent event) {
 
 		final var entities = registry.entities();
-		final var numbers = entities.stream()
-			.filter(EntityUtils::isNumericEntity)
+		final var persistent = entities
+			.stream()
+			.filter(EntityUtils::isPersistentEntity)
 			.toList();
 
 		final var mqttConfig = config.mqtt();
@@ -138,7 +144,7 @@ public class MqttTransport {
 		// never ends. In tests ticks are disabled in the config, but the test kit fires them itself.
 
 		if (isTicking()) {
-			registry.startRestore(numbers, restoreWindow);
+			registry.startRestore(persistent, restoreWindow);
 		} else {
 			Log.warn("""
 				Ticks are disabled, so the restore window never ends. Values are not restored from \
@@ -259,8 +265,8 @@ public class MqttTransport {
 
 	/**
 	 * Receives retained states from {@code <root>/+/+/state}. The broker delivers them right after
-	 * subscription, which happens at start. Number entities take their value from here, so that
-	 * thresholds set in Home Assistant survive a restart of the application. The registry gives the
+	 * subscription, which happens at start. Persistent entities take their value from here, so that
+	 * thresholds and setting switches set in Home Assistant survive a restart of the application. The registry gives the
 	 * value to the device, which restores it, see {@link DeviceRegistry#restoreValue}. A value that
 	 * comes before the start, also before the devices exist, waits until the start. Later messages
 	 * on these topics are the application's own publications, and the device ignores them.

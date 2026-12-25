@@ -7,6 +7,7 @@ import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Source;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
+import com.github.sarxos.ha.api.Transient;
 
 import jakarta.validation.constraints.AssertTrue;
 
@@ -43,10 +44,11 @@ public class LeakGuard {
 	State<Boolean> leak = Source.of(MoistureProbe::isWet);
 
 	/**
-	 * Water supply valve, ON means open. A switch starts OFF and, unlike a number, is not restored
-	 * from the broker, so after a restart the water stays closed until a person opens it. For a
-	 * valve that is the safe default.
+	 * Water supply valve, ON means open. A switch gets back its value after a restart by default,
+	 * but this one is {@link Transient}. It starts OFF after each restart, so the water stays
+	 * closed until a human opens it. For a valve that is the safe default.
 	 */
+	@Transient(why = "The valve must stay closed after a restart until a human checks for a leak")
 	@Switch(name = "Water supply")
 	State<Boolean> waterSupply;
 

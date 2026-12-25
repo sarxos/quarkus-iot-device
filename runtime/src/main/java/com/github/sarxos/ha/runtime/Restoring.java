@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.runtime;
 
+import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
 
 import java.util.ArrayList;
@@ -8,11 +9,14 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import com.github.sarxos.ha.runtime.DeviceMessage.EndRestore;
 import com.github.sarxos.ha.runtime.DeviceMessage.RestoreValue;
 import com.github.sarxos.ha.runtime.DeviceMessage.SetValue;
+import com.github.sarxos.ha.utils.EntityUtils;
 
 import io.quarkus.logging.Log;
 
@@ -34,7 +38,15 @@ import io.quarkus.logging.Log;
  * The registry then fires {@link DeviceReadyEvent}.</li>
  * </ol>
  * The values restore together, because one value alone can break a rule that all values together
- * keep. When the device rejects them, it keeps its initial values.
+ * keep. When the device rejects them, a device with numbers only keeps its initial values. A device
+ * that also has switches restores its values in parts, so one bad switch does not cost the numbers
+ * and the other switches their values:
+ * <ol>
+ * <li>all numbers together, because they can depend on each other (eco below comfort),</li>
+ * <li>then each switch alone, in the order the values came.</li>
+ * </ol>
+ * Each part goes through the same validation as a command, so the rules of the device hold after
+ * each part. A part that the device rejects keeps its initial values.
  * <p>
  * Each queued order gets its final result with {@link DeviceContext#complete}. A failure of the
  * restore or of a queued order is logged, and the device still becomes {@link Running}. Otherwise
@@ -102,9 +114,9 @@ final class Restoring implements DeviceBehavior {
 
 		final var state = value.state();
 
-		// The entity does not await a value. It is not restored at all, for example a switch or a
-		// sensor. Or it already got its value, and this is a second message for the same entity,
-		// so the first value is kept.
+		// The entity does not await a value. It is not persistent, for example a sensor, a switch
+		// with @Transient or a switch with @When. Or it already got its value, and this is a second
+		// message for the same entity, so the first value is kept.
 
 		if (!awaiting.remove(state)) {
 			return Transition.stay(this, CommandResult.rejected("The entity awaits no value"));
@@ -135,24 +147,171 @@ final class Restoring implements DeviceBehavior {
 		return Transition.become(Running.INSTANCE, CommandResult.accepted());
 	}
 
+	/**
+	 * Restores the received values. First all values together. When the device rejects them, and
+	 * a switch is among them, the values are restored in parts.
+	 *
+	 * @param context access to the registry
+	 */
 	private void restore(final DeviceContext context) {
 
 		final var values = toLogFormat(received);
+		final var rejection = tryRestore(received, context);
+		final var isRestored = rejection.isEmpty();
 
-		try {
-			if (context.restore(received) instanceof CommandResult.Rejected rejected) {
-				Log.warnf("""
-					Values of device %s retained by the broker were rejected, so the device keeps \
-					its initial values. Values - %s. Reason - %s""",
-					deviceId, values, rejected.reason());
-			} else {
-				Log.infof("Restored values of device %s from the broker - %s", deviceId, values);
-			}
-		} catch (final RuntimeException | StackOverflowError e) {
-			Log.errorf(e, """
-				Values of device %s retained by the broker could not be restored, so the device \
-				keeps its initial values. Values - %s""", deviceId, values);
+		if (isRestored) {
+			Log.infof("Restored values of device %s from the broker - %s", deviceId, values);
+			return;
 		}
+
+		final var reason = rejection.get();
+		final var hasSwitches = hasSwitches();
+
+		// Numbers can depend on each other, so a device with numbers only has no smaller part
+		// to try. It keeps its initial values.
+
+		if (!hasSwitches) {
+			Log.warnf("""
+				Values of device %s retained by the broker were rejected, so the device keeps \
+				its initial values. Values - %s. Reason - %s""",
+				deviceId, values, reason);
+			return;
+		}
+
+		Log.warnf("""
+			Values of device %s retained by the broker were rejected together, so the numbers \
+			and each switch are restored separately. Values - %s. Reason - %s""",
+			deviceId, values, reason);
+
+		restoreInParts(context);
+	}
+
+	/**
+	 * Restores the received values in parts, after the device rejected them together. First all
+	 * numbers in one part, because a rule can need several of them (eco below comfort). Then each
+	 * switch alone, so a switch that breaks a rule, or has a value in a wrong format, keeps only
+	 * its own initial value. Each part is validated against the values that are committed at that
+	 * moment, so the rules of the device hold after each part.
+	 *
+	 * @param context access to the registry
+	 */
+	private void restoreInParts(final DeviceContext context) {
+
+		final var numbers = receivedWhere(EntityUtils::isNumericEntity);
+		final var switches = receivedWhere(not(EntityUtils::isNumericEntity));
+
+		final var hasNumbers = !numbers.isEmpty();
+
+		if (hasNumbers) {
+			restorePart(numbers, context);
+		}
+
+		for (final var entry : switches.entrySet()) {
+
+			final var state = entry.getKey();
+			final var raw = entry.getValue();
+			final var single = Map.<EntityState<?>, String> of(state, raw);
+
+			restorePart(single, context);
+		}
+	}
+
+	/**
+	 * Restores one part of the received values and logs the result.
+	 *
+	 * @param part the values of the part, in wire format, by entity
+	 * @param context access to the registry
+	 */
+	private void restorePart(final Map<EntityState<?>, String> part, final DeviceContext context) {
+
+		final var values = toLogFormat(part);
+		final var rejection = tryRestore(part, context);
+		final var isRestored = rejection.isEmpty();
+
+		if (isRestored) {
+			Log.infof("Restored values of device %s from the broker - %s", deviceId, values);
+			return;
+		}
+
+		final var reason = rejection.get();
+
+		Log.warnf("""
+			Values of device %s retained by the broker were rejected, so these entities keep \
+			their initial values. Values - %s. Reason - %s""",
+			deviceId, values, reason);
+	}
+
+	/**
+	 * Restores values together. A failure of the validation, for example an exception in a rule,
+	 * is logged and counts as a rejection, so the caller can still try a smaller part.
+	 *
+	 * @param values the values, in wire format, by entity
+	 * @param context access to the registry
+	 * @return The reason of the rejection, empty when the values are restored
+	 */
+	private Optional<String> tryRestore(final Map<EntityState<?>, String> values, final DeviceContext context) {
+		try {
+			return reasonOf(context.restore(values));
+		} catch (final RuntimeException | StackOverflowError e) {
+
+			final var logValues = toLogFormat(values);
+
+			Log.errorf(e, """
+				Values of device %s retained by the broker could not be restored, so these \
+				entities keep their initial values. Values - %s""", deviceId, logValues);
+
+			return Optional.of("The restore failed, the application log has the cause");
+		}
+	}
+
+	/**
+	 * Returns the reason of a rejected restore.
+	 *
+	 * @param result the result of the restore
+	 * @return The reason, empty when the values are restored
+	 */
+	private static Optional<String> reasonOf(final CommandResult result) {
+		if (result instanceof CommandResult.Rejected rejected) {
+			return Optional.of(rejected.reason());
+		} else {
+			return Optional.empty();
+		}
+	}
+
+	/**
+	 * Checks whether a switch is among the received values. Only numbers and switches are
+	 * restored, so every entity that is not a number is a switch.
+	 *
+	 * @return True when at least one received value belongs to a switch
+	 */
+	private boolean hasSwitches() {
+		return received
+			.keySet()
+			.stream()
+			.anyMatch(not(EntityUtils::isNumericEntity));
+	}
+
+	/**
+	 * Selects the received values of some entities, in the order they came.
+	 *
+	 * @param filter selects the entities
+	 * @return The selected values, in wire format, by entity
+	 */
+	private Map<EntityState<?>, String> receivedWhere(final Predicate<EntityState<?>> filter) {
+
+		final var selected = new LinkedHashMap<EntityState<?>, String>();
+
+		for (final var entry : received.entrySet()) {
+
+			final var state = entry.getKey();
+			final var isSelected = filter.test(state);
+
+			if (isSelected) {
+				selected.put(state, entry.getValue());
+			}
+		}
+
+		return selected;
 	}
 
 	private static void replay(final SetValue order, final DeviceContext context) {

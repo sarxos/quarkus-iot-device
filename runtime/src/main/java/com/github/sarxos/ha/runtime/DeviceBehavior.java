@@ -18,10 +18,10 @@ import com.github.sarxos.ha.runtime.DeviceMessage.SetValue;
  * The behaviors and their transitions:
  * 
  * <pre>
- *            startRestore (device has numbers to restore)
+ *            startRestore (device has persistent entities)
  *   start --------------------------------------------------&gt; Restoring
  *     |                                                          |  SetValue - queue
- *     | no numbers to restore                                    |  RestoreValue - collect
+ *     | no persistent entities                                   |  RestoreValue - collect
  *     v                                                          |
  *   Running &lt;-------------------------------------------------+
  *     |      last value came, or EndRestore - restore the values,

@@ -7,8 +7,10 @@ import java.time.Duration;
 import com.github.sarxos.ha.api.BinarySensorDeviceClass;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.NumericMode;
+import com.github.sarxos.ha.api.Reducer.When;
 import com.github.sarxos.ha.api.SensorDeviceClass;
 import com.github.sarxos.ha.api.StateClass;
+import com.github.sarxos.ha.api.Transient;
 
 
 /**
@@ -36,7 +38,9 @@ import com.github.sarxos.ha.api.StateClass;
  *            calculates from other entities
  * @param reduction how the framework calls the reducer method, only for the state of a reducer
  * @param when the state of the reducer in which this entity is ON, only for an entity with
- *            {@code @When}
+ *            {@link When}
+ * @param persistent true for an entity that gets back its value from before a restart, a switch
+ *            or a number without {@link Transient} and without {@link When}
  */
 public record EntityDescriptor(
 	DeviceDescriptor device,
@@ -55,7 +59,8 @@ public record EntityDescriptor(
 	Duration every,
 	boolean computed,
 	Reduction reduction,
-	Class<?> when) {
+	Class<?> when,
+	boolean persistent) {
 
 	/**
 	 * Starts a new descriptor with builder.
@@ -128,6 +133,19 @@ public record EntityDescriptor(
 	}
 
 	/**
+	 * Indicates whether this entity gets back its value from before a restart, for example from the
+	 * state that the MQTT broker retains. Only an entity that a human sets can be persistent, and
+	 * it is persistent by default. A switch that drives hardware opts out with {@link Transient}.
+	 * A switch with {@link When} is never persistent, because its value comes from the state of
+	 * the reducer.
+	 *
+	 * @return True for a switch or a number without {@link Transient} and without {@link When}
+	 */
+	public boolean isPersistent() {
+		return persistent;
+	}
+
+	/**
 	 * Tells the value of an entity with {@code @When} in a state of the reducer.
 	 *
 	 * @param state the state of the reducer
@@ -160,6 +178,7 @@ public record EntityDescriptor(
 		private boolean computed;
 		private Reduction reduction;
 		private Class<?> when;
+		private boolean persistent;
 
 		private Builder() {
 			// Created only by EntityDescriptor.builder().
@@ -356,6 +375,17 @@ public record EntityDescriptor(
 		}
 
 		/**
+		 * Marks an entity that gets back its value from before a restart.
+		 *
+		 * @param persistent true for a persistent entity
+		 * @return This builder
+		 */
+		public Builder persistent(final boolean persistent) {
+			this.persistent = persistent;
+			return this;
+		}
+
+		/**
 		 * Creates the descriptor.
 		 *
 		 * @return New descriptor
@@ -372,7 +402,8 @@ public record EntityDescriptor(
 				every,
 				computed,
 				reduction,
-				when);
+				when,
+				persistent);
 		}
 	}
 }

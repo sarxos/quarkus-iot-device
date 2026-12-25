@@ -1,6 +1,8 @@
 package com.github.sarxos.ha.utils;
 
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Reducer.When;
+import com.github.sarxos.ha.api.Transient;
 import com.github.sarxos.ha.runtime.EntityDescriptor;
 import com.github.sarxos.ha.runtime.EntityKind;
 import com.github.sarxos.ha.runtime.EntityState;
@@ -35,6 +37,19 @@ public final class EntityUtils {
 	 */
 	public static boolean isNumericEntity(final EntityDescriptor descriptor) {
 		return descriptor.kind() == EntityKind.NUMERIC;
+	}
+
+	/**
+	 * Checks whether the entity gets back its value from before a restart.
+	 *
+	 * @param state the entity
+	 * @return True for switches and numbers without {@link Transient} and without {@link When}
+	 * @see EntityDescriptor#isPersistent()
+	 */
+	public static boolean isPersistentEntity(final EntityState<?> state) {
+		return state
+			.descriptor()
+			.isPersistent();
 	}
 
 	/**

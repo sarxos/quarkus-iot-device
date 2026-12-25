@@ -8,6 +8,8 @@ import static java.util.stream.Collectors.toSet;
 import java.util.List;
 import java.util.stream.Stream;
 
+import com.github.sarxos.ha.api.Persistent;
+import com.github.sarxos.ha.api.Transient;
 import com.github.sarxos.ha.deployment.errors.ModelException;
 import com.github.sarxos.ha.runtime.DeviceMethods;
 import com.github.sarxos.ha.runtime.DeviceModel;
@@ -545,6 +547,25 @@ class HaProcessor {
 
 		final var context = phase.getContext();
 		final var problems = SamplingEntityRules.check(entities, sampled, context);
+
+		return errors(problems);
+	}
+
+	/**
+	 * Checks the declarations that decide whether a value survives a restart: {@link Transient},
+	 * {@link Persistent} and the Java keyword {@code transient} on entity fields.
+	 *
+	 * @param phase the validation phase of ArC, taken only to run in that phase
+	 * @param combined the index of the application
+	 * @return One error per problem found
+	 */
+	@BuildStep
+	List<ValidationErrorBuildItem> doValidateEntityPersistence(
+		final ValidationPhaseBuildItem phase,
+		final CombinedIndexBuildItem combined) {
+
+		final var index = combined.getIndex();
+		final var problems = PersistenceRules.check(index);
 
 		return errors(problems);
 	}
