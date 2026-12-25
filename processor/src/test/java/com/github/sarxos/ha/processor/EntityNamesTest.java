@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import com.github.sarxos.ha.api.BinarySensor;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Reducer;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.Switch;
 import com.github.sarxos.ha.runtime.Names;
@@ -58,6 +59,7 @@ class EntityNamesTest {
 
 		assertThat(ApiNames.HA_DEVICE).isEqualTo(HaDevice.class.getName());
 		assertThat(ApiNames.PRODUCES).isEqualTo(Produces.class.getName());
+		assertThat(ApiNames.REDUCER).isEqualTo(Reducer.class.getName());
 		assertThat(ApiNames.ENTITY_ANNOTATIONS).containsExactly(
 			Sensor.class.getName(),
 			BinarySensor.class.getName(),

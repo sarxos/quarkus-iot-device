@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.deployment;
 
+import static com.github.sarxos.ha.deployment.HaDotNames.OBJECT;
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toMap;
 
@@ -48,11 +49,6 @@ import jakarta.enterprise.inject.Default;
  * @author Bartosz Firyn (sarxos)
  */
 final class SamplingEntityRules {
-
-	/**
-	 * Type of the parameter of a lambda written without a type.
-	 */
-	private static final DotName OBJECT = DotName.createSimple(Object.class);
 
 	/**
 	 * Scopes of source beans that live as long as the application.

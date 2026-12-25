@@ -2,6 +2,7 @@ package com.github.sarxos.ha.processor;
 
 import static com.github.sarxos.ha.processor.ApiNames.BINARY_SENSOR;
 import static com.github.sarxos.ha.processor.ApiNames.NUMERIC;
+import static com.github.sarxos.ha.processor.ApiNames.REDUCER;
 import static com.github.sarxos.ha.processor.ApiNames.SENSOR;
 import static com.github.sarxos.ha.processor.ApiNames.SWITCH;
 import static com.github.sarxos.ha.processor.ElementNames.packageOf;
@@ -29,7 +30,8 @@ final class EntityConstants {
 		SENSOR, "Sensor",
 		BINARY_SENSOR, "Binary sensor",
 		SWITCH, "Switch",
-		NUMERIC, "Numeric");
+		NUMERIC, "Numeric",
+		REDUCER, "Reducer state");
 
 	/**
 	 * Not used, the class has static methods only.

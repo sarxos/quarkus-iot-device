@@ -6,7 +6,6 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Failure;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Success;
@@ -72,6 +71,23 @@ final class DependencyGraph {
 	}
 
 	/**
+	 * Marks a node dirty without a change of its inputs. Time is not an entity, so nothing marks
+	 * a node that takes the time when the time moves. The tick does it instead: it touches such
+	 * nodes, and they are computed once at the end of the tick transaction (a tick in the graph).
+	 * A state that is not a node is ignored.
+	 *
+	 * @param node the state of a node in the graph
+	 */
+	void touch(final EntityState<?> node) {
+
+		final var isNode = evaluations.containsKey(node);
+
+		if (isNode) {
+			dirty.add(node);
+		}
+	}
+
+	/**
 	 * Tells whether no computed sensor waits to be computed again.
 	 *
 	 * @return True when nothing is dirty
@@ -115,6 +131,28 @@ final class DependencyGraph {
 				.next();
 
 			recomputeAfterDependencies(sensor, pending);
+		}
+	}
+
+	/**
+	 * Computes at once the dirty nodes that read only the given node, for example the entities
+	 * with {@code @When} of a reducer state. Such a node cannot mix a new input with an old value
+	 * (a glitch), because its only input already has its final value. The other dirty nodes wait
+	 * for the end of the outermost transaction, as usual.
+	 *
+	 * @param node the node that changed
+	 */
+	void recomputeSoleReaders(final EntityState<?> node) {
+
+		final var only = Set.<EntityState<?>> of(node);
+		final var readers = dirty
+			.stream()
+			.filter(reader -> only.equals(dependencies.get(reader)))
+			.toList();
+
+		for (final var reader : readers) {
+			dirty.remove(reader);
+			recompute(reader);
 		}
 	}
 
@@ -173,7 +211,7 @@ final class DependencyGraph {
 		link(sensor, reads);
 
 		if (tracked instanceof Success<?> success) {
-			sensor.updateRaw(success.value(), Changed.INTERNAL);
+			sensor.updateComputed(success.value());
 		}
 	}
 

@@ -1,6 +1,6 @@
 package com.github.sarxos.ha.processor;
 
-import static com.github.sarxos.ha.processor.ApiNames.ENTITY_ANNOTATIONS;
+import static com.github.sarxos.ha.processor.ApiNames.MEMBER_ANNOTATIONS;
 import static com.github.sarxos.ha.processor.ApiNames.PRODUCES;
 import static com.github.sarxos.ha.processor.ElementNames.annotationNames;
 import static com.github.sarxos.ha.processor.ElementNames.qualifiedName;
@@ -272,14 +272,15 @@ final class EntityScanner {
 	}
 
 	/**
-	 * Tells which entity annotation a field or a method has.
+	 * Tells which entity annotation a field or a method has. A reducer method counts as an entity
+	 * here, because its state is a synthetic entity with its own constant.
 	 *
 	 * @param element the field or method
 	 * @return The qualified name of the annotation, empty when the element is not an entity
 	 */
 	private static Optional<String> entityAnnotation(final Element element) {
 		return annotationNames(element)
-			.filter(ENTITY_ANNOTATIONS::contains)
+			.filter(MEMBER_ANNOTATIONS::contains)
 			.findFirst();
 	}
 }

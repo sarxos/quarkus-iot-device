@@ -7,7 +7,7 @@ import java.util.List;
 
 import com.github.sarxos.ha.api.TimeService;
 import com.github.sarxos.ha.api.Tick;
-import com.github.sarxos.ha.runtime.SamplingSensors.SamplingSensor;
+import com.github.sarxos.ha.runtime.DeviceMethods.DeviceMethod;
 
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
@@ -46,10 +46,10 @@ public class SensorSampler {
 	static final int SAMPLING_REGISTRATION_PRIORITY = REGISTRATION_PRIORITY - 1;
 
 	/**
-	 * The sensor methods with their invokers, created at build time.
+	 * The device methods with their invokers, created at build time.
 	 */
 	@Inject
-	SamplingSensors sensors;
+	DeviceMethods methods;
 
 	/**
 	 * The model with the descriptors of all entities.
@@ -90,8 +90,8 @@ public class SensorSampler {
 	 * @param event the startup event
 	 */
 	void register(@Observes @Priority(SAMPLING_REGISTRATION_PRIORITY) final StartupEvent event) {
-		registered = sensors
-			.sensors()
+		registered = methods
+			.matching(model, EntityDescriptor::isSampling)
 			.stream()
 			.map(this::register)
 			.toList();
@@ -113,16 +113,16 @@ public class SensorSampler {
 	/**
 	 * Creates the state of one sensor method and registers it.
 	 *
-	 * @param sensor the sensor method with its invoker
+	 * @param method the sensor method with its invoker
 	 * @return The registered state with what is needed to refresh it
 	 */
-	private RegisteredSensor register(final SamplingSensor sensor) {
+	private RegisteredSensor register(final DeviceMethod method) {
 
-		final var address = sensor.address();
+		final var address = method.address();
 		final var descriptor = model.entity(address);
 		final var state = new EntityState<Object>(descriptor, null, registry, bus, time);
 		final var every = descriptor.every();
-		final var invoker = sensor.invoker();
+		final var invoker = method.invoker();
 		final var registered = new RegisteredSensor(state, every, invoker);
 
 		state.resampleWith(() -> sample(registered));

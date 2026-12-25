@@ -2,8 +2,11 @@ package com.github.sarxos.ha.deployment.errors;
 
 import static java.util.stream.Collectors.joining;
 
+import java.util.Collection;
+
 import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.ClassInfo;
+import org.jboss.jandex.DotName;
 import org.jboss.jandex.MethodInfo;
 import org.jboss.jandex.MethodParameterInfo;
 import org.jboss.jandex.ParameterizedType;
@@ -57,6 +60,54 @@ public abstract class ModelException extends DefinitionException {
 		final MethodInfo method = parameter.method();
 
 		return describe(method);
+	}
+
+	/**
+	 * Describes one parameter of a method for messages, for example {@code parameter level of
+	 * com.example.Tank#tankState()}. A class compiled without {@code -parameters} has no names of
+	 * parameters, so the position is used instead, counted from 1.
+	 *
+	 * @param parameter the method parameter
+	 * @return Parameter name or position, and the method
+	 */
+	protected static String describeParameter(final MethodParameterInfo parameter) {
+
+		final var method = describe(parameter);
+		final var name = parameter.name();
+
+		if (name == null) {
+			final var position = parameter.position() + 1;
+			return "parameter %s of %s".formatted(position, method);
+		} else {
+			return "parameter %s of %s".formatted(name, method);
+		}
+	}
+
+	/**
+	 * Describes the names of classes for messages without package names, for example
+	 * {@code Idle, Heating}.
+	 *
+	 * @param names the names of classes
+	 * @return Simple names separated with commas, in the given order
+	 */
+	protected static String describeClasses(final Collection<DotName> names) {
+		return names
+			.stream()
+			.map(ModelException::describe)
+			.collect(joining(", "));
+	}
+
+	/**
+	 * Describes a class for messages without the package name, as written in the source code,
+	 * for example {@code Heater.Idle}.
+	 *
+	 * @param name the name of the class
+	 * @return Simple name, with nested classes after their enclosing classes
+	 */
+	protected static String describe(final DotName name) {
+		return name
+			.withoutPackagePrefix()
+			.replace('$', '.');
 	}
 
 	/**

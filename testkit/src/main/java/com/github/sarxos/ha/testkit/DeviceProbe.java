@@ -11,6 +11,7 @@ import com.github.sarxos.ha.runtime.DeviceDescriptor;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityState;
 import com.github.sarxos.ha.runtime.HaConfig;
+import com.github.sarxos.ha.runtime.ReducerEvaluator;
 import com.github.sarxos.ha.runtime.Ticker;
 
 
@@ -50,6 +51,7 @@ public final class DeviceProbe<D> {
 
 	private final DeviceDescriptor device;
 	private final DeviceRegistry registry;
+	private final ReducerEvaluator reducers;
 	private final TestTimeService time;
 	private final Ticker ticker;
 	private final HaConfig config;
@@ -57,12 +59,14 @@ public final class DeviceProbe<D> {
 	DeviceProbe(
 		final DeviceDescriptor device,
 		final DeviceRegistry registry,
+		final ReducerEvaluator reducers,
 		final TestTimeService time,
 		final Ticker ticker,
 		final HaConfig config) {
 
 		this.device = device;
 		this.registry = registry;
+		this.reducers = reducers;
 		this.time = time;
 		this.ticker = ticker;
 		this.config = config;
@@ -187,6 +191,38 @@ public final class DeviceProbe<D> {
 		}
 
 		return this;
+	}
+
+	/**
+	 * Asserts the class of the current state of the reducer of the device. Only the class is
+	 * compared, because a state often holds a time, for example {@code Watering(since)}.
+	 *
+	 * @param expected the expected class of the state, for example {@code Heater.Heating.class}
+	 * @return This probe
+	 */
+	public DeviceProbe<D> expectState(final Class<?> expected) {
+
+		final var state = state();
+
+		assertThat(state)
+			.as(() -> "State of the reducer of " + device.id())
+			.isInstanceOf(expected);
+
+		return this;
+	}
+
+	/**
+	 * Returns the current state of the reducer of the device.
+	 *
+	 * @param <S> type of the state
+	 * @return The current state
+	 * @throws AssertionError when the device has no reducer
+	 */
+	@SuppressWarnings("unchecked")
+	public <S> S state() {
+		return (S) reducers
+			.stateOf(device.id())
+			.orElseThrow(() -> new AssertionError("Device " + device.id() + " has no @Reducer"));
 	}
 
 	/**

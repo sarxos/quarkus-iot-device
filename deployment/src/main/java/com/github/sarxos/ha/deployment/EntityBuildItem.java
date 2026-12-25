@@ -1,10 +1,12 @@
 package com.github.sarxos.ha.deployment;
 
+import static com.github.sarxos.ha.deployment.HaDotNames.WHEN;
 import static org.jboss.jandex.AnnotationTarget.Kind.FIELD;
 import static org.jboss.jandex.AnnotationTarget.Kind.METHOD;
 
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
+import org.jboss.jandex.DotName;
 import org.jboss.jandex.FieldInfo;
 import org.jboss.jandex.MethodInfo;
 
@@ -136,5 +138,28 @@ public final class EntityBuildItem extends MultiBuildItem {
 	 */
 	public AnnotationInstance annotation() {
 		return annotation;
+	}
+
+	/**
+	 * Tells whether this entity shows a state of the reducer of its device.
+	 *
+	 * @return True for an entity field with {@code @When}
+	 */
+	public boolean hasWhen() {
+		return isField() && field().hasDeclaredAnnotation(WHEN);
+	}
+
+	/**
+	 * Returns the state of the reducer in which this entity is ON. Call it only when
+	 * {@link #hasWhen()} is true.
+	 *
+	 * @return The class from {@code @When}
+	 */
+	public DotName when() {
+		return field()
+			.declaredAnnotation(WHEN)
+			.value()
+			.asClass()
+			.name();
 	}
 }

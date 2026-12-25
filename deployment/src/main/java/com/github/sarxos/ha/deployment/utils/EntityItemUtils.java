@@ -4,6 +4,7 @@ import java.lang.reflect.Modifier;
 
 import com.github.sarxos.ha.api.BinarySensor;
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Reducer;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.deployment.EntityBuildItem;
 import com.github.sarxos.ha.runtime.EntityKind;
@@ -38,6 +39,17 @@ public final class EntityItemUtils {
 	 */
 	public static boolean isSensorEntity(final EntityBuildItem entity) {
 		return entity.kind() == EntityKind.SENSOR;
+	}
+
+	/**
+	 * Tells whether the entity is the state of a reducer. The state is an entity of the device,
+	 * but it has its own rules, and Home Assistant does not see it.
+	 *
+	 * @param entity the entity
+	 * @return True for the entity of a method declared with {@link Reducer}
+	 */
+	public static boolean isReducer(final EntityBuildItem entity) {
+		return entity.kind() == EntityKind.REDUCER;
 	}
 
 	/**

@@ -62,7 +62,7 @@ final class ObserverRules {
 
 		if (candidates == null) {
 			final var known = knownIds(byId);
-			return Optional.of(new UnknownEntityException(parameter, entityId, known));
+			return Optional.of(UnknownEntityException.observer(parameter, entityId, known));
 		}
 
 		final var parameterType = parameter.type();

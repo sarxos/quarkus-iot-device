@@ -3,14 +3,14 @@ package com.github.sarxos.ha.deployment;
 import static com.github.sarxos.ha.deployment.HaDotNames.STATE;
 import static org.jboss.jandex.Type.Kind.CLASS;
 import static org.jboss.jandex.Type.Kind.PARAMETERIZED_TYPE;
-import static org.jboss.jandex.Type.Kind.PRIMITIVE;
 
 import java.util.Optional;
 
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.MethodInfo;
-import org.jboss.jandex.PrimitiveType;
 import org.jboss.jandex.Type;
+
+import com.github.sarxos.ha.deployment.utils.TypeUtils;
 
 
 /**
@@ -87,13 +87,6 @@ final class EntityTypes {
 	 * {@code void}, come as declared.
 	 */
 	private static Type returnType(final MethodInfo method) {
-
-		final var type = method.returnType();
-
-		if (type.kind() != PRIMITIVE) {
-			return type;
-		}
-
-		return PrimitiveType.box(type.asPrimitiveType());
+		return TypeUtils.boxed(method.returnType());
 	}
 }

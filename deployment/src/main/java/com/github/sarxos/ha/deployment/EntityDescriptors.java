@@ -1,5 +1,7 @@
 package com.github.sarxos.ha.deployment;
 
+import static com.github.sarxos.ha.deployment.HaDotNames.OBJECT;
+import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isReducer;
 import static org.jboss.jandex.Type.Kind.CLASS;
 
 import java.util.HashMap;
@@ -75,9 +77,19 @@ final class EntityDescriptors {
 				// A switch has no attributes besides the name.
 			}
 			case NUMERIC -> numeric(builder, attributes);
+			case REDUCER -> builder.reduction(Reductions.of(entity));
 		}
 
-		policy(builder, entity);
+		if (entity.hasWhen()) {
+			builder.when(load(entity.when()));
+		}
+
+		// A reducer has no policy of a sensor method. The reducer rules report @Sampling or
+		// @Computing on it, and the descriptor must not make the reducer a sensor method.
+
+		if (!isReducer(entity)) {
+			policy(builder, entity);
+		}
 
 		return builder.build();
 	}
@@ -143,12 +155,23 @@ final class EntityDescriptors {
 	 * steps report such an entity and stop the build.
 	 */
 	private static Class<?> valueType(final EntityBuildItem entity) {
+		return load(valueTypeName(entity));
+	}
+
+	/**
+	 * Returns the name of the value type of an entity, the same type as in its descriptor. The
+	 * extension generates the event type of each such value type, see
+	 * {@link ChangeLiteralGenerator}.
+	 *
+	 * @param entity the entity
+	 * @return The name of the value type, {@link Object} for an entity without a class value type
+	 */
+	static DotName valueTypeName(final EntityBuildItem entity) {
 		return EntityTypes
 			.valueOf(entity)
 			.filter(EntityDescriptors::isClass)
 			.map(Type::name)
-			.<Class<?>> map(EntityDescriptors::load)
-			.orElse(Object.class);
+			.orElse(OBJECT);
 	}
 
 	private static boolean isClass(final Type type) {
@@ -158,8 +181,11 @@ final class EntityDescriptors {
 	/**
 	 * Loads a class of the application at build time. Quarkus writes the class as a constant into
 	 * the generated startup bytecode, so the runtime gets it without a lookup by name.
+	 *
+	 * @param name the name of the class
+	 * @return The class
 	 */
-	private static Class<?> load(final DotName name) {
+	static Class<?> load(final DotName name) {
 
 		final var loader = Thread
 			.currentThread()

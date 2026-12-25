@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.deployment;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -12,6 +13,7 @@ import com.github.sarxos.ha.api.Computing;
 import com.github.sarxos.ha.api.Entity;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Reducer;
 import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
@@ -68,6 +70,27 @@ final class HaDotNames {
 	static final DotName COMPUTING = DotName.createSimple(Computing.class);
 
 	/**
+	 * The reducer annotation {@code @Reducer}, on the method with the logic of a device.
+	 */
+	static final DotName REDUCER = DotName.createSimple(Reducer.class);
+
+	/**
+	 * The annotation {@code @Reducer.When}, on an entity that shows one state of the reducer.
+	 */
+	static final DotName WHEN = DotName.createSimple(Reducer.When.class);
+
+	/**
+	 * The type of a reducer parameter that gets the time of the step.
+	 */
+	static final DotName INSTANT = DotName.createSimple(Instant.class);
+
+	/**
+	 * The root class of all types. It is the value type of an entity without a class value type,
+	 * and the parameter type of a lambda written without a type.
+	 */
+	static final DotName OBJECT = DotName.createSimple(Object.class);
+
+	/**
 	 * Policy annotations, which tell when the framework gets the value of a read-only entity.
 	 */
 	static final List<DotName> POLICY_ANNOTATIONS = List.of(SAMPLING, COMPUTING);
@@ -122,9 +145,9 @@ final class HaDotNames {
 
 	/**
 	 * Entity annotations in a fixed order, so the build reports problems in the same order every
-	 * time.
+	 * time. The state of a reducer is an entity too, declared by a method with {@code @Reducer}.
 	 */
-	static final List<DotName> ENTITY_ANNOTATIONS = List.of(SENSOR, BINARY_SENSOR, SWITCH, NUMERIC);
+	static final List<DotName> ENTITY_ANNOTATIONS = List.of(SENSOR, BINARY_SENSOR, SWITCH, NUMERIC, REDUCER);
 
 	/**
 	 * Entity annotations and the kinds of entities they declare.
@@ -133,7 +156,8 @@ final class HaDotNames {
 		SENSOR, EntityKind.SENSOR,
 		BINARY_SENSOR, EntityKind.BINARY_SENSOR,
 		SWITCH, EntityKind.SWITCH,
-		NUMERIC, EntityKind.NUMERIC);
+		NUMERIC, EntityKind.NUMERIC,
+		REDUCER, EntityKind.REDUCER);
 
 	/**
 	 * Packages of Jackson annotations. They come from real annotation classes, so a package move in

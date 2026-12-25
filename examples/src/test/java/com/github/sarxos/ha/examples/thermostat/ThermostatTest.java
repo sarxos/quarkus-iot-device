@@ -86,6 +86,15 @@ class ThermostatTest {
 	}
 
 	@Test
+	void test_heatingShowsStateOfReducer() {
+		probe
+			.expectState(Heater.Idle.class)
+			.hold(TEMPERATURE, 20.0)
+			.expectState(Heater.Heating.class)
+			.expect(HEATING, true);
+	}
+
+	@Test
 	void test_rejectsCommandsToHeatingIndicator() {
 		probe
 			.reject(HEATING, "ON")

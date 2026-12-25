@@ -7,6 +7,7 @@ import java.util.List;
 
 import com.github.sarxos.ha.api.BinarySensor;
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Reducer;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.Switch;
 
@@ -53,7 +54,18 @@ public enum EntityKind {
 		WRITABLE,
 		Double.class,
 		Integer.class,
-		Long.class);
+		Long.class),
+
+	/**
+	 * State of the logic of a device, declared with {@link Reducer} on a method. Its values are
+	 * the states of a sealed type, so the kind has no fixed value types and the build checks the
+	 * type of the method. The framework does not publish this entity to Home Assistant. Only its
+	 * {@code @When} entities show it. Commands come through these entities, so the state itself
+	 * is read-only.
+	 */
+	REDUCER(
+		"sensor",
+		READONLY);
 
 	private final String component;
 	private final Access access;

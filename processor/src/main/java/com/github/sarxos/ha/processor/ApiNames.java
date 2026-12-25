@@ -38,6 +38,12 @@ final class ApiNames {
 	static final String NUMERIC = "com.github.sarxos.ha.api.Numeric";
 
 	/**
+	 * The reducer annotation {@code @Reducer}. A reducer method is not an entity for Home
+	 * Assistant, but its state is a synthetic entity of the device, so it gets a constant too.
+	 */
+	static final String REDUCER = "com.github.sarxos.ha.api.Reducer";
+
+	/**
 	 * The CDI producer annotation. Producer methods carry entity annotations as qualifiers, so
 	 * they are not entities.
 	 */
@@ -47,6 +53,12 @@ final class ApiNames {
 	 * All entity annotations.
 	 */
 	static final List<String> ENTITY_ANNOTATIONS = List.of(SENSOR, BINARY_SENSOR, SWITCH, NUMERIC);
+
+	/**
+	 * All annotations of members that get a constant in the metamodel: the entity annotations
+	 * and the reducer annotation.
+	 */
+	static final List<String> MEMBER_ANNOTATIONS = List.of(SENSOR, BINARY_SENSOR, SWITCH, NUMERIC, REDUCER);
 
 	/**
 	 * Not used, the class has constants only.

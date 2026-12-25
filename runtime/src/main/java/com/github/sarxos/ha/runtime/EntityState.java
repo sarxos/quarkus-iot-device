@@ -133,11 +133,13 @@ public final class EntityState<T> implements State<T> {
 	 *
 	 * @param newValue the new value
 	 * @param source who sets the value
-	 * @throws IllegalStateException when a computed sensor computes its value now
+	 * @throws IllegalStateException when a computed sensor computes its value now, or when the
+	 *             entity shows the state of a reducer
 	 */
 	public void update(final T newValue, final String source) {
 
 		checkNotTracking();
+		checkNotProjection();
 
 		registry.transaction(() -> assignAndFire(newValue, source));
 	}
@@ -202,6 +204,41 @@ public final class EntityState<T> implements State<T> {
 	@SuppressWarnings("unchecked")
 	void commit(final Object oldValue, final String source) {
 		fireIfChanged((T) oldValue, source);
+	}
+
+	/**
+	 * Sets the value that the dependency graph computed for this node. Fires {@link Changed} when
+	 * the effective value changes. Only the graph calls it, so an entity with {@code @When} gets
+	 * its value only from the state of the reducer.
+	 *
+	 * @param newValue the computed value, must be of the entity value type
+	 */
+	@SuppressWarnings("unchecked")
+	void updateComputed(final Object newValue) {
+
+		checkNotTracking();
+
+		registry.transaction(() -> assignAndFire((T) newValue, Changed.INTERNAL));
+	}
+
+	/**
+	 * Rejects a change of an entity with {@code @When} from the code of the device. The entity
+	 * shows the state of the reducer, and the graph sets it again only when that state changes. A
+	 * value set from the code would stay until then, and the reducer would not know about it. A
+	 * command to the entity goes through the trial of the command instead, so the reducer decides.
+	 *
+	 * @throws IllegalStateException when the entity shows the state of a reducer
+	 */
+	private void checkNotProjection() {
+
+		if (!descriptor.hasWhen()) {
+			return;
+		}
+
+		throw new IllegalStateException("""
+			Entity %s shows the state of the reducer (@When), so only the reducer sets it. \
+			Change the inputs of the reducer instead, and let the reducer change its state."""
+			.formatted(address()));
 	}
 
 	/**

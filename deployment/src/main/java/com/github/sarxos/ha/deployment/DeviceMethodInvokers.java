@@ -11,26 +11,26 @@ import io.quarkus.arc.processor.InvokerInfo;
 
 
 /**
- * Creates invokers of sensor methods with the ArC Invoker API. ArC generates the invoker class at
+ * Creates invokers of device methods with the ArC Invoker API. ArC generates the invoker class at
  * build time, so the runtime calls the method without reflection. The invoker looks up the device
- * bean itself. Sampling sensors and computed sensors use the same invokers.
+ * bean itself. Sampling sensors, computed sensors and reducers use the same invokers.
  *
  * @author Bartosz Firyn (sarxos)
  */
-final class SensorInvokers {
+final class DeviceMethodInvokers {
 
-	private SensorInvokers() {
+	private DeviceMethodInvokers() {
 		// Code all over the place, not in the constructor though, dummy!
 	}
 
 	/**
-	 * Creates the invoker of a sensor method.
+	 * Creates the invoker of an entity method: a sensor method or a reducer method.
 	 *
 	 * @param factory the factory of invokers
 	 * @param beans all beans found by ArC
 	 * @param beanIndex the index ArC works with
-	 * @param entity the sensor entity declared by a method without parameters
-	 * @return Invoker of the sensor method
+	 * @param entity the entity declared by a method
+	 * @return Invoker of the method
 	 */
 	static InvokerInfo create(
 		final InvokerFactoryBuildItem factory,
@@ -38,9 +38,11 @@ final class SensorInvokers {
 		final IndexView beanIndex,
 		final EntityBuildItem entity) {
 
-		final var device = entity.device();
-		final var deviceTYpe = device.type();
-		final var deviceClass = deviceTYpe.name();
+		final var deviceClass = entity
+			.device()
+			.type()
+			.name();
+
 		final var bean = bean(beans, deviceClass);
 		final var method = resolve(beanIndex, entity.method());
 
@@ -71,8 +73,8 @@ final class SensorInvokers {
 	 * objects for the same class, so the method must come from the index of ArC.
 	 *
 	 * @param beanIndex the index ArC works with
-	 * @param method the sensor method from the combined index, without parameters
-	 * @return The same method from the index of ArC
+	 * @param method the method from the combined index
+	 * @return The same method from the index of ArC, found by name and parameter types
 	 */
 	private static MethodInfo resolve(final IndexView beanIndex, final MethodInfo method) {
 
@@ -80,9 +82,10 @@ final class SensorInvokers {
 			.declaringClass()
 			.name();
 		final var name = method.name();
+		final var parameters = method.parameterTypes();
 
 		return beanIndex
 			.getClassByName(owner)
-			.method(name);
+			.method(name, parameters);
 	}
 }

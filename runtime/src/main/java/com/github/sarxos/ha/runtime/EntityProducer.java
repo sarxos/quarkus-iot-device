@@ -146,7 +146,7 @@ public class EntityProducer {
 
 	private Object initialValue(final EntityDescriptor descriptor) {
 		return switch (descriptor.kind()) {
-			case SENSOR -> null;
+			case SENSOR, REDUCER -> null;
 			case BINARY_SENSOR, SWITCH -> OFF;
 			case NUMERIC -> numericInitialValue(descriptor);
 		};

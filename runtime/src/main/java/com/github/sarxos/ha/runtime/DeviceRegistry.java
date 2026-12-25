@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import org.apache.commons.lang3.Range;
 import org.apache.commons.lang3.concurrent.locks.LockingVisitors;
@@ -26,6 +27,8 @@ import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.Tick;
 import com.github.sarxos.ha.api.TimeService;
+import com.github.sarxos.ha.runtime.CommandGuard.Trial.Passed;
+import com.github.sarxos.ha.runtime.CommandGuard.Trial.Refused;
 import com.github.sarxos.ha.runtime.DeviceMessage.EndRestore;
 import com.github.sarxos.ha.runtime.DeviceMessage.RestoreValue;
 import com.github.sarxos.ha.runtime.DeviceMessage.SetValue;
@@ -86,6 +89,12 @@ public class DeviceRegistry {
 	 * The restore of all devices after a restart, with the only clock of the restore window.
 	 */
 	private final RestoreProtocol restore = new RestoreProtocol();
+
+	/**
+	 * The last check of each command before the commit. It lets every command pass until the
+	 * reducers set their own guard at start.
+	 */
+	private volatile CommandGuard guard = CommandGuard.NONE;
 
 	/**
 	 * True when all startup observers have run. Before that a loop of computed sensors fails the
@@ -318,15 +327,102 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Adds a computed sensor. It is computed for the first time at the end of the outermost
-	 * transaction, and again after each change of an entity it reads.
+	 * Adds a node to the dependency graph: a computed sensor, the state of a reducer or an entity
+	 * with {@code @When}. The node is computed for the first time at the end of the outermost
+	 * transaction, and again after each change of an entity it reads. Each computation is timed,
+	 * because it runs under the registry lock.
 	 *
-	 * @param sensor the registered state of the computed sensor
-	 * @param evaluation computes the sensor
+	 * @param node the registered state of the node
+	 * @param evaluation computes the node
 	 */
-	void compute(final EntityState<?> sensor, final DependencyGraph.Evaluation evaluation) {
+	void compute(final EntityState<?> node, final DependencyGraph.Evaluation evaluation) {
+
+		final var timed = timed(node, evaluation);
+
 		write(_ -> {
-			graph.add(sensor, evaluation);
+			graph.add(node, timed);
+			return null;
+		});
+	}
+
+	/**
+	 * Wraps a computation of a node, so a slow computation gives a warning.
+	 *
+	 * @param node the state of the node
+	 * @param evaluation computes the node
+	 * @return The same computation, timed
+	 */
+	private DependencyGraph.Evaluation timed(final EntityState<?> node, final DependencyGraph.Evaluation evaluation) {
+		return () -> {
+
+			final var start = time.nanoTime();
+			final var tracked = evaluation.evaluate();
+			final var elapsed = Duration.ofNanos(time.nanoTime() - start);
+
+			warnWhenSlow(node, elapsed);
+
+			return tracked;
+		};
+	}
+
+	/**
+	 * Warns when the method of a node took longer than {@code ha.computed.slow-threshold}. The
+	 * method runs under the registry lock, so all other changes and reads of the registry wait
+	 * for it. The warning comes for each slow call, because a slow call is a real problem each
+	 * time it happens.
+	 *
+	 * @param node the state of the node
+	 * @param elapsed how long the method took
+	 */
+	private void warnWhenSlow(final EntityState<?> node, final Duration elapsed) {
+
+		final var threshold = config
+			.computed()
+			.slowThreshold();
+
+		final var isSlow = elapsed.compareTo(threshold) > 0;
+
+		if (!isSlow) {
+			return;
+		}
+
+		final var what = node
+			.descriptor()
+			.isReducer() ? "Reducer" : "Computed sensor";
+
+		final var message = """
+			%s %s took %s ms, more than %s ms. The method runs under the registry lock, and all \
+			other changes wait for it. Make the method fast and without IO (files, network, \
+			hardware). Read IO in a sensor method with @Sampling."""
+			.formatted(what, node.address(), elapsed.toMillis(), threshold.toMillis());
+
+		Log.warn(message);
+	}
+
+	/**
+	 * Marks a node of the graph dirty without a change of its inputs, for example a reducer that
+	 * takes the time. The node is computed at the end of the outermost transaction.
+	 *
+	 * @param node the state of a computed sensor or of a reducer
+	 */
+	void touch(final EntityState<?> node) {
+		write(_ -> {
+			graph.touch(node);
+			return null;
+		});
+	}
+
+	/**
+	 * Computes at once the nodes of the graph that read only this node, and leaves the other
+	 * dirty nodes to the end of the outermost transaction. The reducers call it when a command
+	 * sets their state, so the entities with {@code @When} show the new state before the command
+	 * fires its changes.
+	 *
+	 * @param node the node that changed, for example the state of a reducer
+	 */
+	void computeSoleReaders(final EntityState<?> node) {
+		write(_ -> {
+			graph.recomputeSoleReaders(node);
 			return null;
 		});
 	}
@@ -688,7 +784,8 @@ public class DeviceRegistry {
 	/**
 	 * Assigns the values, validates each device once, and either commits all values or reverts all
 	 * of them. The old values are kept in a {@link LinkedHashMap}, because an entity may have no
-	 * value yet, and the commits go in the order of the given values.
+	 * value yet, and the commits go in the order of the given values. After Bean Validation the
+	 * guard checks the command too, for example a trial on the reducer of the device.
 	 */
 	private CommandResult assignValidated(
 		final Map<EntityState<?>, Object> values,
@@ -701,28 +798,95 @@ public class DeviceRegistry {
 			state.assignRaw(value);
 		});
 
-		final Set<ConstraintViolation<Object>> violations;
-
-		try {
-			violations = validateDevicesOf(values.keySet());
-		} catch (final RuntimeException e) {
-
-			// The validation itself failed, so the values are not committed. They must not stay
-			// in the entities without a commit and without a Changed event.
-
-			oldValues.forEach(EntityState::assignRaw);
-
-			throw e;
-		}
+		final var violations = revertOnFailure(oldValues, () -> validateDevicesOf(values.keySet()));
 
 		if (!violations.isEmpty()) {
-			oldValues.forEach(EntityState::assignRaw);
-			return CommandResult.rejected(messages(violations));
+			return revert(oldValues, messages(violations));
 		}
 
-		oldValues.forEach((state, oldValue) -> state.commit(oldValue, source));
+		final var trial = revertOnFailure(oldValues, () -> guard.check(values, source));
+
+		return switch (trial) {
+			case Refused refused -> revert(oldValues, refused.reason());
+			case Passed passed -> commit(oldValues, source, passed);
+		};
+	}
+
+	/**
+	 * Runs a check of a command while the new values are assigned without a commit. When the
+	 * check itself fails, the old values go back before the error goes up. The new values must
+	 * not stay in the entities without a commit and without a Changed event.
+	 *
+	 * @param <T> the type of the result of the check
+	 * @param oldValues the entities and their values before the command
+	 * @param check the check, for example Bean Validation of the devices
+	 * @return The result of the check
+	 */
+	private static <T> T revertOnFailure(final Map<EntityState<?>, Object> oldValues, final Supplier<T> check) {
+		try {
+			return check.get();
+		} catch (final RuntimeException e) {
+			oldValues.forEach(EntityState::assignRaw);
+			throw e;
+		}
+	}
+
+	/**
+	 * Gives the old values back to the entities after a refused command. The new values never
+	 * had an event, so nobody saw them.
+	 *
+	 * @param oldValues the entities and their values before the command
+	 * @param reason why the command is refused
+	 * @return The rejected result with the reason
+	 */
+	private static CommandResult revert(final Map<EntityState<?>, Object> oldValues, final String reason) {
+
+		oldValues.forEach(EntityState::assignRaw);
+
+		return CommandResult.rejected(reason);
+	}
+
+	/**
+	 * Runs the action of the guard, and then commits the new values in the order of the command.
+	 * The order keeps the observers free of glitches: the action sets the reducer state and
+	 * computes its entities with {@code @When}, so when the command fires its changes, they
+	 * already show the result of the command. For example, an observer of a pump switch that a
+	 * command turns ON already sees the state {@code Running} and the failure sensor OFF. The
+	 * other dependent sensors are computed at the end of the outermost transaction, as usual.
+	 * <p>
+	 * The values are committed also when the action fails, for example when an observer of the
+	 * reducer state throws. The action changes the state before its observers run, so the
+	 * values of the command must follow it, and the transports must hear about them. The
+	 * failure then goes to the caller.
+	 *
+	 * @param oldValues the entities and their values before the command
+	 * @param source the source of the command
+	 * @param passed the result of the guard, with its action before the commit
+	 * @return The accepted result
+	 */
+	private static CommandResult commit(
+		final Map<EntityState<?>, Object> oldValues,
+		final String source,
+		final Passed passed) {
+
+		try {
+			passed
+				.beforeCommit()
+				.run();
+		} finally {
+			oldValues.forEach((state, oldValue) -> state.commit(oldValue, source));
+		}
 
 		return CommandResult.accepted();
+	}
+
+	/**
+	 * Sets the guard of all commands. The reducers set it at start, see {@link ReducerEvaluator}.
+	 *
+	 * @param guard the last check of each command before the commit
+	 */
+	void guardCommands(final CommandGuard guard) {
+		this.guard = guard;
 	}
 
 	/**

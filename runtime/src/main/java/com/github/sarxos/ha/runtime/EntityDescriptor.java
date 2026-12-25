@@ -34,6 +34,9 @@ import com.github.sarxos.ha.api.StateClass;
  *            {@code null} for a field the device sets and a computed sensor
  * @param computed true for a sensor method with {@code @Computing}, which the framework
  *            calculates from other entities
+ * @param reduction how the framework calls the reducer method, only for the state of a reducer
+ * @param when the state of the reducer in which this entity is ON, only for an entity with
+ *            {@code @When}
  */
 public record EntityDescriptor(
 	DeviceDescriptor device,
@@ -50,7 +53,9 @@ public record EntityDescriptor(
 	String mode,
 	Double initial,
 	Duration every,
-	boolean computed) {
+	boolean computed,
+	Reduction reduction,
+	Class<?> when) {
 
 	/**
 	 * Starts a new descriptor with builder.
@@ -105,6 +110,34 @@ public record EntityDescriptor(
 	}
 
 	/**
+	 * Tells whether this entity is the state of a reducer.
+	 *
+	 * @return True for a method with {@code @Reducer}
+	 */
+	public boolean isReducer() {
+		return reduction != null;
+	}
+
+	/**
+	 * Tells whether this entity shows a state of the reducer of its device.
+	 *
+	 * @return True for an entity with {@code @When}
+	 */
+	public boolean hasWhen() {
+		return when != null;
+	}
+
+	/**
+	 * Tells the value of an entity with {@code @When} in a state of the reducer.
+	 *
+	 * @param state the state of the reducer
+	 * @return True when the state is an instance of the class in {@code @When}
+	 */
+	public boolean isOnIn(final Object state) {
+		return when.isInstance(state);
+	}
+
+	/**
 	 * Builder of {@link EntityDescriptor}. Converts annotation values to their Home Assistant form.
 	 * Blank units and "none" constants become {@code null}, enum constants become lower case.
 	 */
@@ -125,6 +158,8 @@ public record EntityDescriptor(
 		private Double initial;
 		private Duration every;
 		private boolean computed;
+		private Reduction reduction;
+		private Class<?> when;
 
 		private Builder() {
 			// Created only by EntityDescriptor.builder().
@@ -299,6 +334,28 @@ public record EntityDescriptor(
 		}
 
 		/**
+		 * Sets how the framework calls the reducer method.
+		 *
+		 * @param reduction the initial state and the arguments of the method
+		 * @return This builder
+		 */
+		public Builder reduction(final Reduction reduction) {
+			this.reduction = reduction;
+			return this;
+		}
+
+		/**
+		 * Sets the state of the reducer in which the entity is ON.
+		 *
+		 * @param when the class in {@code @When}
+		 * @return This builder
+		 */
+		public Builder when(final Class<?> when) {
+			this.when = when;
+			return this;
+		}
+
+		/**
 		 * Creates the descriptor.
 		 *
 		 * @return New descriptor
@@ -313,7 +370,9 @@ public record EntityDescriptor(
 				mode,
 				initial,
 				every,
-				computed);
+				computed,
+				reduction,
+				when);
 		}
 	}
 }

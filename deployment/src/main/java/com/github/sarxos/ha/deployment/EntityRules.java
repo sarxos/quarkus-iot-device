@@ -4,6 +4,7 @@ import static com.github.sarxos.ha.deployment.HaDotNames.ENTITY_ANNOTATIONS;
 import static com.github.sarxos.ha.deployment.HaDotNames.POLICY_ANNOTATIONS;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isNumericEntity;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isReadOnlyEntity;
+import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isReducer;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isSensorEntity;
 import static com.github.sarxos.ha.deployment.utils.IdUtils.isValidId;
 import static java.util.function.Function.identity;
@@ -223,7 +224,20 @@ final class EntityRules {
 		return new InvalidEntityIdException(member, id);
 	}
 
+	/**
+	 * Checks the declaration of one entity. The state of a reducer has its own rules, see
+	 * {@link ReducerRules}, so here it gets only the checks of all entities: a valid and unique
+	 * identifier.
+	 *
+	 * @param index the index holding the annotation classes
+	 * @param entity the entity
+	 * @return The problems of the declaration
+	 */
 	private static Stream<ModelException> check(final IndexView index, final EntityBuildItem entity) {
+
+		if (isReducer(entity)) {
+			return Stream.empty();
+		}
 
 		final var errors = new ArrayList<ModelException>();
 		final var annotation = entity.annotation();

@@ -13,7 +13,7 @@ import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
-import com.github.sarxos.ha.runtime.ComputedSensorEvaluator;
+import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.testkit.TestTimeService;
 
 import io.quarkus.test.QuarkusExtensionTest;
@@ -34,7 +34,7 @@ class ComputedSensorSlowTest {
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root.addClasses(Scale.class))
 		.overrideConfigKey("ha.computed.slow-threshold", "20ms")
-		.setLogRecordPredicate(record -> ComputedSensorEvaluator.class
+		.setLogRecordPredicate(record -> DeviceRegistry.class
 			.getName()
 			.equals(record.getLoggerName()))
 		.assertLogRecords(records -> {

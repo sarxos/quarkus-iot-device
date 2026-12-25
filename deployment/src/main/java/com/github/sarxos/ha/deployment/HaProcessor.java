@@ -2,15 +2,16 @@ package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.HaDotNames.HA_DEVICE;
 import static io.quarkus.core.Phase.STATIC_INIT;
+import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toSet;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import com.github.sarxos.ha.deployment.errors.ModelException;
-import com.github.sarxos.ha.runtime.ComputedSensors;
+import com.github.sarxos.ha.runtime.DeviceMethods;
 import com.github.sarxos.ha.runtime.DeviceModel;
 import com.github.sarxos.ha.runtime.SamplingEntities;
-import com.github.sarxos.ha.runtime.SamplingSensors;
 
 import io.quarkus.arc.deployment.AnnotationsTransformerBuildItem;
 import io.quarkus.arc.deployment.AutoAddScopeBuildItem;
@@ -23,9 +24,13 @@ import io.quarkus.arc.deployment.ValidationPhaseBuildItem;
 import io.quarkus.arc.deployment.ValidationPhaseBuildItem.ValidationErrorBuildItem;
 import io.quarkus.arc.processor.BuiltinScope;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
+import io.quarkus.deployment.GeneratedClassGizmo2Adaptor;
+import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
+import io.quarkus.deployment.builditem.GeneratedClassBuildItem;
+import io.quarkus.deployment.builditem.GeneratedResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import jakarta.inject.Singleton;
 
@@ -175,7 +180,7 @@ class HaProcessor {
 	 *
 	 * @param registrar the registrar of startup services
 	 * @param combined the index of the application
-	 * @param entities the entities of all devices
+	 * @param entities the entities of all devices, the states of the reducers among them
 	 */
 	@BuildStep
 	void doRecordDeviceModelService(
@@ -211,6 +216,95 @@ class HaProcessor {
 	}
 
 	/**
+	 * Finds the valid reducers. The state of a reducer is an entity, so the entity scanner already
+	 * found the reducer methods. Invalid reducers are skipped here and reported by
+	 * {@link #doValidateReducers}.
+	 *
+	 * @param combined the index of the application
+	 * @param entities the entities of all devices, the states of the reducers among them
+	 * @return One build item per valid reducer, at most one per device
+	 */
+	@BuildStep
+	List<ReducerBuildItem> doFindReducers(
+		final CombinedIndexBuildItem combined,
+		final List<EntityBuildItem> entities) {
+
+		final var index = combined.getIndex();
+
+		return ReducerRules.valid(index, entities);
+	}
+
+	/**
+	 * Registers the constructors of the states for reflection, so a native image can create them
+	 * at runtime.
+	 *
+	 * @param combined the index of the application
+	 * @param reducers the valid reducers of all devices
+	 * @return The reflective classes, empty without reducers
+	 */
+	@BuildStep
+	List<ReflectiveClassBuildItem> doRegisterReducerStatesForReflection(
+		final CombinedIndexBuildItem combined,
+		final List<ReducerBuildItem> reducers) {
+
+		final var index = combined.getIndex();
+		final var classes = Reductions.reflectiveClasses(index, reducers);
+
+		if (classes.length == 0) {
+			return List.of();
+		}
+
+		final var item = ReflectiveClassBuildItem
+			.builder(classes)
+			.constructors()
+			.reason("The framework creates reducer states at start")
+			.build();
+
+		return List.of(item);
+	}
+
+	/**
+	 * Generates the event type {@code Changed<V>} of each value type of the entities, so an
+	 * observer of {@code Changed<Heater>} gets the changes of a reducer state of type
+	 * {@code Heater}, and an observer of {@code Changed<Double>} gets the changes of a numeric.
+	 * The literals are application classes, and their constructors are registered for reflection,
+	 * because the runtime creates them by name.
+	 *
+	 * @param entities the entities of all devices, the states of the reducers among them
+	 * @param classes the producer of the generated classes
+	 * @param resources the producer of the generated resources, which Gizmo needs
+	 * @param reflection the producer of the reflective classes
+	 */
+	@BuildStep
+	void doGenerateChangeLiterals(
+		final List<EntityBuildItem> entities,
+		final BuildProducer<GeneratedClassBuildItem> classes,
+		final BuildProducer<GeneratedResourceBuildItem> resources,
+		final BuildProducer<ReflectiveClassBuildItem> reflection) {
+
+		final var valueTypes = entities
+			.stream()
+			.map(EntityDescriptors::valueTypeName)
+			.distinct()
+			.toList();
+
+		if (valueTypes.isEmpty()) {
+			return;
+		}
+
+		final var output = new GeneratedClassGizmo2Adaptor(classes, resources, true);
+		final var literals = ChangeLiteralGenerator.generate(output, valueTypes);
+
+		final var item = ReflectiveClassBuildItem
+			.builder(literals.toArray(String[]::new))
+			.constructors()
+			.reason("The framework creates the event types of entity changes at start")
+			.build();
+
+		reflection.produce(item);
+	}
+
+	/**
 	 * Finds the sensor methods the framework can call. Invalid methods are skipped here and
 	 * reported by the validation steps.
 	 *
@@ -220,29 +314,6 @@ class HaProcessor {
 	@BuildStep
 	List<SamplingSensorBuildItem> doFindSamplingSensors(final List<EntityBuildItem> entities) {
 		return SamplingSensorScanner.scan(entities);
-	}
-
-	/**
-	 * Declares {@link SamplingSensors} as a synthetic singleton bean with one invoker per sensor
-	 * method. The invokers can be created only after ArC finds all beans, and the synthetic bean is
-	 * still registered in time, because ArC adds synthetic beans after that point.
-	 *
-	 * @param factory the factory of invokers
-	 * @param discovery all beans found by ArC
-	 * @param beanIndex the index ArC works with
-	 * @param sensors the sensor methods the framework can call
-	 * @return Synthetic bean of the sensor methods
-	 */
-	@BuildStep
-	SyntheticBeanBuildItem doCreateSamplingSensorsSyntheticBean(
-		final InvokerFactoryBuildItem factory,
-		final BeanDiscoveryFinishedBuildItem discovery,
-		final BeanArchiveIndexBuildItem beanIndex,
-		final List<SamplingSensorBuildItem> sensors) {
-
-		final var index = beanIndex.getIndex();
-
-		return SamplingSensorsBean.create(factory, discovery, index, sensors);
 	}
 
 	/**
@@ -258,25 +329,48 @@ class HaProcessor {
 	}
 
 	/**
-	 * Declares {@link ComputedSensors} as a synthetic singleton bean with one invoker per computed
-	 * sensor. It works like {@link #doCreateSamplingSensorsSyntheticBean}.
+	 * Declares {@link DeviceMethods} as a synthetic singleton bean with one invoker per device
+	 * method the framework calls: the sampling sensors, the computed sensors and the valid
+	 * reducers. The invokers can be created only after ArC finds all beans, and the synthetic bean
+	 * is still registered in time, because ArC adds synthetic beans after that point.
 	 *
 	 * @param factory the factory of invokers
 	 * @param discovery all beans found by ArC
 	 * @param beanIndex the index ArC works with
-	 * @param sensors the computed sensors
-	 * @return Synthetic bean of the computed sensors
+	 * @param sampling the sampling sensor methods the framework can call
+	 * @param computed the computed sensors
+	 * @param reducers the valid reducers
+	 * @return Synthetic bean of the device methods
 	 */
 	@BuildStep
-	SyntheticBeanBuildItem doCreateComputedSensorsSyntheticBean(
+	SyntheticBeanBuildItem doCreateDeviceMethodsSyntheticBean(
 		final InvokerFactoryBuildItem factory,
 		final BeanDiscoveryFinishedBuildItem discovery,
 		final BeanArchiveIndexBuildItem beanIndex,
-		final List<ComputedSensorBuildItem> sensors) {
+		final List<SamplingSensorBuildItem> sampling,
+		final List<ComputedSensorBuildItem> computed,
+		final List<ReducerBuildItem> reducers) {
+
+		final var samplingMethods = sampling
+			.stream()
+			.map(SamplingSensorBuildItem::entity);
+
+		final var computedMethods = computed
+			.stream()
+			.map(ComputedSensorBuildItem::entity);
+
+		final var reducerMethods = reducers
+			.stream()
+			.map(ReducerBuildItem::entity);
+
+		final var methods = Stream
+			.of(samplingMethods, computedMethods, reducerMethods)
+			.flatMap(identity())
+			.toList();
 
 		final var index = beanIndex.getIndex();
 
-		return ComputedSensorsBean.create(factory, discovery, index, sensors);
+		return DeviceMethodsBean.create(factory, discovery, index, methods);
 	}
 
 	/**
@@ -493,7 +587,8 @@ class HaProcessor {
 	}
 
 	/**
-	 * Checks that every observer qualified with an entity can be called.
+	 * Checks that every observer qualified with an entity can be called. The state of a reducer
+	 * is an entity, so its observers are checked too.
 	 *
 	 * @param phase the validation phase of ArC, taken only to run in that phase
 	 * @param observers the observers qualified with an entity
@@ -507,6 +602,27 @@ class HaProcessor {
 		final List<EntityBuildItem> entities) {
 
 		final var problems = ObserverRules.check(observers, entities);
+
+		return errors(problems);
+	}
+
+	/**
+	 * Checks the reducers and the {@code @When} entities: one reducer per device, a sealed state,
+	 * inputs that exist and match, and {@code @When} entities that the reducer can set.
+	 *
+	 * @param phase the validation phase of ArC, taken only to run in that phase
+	 * @param combined the index of the application
+	 * @param entities the entities of all devices, the states of the reducers among them
+	 * @return One error per problem found
+	 */
+	@BuildStep
+	List<ValidationErrorBuildItem> doValidateReducers(
+		final ValidationPhaseBuildItem phase,
+		final CombinedIndexBuildItem combined,
+		final List<EntityBuildItem> entities) {
+
+		final var index = combined.getIndex();
+		final var problems = ReducerRules.check(index, entities);
 
 		return errors(problems);
 	}
