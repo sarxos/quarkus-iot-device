@@ -16,7 +16,7 @@ import jakarta.inject.Singleton;
 
 
 /**
- * Tells the application and the transports about changes of entities. It fires {@link Changed}
+ * Notifies the application and the transports about changes of entities. It fires {@link Changed}
  * events with the entity qualifier and the exact value type, so observers can declare
  * {@code @Observes @Entity("pump") Changed<Boolean>}, {@code @Observes Changed<Heater>} for a
  * reducer state, or {@code @Observes Changed<?>}. Synchronous observers (domain rules) run first,

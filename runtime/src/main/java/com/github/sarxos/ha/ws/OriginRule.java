@@ -12,7 +12,7 @@ import java.util.Set;
 
 
 /**
- * Tells whether a browser page may open the WebSocket endpoint, from the {@code Origin} header of
+ * Checks whether a browser page may open the WebSocket endpoint, from the {@code Origin} header of
  * the handshake. Browsers do not apply the same-origin policy to a WebSocket handshake, so without
  * this rule any page open in a browser of the home network could send commands to devices.
  * <p>
@@ -73,7 +73,7 @@ final class OriginRule {
 	}
 
 	/**
-	 * Tells whether a handshake may open the endpoint.
+	 * Checks whether a handshake may open the endpoint.
 	 *
 	 * @param origin the {@code Origin} header, null when the client is not a browser page
 	 * @param host the {@code Host} header, for example {@code beczkochron.local:8080}
@@ -102,7 +102,7 @@ final class OriginRule {
 	}
 
 	/**
-	 * Tells whether an origin is the host of the application. The origin takes the scheme of the
+	 * Checks whether an origin is the host of the application. The origin takes the scheme of the
 	 * page, so the default port of the page applies to a {@code Host} header without a port.
 	 *
 	 * @param page the origin of the page, in normal form

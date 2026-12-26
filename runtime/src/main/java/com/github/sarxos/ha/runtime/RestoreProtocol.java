@@ -92,7 +92,7 @@ final class RestoreProtocol {
 	}
 
 	/**
-	 * Tells whether the restore is over, so later values are ignored. Safe without the registry
+	 * Checks whether the restore is over, so later values are ignored. Safe without the registry
 	 * lock.
 	 *
 	 * @return True after {@link #end(Instant)}
@@ -102,7 +102,7 @@ final class RestoreProtocol {
 	}
 
 	/**
-	 * Tells whether the restore started, so values go to the devices at once.
+	 * Checks whether the restore started, so values go to the devices at once.
 	 *
 	 * @return True after {@link #initiate(Collection, Instant)}
 	 */
@@ -144,7 +144,7 @@ final class RestoreProtocol {
 	}
 
 	/**
-	 * Tells whether the restore window is over.
+	 * Checks whether the restore window is over.
 	 *
 	 * @param now current time
 	 * @return True from the deadline until {@link #end(Instant)}

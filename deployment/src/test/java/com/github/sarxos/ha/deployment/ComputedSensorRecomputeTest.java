@@ -101,8 +101,8 @@ class ComputedSensorRecomputeTest {
 		}
 
 		/**
-		 * Tells if the level of the main tank is high or low. The limit is 50. Many levels give the
-		 * same band, so a change of the level does not always change the band.
+		 * Returns the band of the main tank level, high or low. The limit is 50. Many levels
+		 * give the same band, so a change of the level does not always change the band.
 		 *
 		 * @return "high" when the level is 50 or more, else "low"
 		 */

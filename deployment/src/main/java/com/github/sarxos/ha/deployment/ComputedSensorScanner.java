@@ -35,7 +35,7 @@ final class ComputedSensorScanner {
 	}
 
 	/**
-	 * Tells whether the method has only {@code @Computing}. A method with both policies is
+	 * Checks whether the method has only {@code @Computing}. A method with both policies is
 	 * invalid, and the validation steps report it.
 	 *
 	 * @param entity the sensor method

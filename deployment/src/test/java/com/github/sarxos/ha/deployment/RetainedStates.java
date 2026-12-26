@@ -177,7 +177,7 @@ final class RetainedStates {
 	}
 
 	/**
-	 * Tells whether the application sent a message as retained.
+	 * Checks whether the application sent a message as retained.
 	 *
 	 * @param message the sent message
 	 * @return True when the broker keeps the message as the last value of the topic

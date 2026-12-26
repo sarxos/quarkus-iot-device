@@ -179,8 +179,9 @@ public class DeviceWebSocket {
 	}
 
 	/**
-	 * Tells all clients that the application connected to the MQTT broker or lost it. Two events can
-	 * come in the opposite order, so the message has the state of this moment and not of the event.
+	 * Informs all clients that the application connected to the MQTT broker or lost it. Two events
+	 * can come in the opposite order, so the message has the state of this moment and not of the
+	 * event.
 	 *
 	 * @param change the change of the connection
 	 */
@@ -331,7 +332,7 @@ public class DeviceWebSocket {
 	}
 
 	/**
-	 * Tells whether the client stopped reading its messages.
+	 * Checks whether the client stopped reading its messages.
 	 *
 	 * @param connection the connection of the client
 	 * @return True when the client gets no more messages
@@ -356,7 +357,7 @@ public class DeviceWebSocket {
 	}
 
 	/**
-	 * Tells whether the value of an entity is overridden.
+	 * Checks whether the value of an entity is overridden.
 	 *
 	 * @param address the entity address
 	 * @return True when the value is overridden, false also when the entity does not exist

@@ -199,7 +199,7 @@ final class EntityScanner {
 	}
 
 	/**
-	 * Tells whether a method is not a CDI producer.
+	 * Checks whether a method is not a CDI producer.
 	 *
 	 * @param method the method
 	 * @return True when the method has no {@code @Produces} annotation
@@ -213,7 +213,7 @@ final class EntityScanner {
 	}
 
 	/**
-	 * Tells whether a field or a method has an entity annotation.
+	 * Checks whether a field or a method has an entity annotation.
 	 *
 	 * @param element the field or method
 	 * @return True when the element declares an entity
@@ -270,7 +270,7 @@ final class EntityScanner {
 	}
 
 	/**
-	 * Tells which entity annotation a field or a method has. A reducer method counts as an entity
+	 * Finds the entity annotation of a field or a method. A reducer method counts as an entity
 	 * here, because its state is a synthetic entity with its own constant.
 	 *
 	 * @param element the field or method

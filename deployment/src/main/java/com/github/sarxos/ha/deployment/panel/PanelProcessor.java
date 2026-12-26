@@ -154,7 +154,7 @@ class PanelProcessor {
 	}
 
 	/**
-	 * Tells the browser to check every panel file for a new version before each use, with a filter
+	 * Makes the browser check every panel file for a new version before each use, with a filter
 	 * that adds {@code Cache-Control: no-cache}. By default Quarkus lets the browser keep static
 	 * resources for a day. The panel is many files that import each other, so after an upgrade of
 	 * the application the browser could mix old and new ones, and then the page stays empty. A file

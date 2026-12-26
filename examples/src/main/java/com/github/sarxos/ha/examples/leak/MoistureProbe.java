@@ -8,7 +8,7 @@ package com.github.sarxos.ha.examples.leak;
 public interface MoistureProbe {
 
 	/**
-	 * Tells whether the probe is wet.
+	 * Indicates whether the probe is wet.
 	 *
 	 * @return True when water touches the probe
 	 */

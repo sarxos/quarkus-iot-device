@@ -116,7 +116,7 @@ public class ReducerEvaluator {
 		}
 
 		/**
-		 * Tells whether the reducer takes the time, so it runs on each tick.
+		 * Checks whether the reducer takes the time, so it runs on each tick.
 		 *
 		 * @return True when the method has an {@link Instant} parameter
 		 */
@@ -127,7 +127,7 @@ public class ReducerEvaluator {
 		}
 
 		/**
-		 * Tells whether the reducer must wait. A primitive parameter cannot take {@code null}, so
+		 * Checks whether the reducer must wait. A primitive parameter cannot take {@code null}, so
 		 * the reducer waits until each of its required inputs has a value.
 		 *
 		 * @return True when a required input has no value yet
@@ -406,7 +406,7 @@ public class ReducerEvaluator {
 	}
 
 	/**
-	 * Tells whether a state already shows the commanded value of a {@code @When} entity.
+	 * Checks whether a state already shows the commanded value of a {@code @When} entity.
 	 *
 	 * @param state the state of the reducer
 	 * @param command the {@code @When} entity and its commanded value
@@ -471,7 +471,7 @@ public class ReducerEvaluator {
 	}
 
 	/**
-	 * Tells why the logic does not keep a candidate. The logic keeps it when the next state has
+	 * Explains why the logic does not keep a candidate. The logic keeps it when the next state has
 	 * the same class. The data inside the state can differ, for example a time.
 	 *
 	 * @param candidate the state the command asks for
@@ -487,7 +487,7 @@ public class ReducerEvaluator {
 	}
 
 	/**
-	 * Tells whether two states are the same state of the reducer.
+	 * Checks whether two states are the same state of the reducer.
 	 *
 	 * @param candidate the state the command asks for
 	 * @param next the state the logic gives

@@ -49,7 +49,7 @@ final class EntityScanner {
 	}
 
 	/**
-	 * Tells which entity annotation, if any, a field or a method has.
+	 * Finds the entity annotation of a field or a method, if there is any.
 	 *
 	 * @param target the field or method
 	 * @return The entity annotation, empty when the target is not an entity
@@ -63,7 +63,7 @@ final class EntityScanner {
 	}
 
 	/**
-	 * Tells whether a method can be an entity. Producer methods carry entity annotations as
+	 * Checks whether a method can be an entity. Producer methods carry entity annotations as
 	 * qualifiers, and the compiler adds synthetic bridge methods with copies of annotations.
 	 * Neither of them is an entity.
 	 *

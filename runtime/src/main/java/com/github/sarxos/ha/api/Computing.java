@@ -9,9 +9,9 @@ import java.lang.annotation.Target;
 
 
 /**
- * Tells that the framework computes the value of a read-only entity from other entities of the
- * device. It goes on a {@link Sensor} or {@link BinarySensor} method next to the entity
- * annotation, which describes the entity for Home Assistant:
+ * Marks a read-only entity whose value the framework computes from other entities of the device. It
+ * goes on a {@link Sensor} or {@link BinarySensor} method next to the entity annotation, which
+ * describes the entity for Home Assistant:
  *
  * <pre>
  * &#64;Computing

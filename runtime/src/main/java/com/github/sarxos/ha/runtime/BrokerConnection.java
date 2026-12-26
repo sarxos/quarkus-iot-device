@@ -9,8 +9,8 @@ import jakarta.inject.Singleton;
 
 
 /**
- * Tells whether the application is connected to the MQTT broker, so a page can show it. There is
- * one connection for the whole application, and all devices share it.
+ * Indicates whether the application is connected to the MQTT broker, so a page can show it. There
+ * is one connection for the whole application, and all devices share it.
  * <p>
  * It says nothing about Home Assistant. The broker can work without Home Assistant, and then the
  * application is still connected.
@@ -27,7 +27,7 @@ public class BrokerConnection {
 	Event<BrokerConnectionChangedEvent> changes;
 
 	/**
-	 * Tells whether the application is connected to the broker now.
+	 * Indicates whether the application is connected to the broker now.
 	 *
 	 * @return True when it is connected
 	 */

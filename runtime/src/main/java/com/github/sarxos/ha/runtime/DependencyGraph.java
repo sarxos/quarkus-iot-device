@@ -86,7 +86,7 @@ final class DependencyGraph {
 	}
 
 	/**
-	 * Tells whether no computed sensor waits to be computed again.
+	 * Checks whether no computed sensor waits to be computed again.
 	 *
 	 * @return True when nothing is dirty
 	 */

@@ -112,7 +112,7 @@ public final class LovelaceCard {
 	}
 
 	/**
-	 * Tells whether the history graph shows the entity.
+	 * Checks whether the history graph shows the entity.
 	 *
 	 * @param entity the entity
 	 * @return True for sensors with the measurement state class

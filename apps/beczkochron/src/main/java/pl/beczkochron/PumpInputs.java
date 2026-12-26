@@ -26,7 +26,7 @@ public record PumpInputs(double level, double upper, double lower, Duration maxR
 	}
 
 	/**
-	 * Tells whether a pump started at the given instant reached the runtime limit.
+	 * Checks whether a pump started at the given instant reached the runtime limit.
 	 *
 	 * @param start when the pump started
 	 * @return True when the pump runs for {@link #maxRuntime()} or longer

@@ -47,8 +47,8 @@ sealed interface DeviceBehavior permits Running, Restoring {
 	Transition receive(DeviceMessage message, DeviceContext context);
 
 	/**
-	 * Tells whether the state of an entity must not be published yet, because it can still change
-	 * without a command, for example while it waits for its restored value.
+	 * Indicates whether the state of an entity must not be published yet, because it can still
+	 * change without a command, for example while it waits for its restored value.
 	 *
 	 * @param state the entity
 	 * @return True when the state must not be published yet

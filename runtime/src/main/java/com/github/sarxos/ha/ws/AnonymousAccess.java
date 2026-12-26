@@ -63,7 +63,7 @@ public class AnonymousAccess {
 	}
 
 	/**
-	 * Tells whether a request needs a user who logged in. Only production does, unless the
+	 * Checks whether a request needs a user who logged in. Only production does, unless the
 	 * configuration allows anonymous users.
 	 *
 	 * @return True in production without {@code ha.ws.allow-anonymous}
@@ -83,7 +83,7 @@ public class AnonymousAccess {
 	}
 
 	/**
-	 * Tells whether a request without a login may use its host name. A refused name is logged.
+	 * Checks whether a request without a login may use its host name. A refused name is logged.
 	 *
 	 * @param request the request, also a handshake
 	 * @return True for an IP address, a private name or a configured name

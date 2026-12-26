@@ -35,7 +35,7 @@ final class SamplingSensorScanner {
 	}
 
 	/**
-	 * Tells whether the method has only {@code @Sampling}, with a positive period. A method with
+	 * Checks whether the method has only {@code @Sampling}, with a positive period. A method with
 	 * both policies is invalid, and the validation steps report it.
 	 *
 	 * @param entity the sensor method

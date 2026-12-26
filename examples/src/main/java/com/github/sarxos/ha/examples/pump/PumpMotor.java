@@ -18,7 +18,7 @@ public interface PumpMotor {
 	void stop();
 
 	/**
-	 * Tells whether the motor runs.
+	 * Indicates whether the motor runs.
 	 *
 	 * @return True when the pump takes water out
 	 */

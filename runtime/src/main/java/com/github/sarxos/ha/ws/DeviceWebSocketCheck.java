@@ -43,7 +43,7 @@ public class DeviceWebSocketCheck implements HttpUpgradeCheck {
 	private static final int FORBIDDEN = 403;
 
 	/**
-	 * Tells whether a login is needed, and checks the host name without one.
+	 * Checks whether a login is needed, and checks the host name without one.
 	 */
 	@Inject
 	AnonymousAccess anonymousAccess;

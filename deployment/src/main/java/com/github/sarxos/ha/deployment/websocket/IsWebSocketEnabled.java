@@ -9,7 +9,7 @@ import io.quarkus.runtime.LaunchMode;
 
 
 /**
- * Tells whether the build keeps the WebSocket endpoint {@code /ws/device}. A set
+ * Checks whether the build keeps the WebSocket endpoint {@code /ws/device}. A set
  * {@code ha.ws.enabled} decides for every build mode. Without it, dev mode and tests have the
  * endpoint, and a production build has it only for the service panel
  * ({@code ha.panel.always-include=true}). Without the endpoint the application talks only over
@@ -46,7 +46,7 @@ class IsWebSocketEnabled implements BooleanSupplier {
 	}
 
 	/**
-	 * Tells whether the build keeps the endpoint.
+	 * Checks whether the build keeps the endpoint.
 	 *
 	 * @return The value of {@code ha.ws.enabled} when set, otherwise true in dev mode and tests,
 	 *         and in production for the service panel

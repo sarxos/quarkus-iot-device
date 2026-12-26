@@ -267,7 +267,7 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Tells whether the state of an entity must not be published yet, because the entity still
+	 * Checks whether the state of an entity must not be published yet, because the entity still
 	 * waits for its restored value.
 	 *
 	 * @param state the entity
@@ -608,7 +608,7 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Tells the transports that the device is ready, so they publish the states of all its
+	 * Notifies the transports that the device is ready, so they publish the states of all its
 	 * entities. A failure of an observer is logged, and does not go to the caller.
 	 */
 	private void ready(final String deviceId) {
@@ -656,7 +656,7 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Tells the transports the final result of a command that waited in a queue. A failure of an
+	 * Sends the transports the final result of a command that waited in a queue. A failure of an
 	 * observer is logged, and does not go to the caller.
 	 */
 	private void complete(final Model model, final SetValue order, final CommandResult result) {

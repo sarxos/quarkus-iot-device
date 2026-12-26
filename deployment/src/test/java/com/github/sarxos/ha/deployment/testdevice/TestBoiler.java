@@ -53,7 +53,7 @@ public class TestBoiler {
 	State<Double> ecoTemperature;
 
 	/**
-	 * Tells whether the eco temperature is lower than the comfort temperature.
+	 * Checks whether the eco temperature is lower than the comfort temperature.
 	 *
 	 * @return True when the set points are in order
 	 */

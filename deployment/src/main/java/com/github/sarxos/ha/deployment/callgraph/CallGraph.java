@@ -374,7 +374,7 @@ public final class CallGraph {
 	}
 
 	/**
-	 * Tells whether the descriptor of a method matches the expected descriptor. The descriptor
+	 * Checks whether the descriptor of a method matches the expected descriptor. The descriptor
 	 * comes from the bytecode of a method of the device, so it is always a full descriptor. The
 	 * expected descriptor comes from the caller and has one of these forms:
 	 * <ul>

@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 
 
 /**
- * Tells whether a request without a login names a host that a foreign page cannot take over.
+ * Checks whether a request without a login names a host that a foreign page cannot take over.
  * <p>
  * The {@link OriginRule} compares the {@code Origin} of a page with the {@code Host} header. A
  * page of a public domain can still pass it with DNS rebinding. The domain first gives the address
@@ -90,7 +90,7 @@ final class HostRule {
 	}
 
 	/**
-	 * Tells whether a request without a login may use this host.
+	 * Checks whether a request without a login may use this host.
 	 *
 	 * @param header the {@code Host} header, for example {@code barrel.local:8080}
 	 * @return True for an IP address, a private name or a configured name
@@ -136,7 +136,7 @@ final class HostRule {
 	}
 
 	/**
-	 * Tells whether a host is an IP address. DNS rebinding needs a name, so an address is safe.
+	 * Checks whether a host is an IP address. DNS rebinding needs a name, so an address is safe.
 	 *
 	 * @param host the host without brackets
 	 * @return True for an IPv4 or IPv6 address
@@ -151,7 +151,7 @@ final class HostRule {
 	}
 
 	/**
-	 * Tells whether public DNS cannot give a host name.
+	 * Checks whether public DNS cannot give a host name.
 	 *
 	 * @param host the host name in lower case
 	 * @return True for {@code localhost}, a name without a dot or a name in a private suffix

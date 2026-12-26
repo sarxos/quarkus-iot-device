@@ -23,7 +23,7 @@ interface DeviceContext {
 	CommandResult execute(final SetValue order);
 
 	/**
-	 * Tells the transports the final result of an order that waited in a queue. The transport that
+	 * Sends the transports the final result of an order that waited in a queue. The transport that
 	 * sent the order knows only that it waits.
 	 *
 	 * @param order the order

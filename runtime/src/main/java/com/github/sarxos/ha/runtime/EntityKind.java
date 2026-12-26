@@ -85,7 +85,7 @@ public enum EntityKind {
 	}
 
 	/**
-	 * Tells whether Home Assistant may send commands to this kind of entity.
+	 * Indicates whether Home Assistant may send commands to this kind of entity.
 	 *
 	 * @return True for switches and numbers
 	 */
@@ -103,7 +103,7 @@ public enum EntityKind {
 	}
 
 	/**
-	 * Tells whether an entity of this kind may have values of the given type.
+	 * Indicates whether an entity of this kind may have values of the given type.
 	 *
 	 * @param typeName fully qualified name of the value type, for example {@code java.lang.Double}
 	 * @return True when the type is one of {@link #valueTypes()}

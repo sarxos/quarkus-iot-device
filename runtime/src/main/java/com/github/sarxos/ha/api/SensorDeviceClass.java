@@ -204,7 +204,7 @@ public enum SensorDeviceClass {
 	}
 
 	/**
-	 * Tells whether Home Assistant accepts the unit for this device class.
+	 * Checks whether Home Assistant accepts the unit for this device class.
 	 *
 	 * @param unit the unit, empty when the sensor has no unit
 	 * @return True when Home Assistant accepts the unit

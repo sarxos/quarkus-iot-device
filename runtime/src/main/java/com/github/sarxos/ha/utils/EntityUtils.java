@@ -18,7 +18,7 @@ public final class EntityUtils {
 	}
 
 	/**
-	 * Tells whether the entity is a Home Assistant {@code number}.
+	 * Checks whether the entity is a Home Assistant {@code number}.
 	 *
 	 * @param state the entity
 	 * @return True for entities declared with {@link Numeric}
@@ -28,7 +28,7 @@ public final class EntityUtils {
 	}
 
 	/**
-	 * Tells whether the described entity is a Home Assistant {@code number}.
+	 * Checks whether the described entity is a Home Assistant {@code number}.
 	 *
 	 * @param descriptor the entity descriptor
 	 * @return True for entities declared with {@link Numeric}
@@ -51,7 +51,7 @@ public final class EntityUtils {
 	}
 
 	/**
-	 * Tells whether Home Assistant may send commands to the entity.
+	 * Checks whether Home Assistant may send commands to the entity.
 	 *
 	 * @param state the entity
 	 * @return True for switches and numbers
@@ -61,7 +61,7 @@ public final class EntityUtils {
 	}
 
 	/**
-	 * Tells whether Home Assistant may send commands to the described entity.
+	 * Checks whether Home Assistant may send commands to the described entity.
 	 *
 	 * @param descriptor the entity descriptor
 	 * @return True for switches and numbers

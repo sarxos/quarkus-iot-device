@@ -158,8 +158,8 @@ public class LevelSensorSim implements LevelSensor {
 	}
 
 	/**
-	 * Tells whether a value is the last reading of this simulator, that is the fresh reading at the
-	 * release of an override.
+	 * Indicates whether a value is the last reading of this simulator, that is the fresh reading at
+	 * the release of an override.
 	 *
 	 * @param value the new value of the liquid level
 	 * @return True when the value is the last reading
@@ -169,7 +169,7 @@ public class LevelSensorSim implements LevelSensor {
 	}
 
 	/**
-	 * Tells whether the pump drains the barrel now.
+	 * Indicates whether the pump drains the barrel now.
 	 *
 	 * @return True when the pump is on
 	 */

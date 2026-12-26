@@ -107,7 +107,7 @@ class PanelScriptsTest {
 	}
 
 	/**
-	 * Tells whether Node.js is installed.
+	 * Checks whether Node.js is installed.
 	 */
 	private static boolean hasNode() throws InterruptedException {
 		try {

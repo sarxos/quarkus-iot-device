@@ -74,7 +74,7 @@ public final class MetamodelProcessor extends AbstractProcessor {
 	}
 
 	/**
-	 * Tells whether an element is a class. The annotation can also be on an interface or an enum
+	 * Checks whether an element is a class. The annotation can also be on an interface or an enum
 	 * by mistake, and such types are not devices.
 	 *
 	 * @param element the annotated element

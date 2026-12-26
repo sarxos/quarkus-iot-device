@@ -46,7 +46,7 @@ class AsyncApiProcessor {
 	private static final boolean ABSOLUTE_PATH = true;
 
 	/**
-	 * Tells other build steps that this build serves the document.
+	 * Informs other build steps that this build serves the document.
 	 *
 	 * @param panel the service panel
 	 * @return The document, {@code null} when the build has no panel

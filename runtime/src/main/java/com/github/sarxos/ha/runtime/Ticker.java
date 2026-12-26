@@ -103,7 +103,8 @@ public class Ticker {
 		private volatile boolean running;
 
 		/**
-		 * Tells if ticks are enabled. The test kit disables them, so tests fire ticks by hand.
+		 * Indicates whether ticks are enabled. The test kit disables them, so tests fire ticks by
+		 * hand.
 		 */
 		@Inject
 		HaConfig config;
@@ -129,7 +130,7 @@ public class Ticker {
 		}
 
 		/**
-		 * Tells the scheduler to skip the tick.
+		 * Makes the scheduler skip the tick.
 		 *
 		 * @param execution the scheduled execution
 		 * @return True when the application does not run or ticks are disabled

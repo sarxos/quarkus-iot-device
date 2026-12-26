@@ -17,7 +17,7 @@ public final class TypeUtils {
 	}
 
 	/**
-	 * Tells whether a parameter has a primitive type, for example {@code double}. Such a parameter
+	 * Checks whether a parameter has a primitive type, for example {@code double}. Such a parameter
 	 * cannot take {@code null}.
 	 *
 	 * @param parameter the parameter of a method

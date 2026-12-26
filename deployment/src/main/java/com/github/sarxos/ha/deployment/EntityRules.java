@@ -135,7 +135,7 @@ final class EntityRules {
 	}
 
 	/**
-	 * Tells whether entities of more than one device share the identifier.
+	 * Checks whether entities of more than one device share the identifier.
 	 *
 	 * @param group the shared identifier and the entities that have it
 	 * @return True when the entities belong to more than one device
@@ -183,7 +183,7 @@ final class EntityRules {
 	}
 
 	/**
-	 * Tells whether the entity identifier does not fit into topics and entity identifiers.
+	 * Checks whether the entity identifier does not fit into topics and entity identifiers.
 	 *
 	 * @param entity the entity
 	 * @return True when the identifier is invalid
@@ -352,7 +352,7 @@ final class EntityRules {
 	}
 
 	/**
-	 * Tells whether the policy annotation stands on a member without an entity annotation.
+	 * Checks whether the policy annotation stands on a member without an entity annotation.
 	 *
 	 * @param policy the policy annotation
 	 * @return True when the member declares no entity
@@ -443,7 +443,7 @@ final class EntityRules {
 	}
 
 	/**
-	 * Tells whether the annotation declares an initial value outside the range. A number without a
+	 * Checks whether the annotation declares an initial value outside the range. A number without a
 	 * declared initial value may get one from the configuration, which is known only at runtime,
 	 * so the runtime checks such a number.
 	 *

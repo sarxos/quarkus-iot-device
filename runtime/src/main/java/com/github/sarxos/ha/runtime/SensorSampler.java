@@ -131,7 +131,7 @@ public class SensorSampler {
 	}
 
 	/**
-	 * Tells whether a sensor method is due. The first tick after start calls all methods, so Home
+	 * Checks whether a sensor method is due. The first tick after start calls all methods, so Home
 	 * Assistant gets the values without waiting a full period.
 	 *
 	 * @param sensor the sensor method

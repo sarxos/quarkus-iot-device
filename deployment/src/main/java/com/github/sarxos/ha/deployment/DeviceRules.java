@@ -57,7 +57,7 @@ final class DeviceRules {
 	}
 
 	/**
-	 * Tells whether the device identifier does not fit into topics and entity identifiers.
+	 * Checks whether the device identifier does not fit into topics and entity identifiers.
 	 *
 	 * @param device the device class
 	 * @return True when the identifier is invalid
@@ -86,7 +86,7 @@ final class DeviceRules {
 	}
 
 	/**
-	 * Tells whether the device identifier is set in {@code @HaDevice(id)}, or made from the class
+	 * Checks whether the device identifier is set in {@code @HaDevice(id)}, or made from the class
 	 * name.
 	 *
 	 * @param device the device class
@@ -163,7 +163,7 @@ final class DeviceRules {
 	}
 
 	/**
-	 * Tells whether an entity annotation is on an entity member - a field or an entity method.
+	 * Checks whether an entity annotation is on an entity member - a field or an entity method.
 	 * Annotations on parameters are qualifiers of injection points and observers. Producer methods
 	 * and synthetic methods carry the annotations, but they are not entities.
 	 */
@@ -176,7 +176,7 @@ final class DeviceRules {
 	}
 
 	/**
-	 * Tells whether a member is not a method of an interface. See {@link #check} for why mixin
+	 * Checks whether a member is not a method of an interface. See {@link #check} for why mixin
 	 * methods are not checked.
 	 */
 	private static boolean isNotMixinMethod(final AnnotationTarget member) {
@@ -196,7 +196,7 @@ final class DeviceRules {
 	}
 
 	/**
-	 * Tells whether an entity member is an orphan - no device has it. This happens when:
+	 * Checks whether an entity member is an orphan - no device has it. This happens when:
 	 * <ul>
 	 * <li>the class of the member has no {@code @HaDevice}, for example the annotation is
 	 * forgotten,</li>

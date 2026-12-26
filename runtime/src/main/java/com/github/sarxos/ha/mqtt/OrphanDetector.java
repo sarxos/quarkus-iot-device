@@ -40,8 +40,8 @@ final class OrphanDetector {
 	private boolean isDrained;
 
 	/**
-	 * Tells whether configs are still collected. After the drain or the cancel, the caller can skip
-	 * the parsing of a config, because the config is ignored.
+	 * Checks whether configs are still collected. After the drain or the cancel, the caller can
+	 * skip the parsing of a config, because the config is ignored.
 	 *
 	 * @return True until the drain or the cancel
 	 */
@@ -103,7 +103,7 @@ final class OrphanDetector {
 		String stateTopic) {
 
 		/**
-		 * Tells whether the config belongs to the application with the availability topic.
+		 * Checks whether the config belongs to the application with the availability topic.
 		 *
 		 * @param availability availability topic of the application
 		 * @return True when the availability topic of the config is the same

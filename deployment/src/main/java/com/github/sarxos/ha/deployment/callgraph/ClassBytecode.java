@@ -414,7 +414,7 @@ final class ClassBytecode {
 		}
 
 		/**
-		 * Tells how the JVM selects the method of a call instruction. The {@code invokestatic}
+		 * Describes how the JVM selects the method of a call instruction. The {@code invokestatic}
 		 * instruction calls a static method, and {@code invokespecial} calls a constructor, a
 		 * private method or a method with {@code super}. Both go to the named method. The
 		 * {@code invokevirtual} and {@code invokeinterface} instructions go to the override of
@@ -431,7 +431,7 @@ final class ClassBytecode {
 		}
 
 		/**
-		 * Tells how the JVM selects the method of a method handle. The tag of a handle has the
+		 * Describes how the JVM selects the method of a method handle. The tag of a handle has the
 		 * same meaning as the call instructions in {@link #dispatchOf(int)}, and
 		 * {@code H_NEWINVOKESPECIAL} is a constructor reference, for example
 		 * {@code ArrayList::new}.

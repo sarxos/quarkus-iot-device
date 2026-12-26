@@ -69,8 +69,8 @@ class ComputedSensorWriteTest {
 		State<Boolean> alarm;
 
 		/**
-		 * Tells if the heater is hot. Above 80 degrees the method tries to turn on the alarm, and
-		 * the framework rejects this change.
+		 * Indicates whether the heater is hot. Above 80 degrees the method tries to turn on the
+		 * alarm, and the framework rejects this change.
 		 *
 		 * @return "hot" above 80 degrees, else "ok"
 		 */

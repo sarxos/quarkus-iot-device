@@ -10,7 +10,7 @@ import java.lang.annotation.Target;
 
 
 /**
- * Tells that the framework reads the value of a read-only entity every period. It goes on a
+ * Marks a read-only entity whose value the framework reads every period. It goes on a
  * {@link Sensor} or {@link BinarySensor} next to the entity annotation, which describes the entity
  * for Home Assistant.
  * <p>

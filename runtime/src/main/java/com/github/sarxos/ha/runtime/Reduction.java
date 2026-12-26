@@ -42,7 +42,7 @@ public record Reduction(Class<?> initial, List<ReducerArgument> arguments) {
 	}
 
 	/**
-	 * Tells whether the reducer takes the time, so it runs on each tick.
+	 * Indicates whether the reducer takes the time, so it runs on each tick.
 	 *
 	 * @return True when the method has an {@link Instant} parameter
 	 */

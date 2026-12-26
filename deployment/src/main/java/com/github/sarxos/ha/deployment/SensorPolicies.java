@@ -26,7 +26,7 @@ final class SensorPolicies {
 	}
 
 	/**
-	 * Tells whether the field or method declares {@code @Sampling}.
+	 * Checks whether the field or method declares {@code @Sampling}.
 	 *
 	 * @param target the entity field or method
 	 * @return True when the member has {@code @Sampling}
@@ -36,7 +36,7 @@ final class SensorPolicies {
 	}
 
 	/**
-	 * Tells whether the method declares {@code @Computing}.
+	 * Checks whether the method declares {@code @Computing}.
 	 *
 	 * @param target the entity field or method
 	 * @return True when the member has {@code @Computing}

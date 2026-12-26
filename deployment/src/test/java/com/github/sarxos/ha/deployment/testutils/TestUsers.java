@@ -45,7 +45,7 @@ public class TestUsers implements IdentityProvider<UsernamePasswordAuthenticatio
 		GUEST, Set.of());
 
 	/**
-	 * Tells Quarkus Security which requests this provider checks.
+	 * Returns the type of requests that this provider checks.
 	 *
 	 * @return Request with a user name and a password
 	 */

@@ -63,7 +63,7 @@ final class SensorMethodTransformation {
 	}
 
 	/**
-	 * Tells whether the class is a device with sensor methods.
+	 * Checks whether the class is a device with sensor methods.
 	 *
 	 * @param clazz the class seen by ArC
 	 * @param byDevice the sensor methods by name of the device class

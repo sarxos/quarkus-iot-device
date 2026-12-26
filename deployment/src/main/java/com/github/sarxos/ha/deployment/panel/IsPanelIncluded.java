@@ -11,7 +11,7 @@ import io.quarkus.runtime.LaunchMode;
 
 
 /**
- * Tells whether the build adds the service panel. Dev mode and tests have it. A production build
+ * Checks whether the build adds the service panel. Dev mode and tests have it. A production build
  * has it only with {@code ha.panel.always-include=true}, because the panel changes entity values.
  * The panel talks over the WebSocket endpoint, so with {@code ha.ws.enabled=false} no build has it.
  */
@@ -46,7 +46,7 @@ class IsPanelIncluded implements BooleanSupplier {
 	}
 
 	/**
-	 * Tells whether the build adds the panel.
+	 * Checks whether the build adds the panel.
 	 *
 	 * @return True in dev mode and tests, and in production when the configuration asks for it,
 	 *         false when the WebSocket endpoint is disabled

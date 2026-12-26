@@ -89,7 +89,7 @@ final class EntityAttributes {
 	}
 
 	/**
-	 * Tells whether the annotation sets the initial value of a number, instead of relying on the
+	 * Checks whether the annotation sets the initial value of a number, instead of relying on the
 	 * default.
 	 *
 	 * @return True when the initial value is written in the annotation

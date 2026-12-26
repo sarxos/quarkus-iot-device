@@ -28,7 +28,7 @@ public sealed interface Pump {
 	record Running(Instant since) implements Pump {
 
 		/**
-		 * Tells whether the pump has run for the longest allowed time.
+		 * Checks whether the pump has run for the longest allowed time.
 		 *
 		 * @param maxRuntime the longest allowed run
 		 * @param now the time of the step

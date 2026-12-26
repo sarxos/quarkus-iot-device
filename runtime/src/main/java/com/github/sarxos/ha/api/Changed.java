@@ -35,7 +35,7 @@ public record Changed<T>(String device, String entity, T oldValue, T newValue, I
 	}
 
 	/**
-	 * Tells whether the change was requested from outside the application.
+	 * Indicates whether the change was requested from outside the application.
 	 *
 	 * @return True when the change came from Home Assistant, the UI or a test
 	 */

@@ -33,7 +33,7 @@ public class RelaySim implements Relay {
 	}
 
 	/**
-	 * Tells whether the circuit is closed.
+	 * Indicates whether the circuit is closed.
 	 *
 	 * @return True when the lamp is lit
 	 */

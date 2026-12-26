@@ -91,7 +91,7 @@ final class ObserverRules {
 	}
 
 	/**
-	 * Tells whether an observer of the given value type receives the changes of an entity. It is
+	 * Checks whether an observer of the given value type receives the changes of an entity. It is
 	 * true when one of the entities has the observed value type. Types are compared by name, so
 	 * type annotations do not matter.
 	 * <p>

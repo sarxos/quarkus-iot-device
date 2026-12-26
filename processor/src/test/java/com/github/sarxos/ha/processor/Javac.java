@@ -102,7 +102,7 @@ final class Javac {
 		}
 
 		/**
-		 * Tells whether javac reported a diagnostic as an error.
+		 * Checks whether javac reported a diagnostic as an error.
 		 *
 		 * @param diagnostic the diagnostic
 		 * @return True for an error

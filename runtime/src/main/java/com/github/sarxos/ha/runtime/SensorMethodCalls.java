@@ -41,7 +41,7 @@ public class SensorMethodCalls {
 		private final EntityAddress address;
 
 		/**
-		 * Tells whether the body runs already.
+		 * Indicates whether the body runs already.
 		 */
 		private boolean started;
 
@@ -77,7 +77,7 @@ public class SensorMethodCalls {
 		}
 
 		/**
-		 * Tells whether the called sensor method is the one whose body runs.
+		 * Indicates whether the called sensor method is the one whose body runs.
 		 *
 		 * @param called the address of the called sensor method
 		 * @return True for the sensor of this run

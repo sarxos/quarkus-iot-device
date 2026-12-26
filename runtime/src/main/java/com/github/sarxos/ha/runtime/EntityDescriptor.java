@@ -93,8 +93,8 @@ public record EntityDescriptor(
 	}
 
 	/**
-	 * Tells whether the framework samples this entity every period: it calls a sensor method, or
-	 * applies the {@code Source} of a sampling entity to its source bean.
+	 * Indicates whether the framework samples this entity every period: it calls a sensor method,
+	 * or applies the {@code Source} of a sampling entity to its source bean.
 	 *
 	 * @return True for a sampling sensor method and a sampling entity, false for a field the device
 	 *         sets and a computed sensor
@@ -104,7 +104,7 @@ public record EntityDescriptor(
 	}
 
 	/**
-	 * Tells whether the framework calculates the value of this entity from other entities.
+	 * Indicates whether the framework calculates the value of this entity from other entities.
 	 *
 	 * @return True for a sensor method with {@code @Computing}, false for a field and a sampling sensor
 	 *         method
@@ -114,7 +114,7 @@ public record EntityDescriptor(
 	}
 
 	/**
-	 * Tells whether this entity is the state of a reducer.
+	 * Indicates whether this entity is the state of a reducer.
 	 *
 	 * @return True for a method with {@code @Reducer}
 	 */
@@ -123,7 +123,7 @@ public record EntityDescriptor(
 	}
 
 	/**
-	 * Tells whether this entity shows a state of the reducer of its device.
+	 * Indicates whether this entity shows a state of the reducer of its device.
 	 *
 	 * @return True for an entity with {@code @When}
 	 */
@@ -145,7 +145,7 @@ public record EntityDescriptor(
 	}
 
 	/**
-	 * Tells the value of an entity with {@code @When} in a state of the reducer.
+	 * Returns the value of an entity with {@code @When} in a state of the reducer.
 	 *
 	 * @param state the state of the reducer
 	 * @return True when the state is an instance of the class in {@code @When}

@@ -94,7 +94,7 @@ final class ReadTracker {
 	}
 
 	/**
-	 * Tells whether a computation runs now on this thread.
+	 * Indicates whether a computation runs now on this thread.
 	 *
 	 * @return True inside {@link #track(Callable)}, false outside
 	 */

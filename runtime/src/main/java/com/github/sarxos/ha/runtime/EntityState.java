@@ -118,7 +118,7 @@ public final class EntityState<T> implements State<T> {
 	}
 
 	/**
-	 * Tells whether the value is overridden.
+	 * Indicates whether the value is overridden.
 	 *
 	 * @return True while an override set with {@link #overrideRaw(Object, String)} is active
 	 */
@@ -314,7 +314,7 @@ public final class EntityState<T> implements State<T> {
 	}
 
 	/**
-	 * Tells about an override that started or ended. {@link Changed} is enough when the value
+	 * Reports an override that started or ended. {@link Changed} is enough when the value
 	 * changed too, because observers can read the override from this state.
 	 */
 	private void fireOverride(final T oldValue, final boolean wasOverridden, final String source) {

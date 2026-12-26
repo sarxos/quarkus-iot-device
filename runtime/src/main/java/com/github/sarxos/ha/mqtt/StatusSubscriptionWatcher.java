@@ -15,7 +15,7 @@ import jakarta.inject.Singleton;
 
 
 /**
- * Tells when the application subscribed to the status topic of Home Assistant, with a
+ * Reports each subscription to the status topic of Home Assistant with a
  * {@link StatusSubscribedEvent}. Subscription happens at start, and again after every reconnection
  * to the broker. When the status topic is subscribed, the transport announces all entities again,
  * see {@link MqttTransport}. It does not wait for retained values, because they come separately on
@@ -105,9 +105,9 @@ class StatusSubscriptionWatcher implements MqttClientSessionCustomizer {
 	}
 
 	/**
-	 * Tells the connection to the broker from the state of the subscription. A refused subscription
-	 * is an answer of the broker, for example when its access rules do not allow the topic, so the
-	 * application is connected then too.
+	 * Derives the connection to the broker from the state of the subscription. A refused
+	 * subscription is an answer of the broker, for example when its access rules do not allow the
+	 * topic, so the application is connected then too.
 	 *
 	 * @param state the state of the subscription to the status topic
 	 */

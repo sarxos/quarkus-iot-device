@@ -58,7 +58,7 @@ public class WebOriginValidator implements ConstraintValidator<WebOrigin, String
 	}
 
 	/**
-	 * Tells whether a URI has only the parts of an origin.
+	 * Checks whether a URI has only the parts of an origin.
 	 *
 	 * @param uri the parsed value
 	 * @return True for a scheme of a web page, a host, an optional valid port and nothing else

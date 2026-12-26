@@ -67,7 +67,7 @@ public final class IdUtils {
 	}
 
 	/**
-	 * Tells whether the identifier is valid for MQTT topics and Home Assistant entity identifiers.
+	 * Checks whether the identifier is valid for MQTT topics and Home Assistant entity identifiers.
 	 *
 	 * @param id the identifier
 	 * @return True for at most {@link #MAX_LENGTH} lower case ASCII letters and digits in words

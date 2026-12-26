@@ -64,7 +64,7 @@ public final class Messages {
 		@JsonProperty("value") String value) {
 
 		/**
-		 * Tells whether the client only checks that the application is there.
+		 * Checks whether the client only checks that the application is there.
 		 *
 		 * @return True for a ping, false for a command
 		 */

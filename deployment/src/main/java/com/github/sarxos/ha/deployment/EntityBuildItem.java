@@ -92,7 +92,7 @@ public final class EntityBuildItem extends MultiBuildItem {
 	}
 
 	/**
-	 * Tells whether a field declares the entity.
+	 * Indicates whether a field declares the entity.
 	 *
 	 * @return True for a field, false for a method
 	 */
@@ -101,7 +101,7 @@ public final class EntityBuildItem extends MultiBuildItem {
 	}
 
 	/**
-	 * Tells whether a method declares the entity.
+	 * Indicates whether a method declares the entity.
 	 *
 	 * @return True for a method, false for a field
 	 */
@@ -139,7 +139,7 @@ public final class EntityBuildItem extends MultiBuildItem {
 	}
 
 	/**
-	 * Tells whether this entity shows a state of the reducer of its device.
+	 * Indicates whether this entity shows a state of the reducer of its device.
 	 *
 	 * @return True for an entity field with {@code @When}
 	 */

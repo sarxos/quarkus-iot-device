@@ -17,7 +17,7 @@ import io.quarkus.scheduler.Scheduled;
 public record Tick(Instant at, long sequence, Duration period) {
 
 	/**
-	 * Tells whether this tick falls on a multiple of the given interval.
+	 * Checks whether this tick falls on a multiple of the given interval.
 	 *
 	 * @param interval the interval, rounded down to whole tick periods
 	 * @return True on every tick that ends a full interval

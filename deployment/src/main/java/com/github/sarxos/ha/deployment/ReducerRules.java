@@ -322,7 +322,7 @@ final class ReducerRules {
 	}
 
 	/**
-	 * Tells whether a type is sealed. A primitive type, {@code void} or a type outside the index
+	 * Checks whether a type is sealed. A primitive type, {@code void} or a type outside the index
 	 * is not.
 	 *
 	 * @param index the index of the application
@@ -337,7 +337,7 @@ final class ReducerRules {
 	}
 
 	/**
-	 * Tells whether the first parameter of the reducer takes the current state.
+	 * Checks whether the first parameter of the reducer takes the current state.
 	 *
 	 * @param reducer the reducer
 	 * @return True when the first parameter has the state type
@@ -392,7 +392,7 @@ final class ReducerRules {
 	}
 
 	/**
-	 * Tells whether the framework can create a state: it has a constructor without parameters or
+	 * Checks whether the framework can create a state: it has a constructor without parameters or
 	 * with one {@link Instant} parameter.
 	 *
 	 * @param state the class of the state
@@ -406,7 +406,7 @@ final class ReducerRules {
 	}
 
 	/**
-	 * Tells whether a constructor is one the framework can call.
+	 * Checks whether a constructor is one the framework can call.
 	 *
 	 * @param constructor the constructor
 	 * @return True for a constructor without parameters or with one {@code Instant}
@@ -513,7 +513,7 @@ final class ReducerRules {
 	}
 
 	/**
-	 * Tells whether an entity is an output of the reducer: its state or a {@code @When} entity.
+	 * Checks whether an entity is an output of the reducer: its state or a {@code @When} entity.
 	 *
 	 * @param entityId the identifier in {@code @Entity}
 	 * @param reducer the reducer
@@ -533,7 +533,7 @@ final class ReducerRules {
 	}
 
 	/**
-	 * Tells whether a parameter can take the values of an entity. A primitive parameter takes the
+	 * Checks whether a parameter can take the values of an entity. A primitive parameter takes the
 	 * boxed type, so {@code double} takes {@code Double}.
 	 *
 	 * @param parameter the type of the parameter
@@ -705,7 +705,7 @@ final class ReducerRules {
 	}
 
 	/**
-	 * Tells whether a class can have instances.
+	 * Checks whether a class can have instances.
 	 *
 	 * @param info the class, {@code null} when it is outside the index
 	 * @return True for a class that is neither an interface nor abstract

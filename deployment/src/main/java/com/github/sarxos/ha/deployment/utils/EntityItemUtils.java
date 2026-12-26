@@ -20,7 +20,7 @@ public final class EntityItemUtils {
 	}
 
 	/**
-	 * Tells whether the entity is a Home Assistant {@code number}.
+	 * Checks whether the entity is a Home Assistant {@code number}.
 	 *
 	 * @param entity the entity
 	 * @return True for entities declared with {@link Numeric}
@@ -30,7 +30,7 @@ public final class EntityItemUtils {
 	}
 
 	/**
-	 * Tells whether the entity is a Home Assistant {@code sensor}.
+	 * Checks whether the entity is a Home Assistant {@code sensor}.
 	 *
 	 * @param entity the entity
 	 * @return True for entities declared with {@link Sensor}
@@ -40,7 +40,7 @@ public final class EntityItemUtils {
 	}
 
 	/**
-	 * Tells whether the entity is the state of a reducer. The state is an entity of the device,
+	 * Checks whether the entity is the state of a reducer. The state is an entity of the device,
 	 * but it has its own rules, and Home Assistant does not see it.
 	 *
 	 * @param entity the entity
@@ -51,7 +51,7 @@ public final class EntityItemUtils {
 	}
 
 	/**
-	 * Tells whether the entity is read-only: a Home Assistant {@code sensor} or
+	 * Checks whether the entity is read-only: a Home Assistant {@code sensor} or
 	 * {@code binary_sensor}. Only such an entity can be a method, and only such an entity has a
 	 * policy ({@code @Sampling} or {@code @Computing}).
 	 *
@@ -66,7 +66,7 @@ public final class EntityItemUtils {
 	}
 
 	/**
-	 * Tells whether the method of a method entity has no parameters. A generated invoker calls it
+	 * Checks whether the method of a method entity has no parameters. A generated invoker calls it
 	 * without arguments.
 	 *
 	 * @param entity the method entity
@@ -81,7 +81,7 @@ public final class EntityItemUtils {
 	}
 
 	/**
-	 * Tells whether the method of a method entity is not private. ArC refuses to create an
+	 * Checks whether the method of a method entity is not private. ArC refuses to create an
 	 * invoker for a private method.
 	 *
 	 * @param entity the method entity
