@@ -4,21 +4,41 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
+import io.netty.handler.codec.mqtt.MqttQoS;
+import io.smallrye.reactive.messaging.mqtt.internal.MqttTopicHelper;
 import io.vertx.core.Vertx;
+import io.vertx.core.buffer.Buffer;
 import io.vertx.mqtt.MqttEndpoint;
 import io.vertx.mqtt.MqttServer;
 import io.vertx.mqtt.MqttServerOptions;
 import io.vertx.mqtt.MqttTopicSubscription;
+import io.vertx.mqtt.messages.MqttPublishMessage;
 import io.vertx.mqtt.messages.MqttSubscribeMessage;
+import io.vertx.mqtt.messages.MqttUnsubscribeMessage;
 
 
 /**
  * Smallest MQTT broker for a test, only on this computer. It accepts every client, every
- * subscription and every message, but it does not send messages to subscribers. A test starts and
- * closes it to show the application a broker that comes and goes.
+ * subscription and every message. It keeps the retained messages, and sends them to a client once
+ * after each subscription, like a real broker. It does not send other messages to subscribers. A
+ * test starts and closes it to show the application a broker that comes and goes.
  */
 public final class TestBroker implements AutoCloseable {
+
+	/**
+	 * A message that a client published.
+	 *
+	 * @param topic the topic
+	 * @param payload the payload
+	 */
+	private record Publication(
+		String topic,
+		String payload) {}
 
 	private static final String HOST = "127.0.0.1";
 
@@ -27,7 +47,20 @@ public final class TestBroker implements AutoCloseable {
 	 */
 	private static final long TIMEOUT = 10;
 
+	private static final boolean IS_DUPLICATE = false;
+	private static final boolean IS_RETAINED = true;
+
 	private final Vertx vertx = Vertx.vertx();
+
+	/**
+	 * Payloads of the retained messages, by topic.
+	 */
+	private final Map<String, String> retained = new ConcurrentHashMap<>();
+
+	/**
+	 * Messages of all clients, oldest first.
+	 */
+	private final List<Publication> publications = new CopyOnWriteArrayList<>();
 
 	/**
 	 * Hidden, see {@link #start(int)}.
@@ -66,13 +99,42 @@ public final class TestBroker implements AutoCloseable {
 
 		MqttServer
 			.create(broker.vertx, options)
-			.endpointHandler(TestBroker::accept)
+			.endpointHandler(broker::accept)
 			.listen()
 			.toCompletionStage()
 			.toCompletableFuture()
 			.get(TIMEOUT, SECONDS);
 
 		return broker;
+	}
+
+	/**
+	 * Keeps a retained message, as if a client published it earlier. An empty payload removes the
+	 * message of the topic.
+	 *
+	 * @param topic the topic
+	 * @param payload the payload
+	 */
+	public void retain(final String topic, final String payload) {
+		if (payload.isEmpty()) {
+			retained.remove(topic);
+		} else {
+			retained.put(topic, payload);
+		}
+	}
+
+	/**
+	 * Returns the messages that clients published to a topic.
+	 *
+	 * @param topic the topic
+	 * @return Published payloads, oldest first
+	 */
+	public List<String> publishedTo(final String topic) {
+		return publications
+			.stream()
+			.filter(publication -> topic.equals(publication.topic()))
+			.map(Publication::payload)
+			.toList();
 	}
 
 	/**
@@ -89,22 +151,63 @@ public final class TestBroker implements AutoCloseable {
 			.get(TIMEOUT, SECONDS);
 	}
 
-	private static void accept(final MqttEndpoint client) {
+	private void accept(final MqttEndpoint client) {
 		client
 			.subscribeHandler(request -> subscribe(client, request))
+			.unsubscribeHandler(request -> unsubscribe(client, request))
+			.publishHandler(this::receive)
 			.publishAutoAck(true)
 			.accept(false);
 	}
 
-	private static void subscribe(final MqttEndpoint client, final MqttSubscribeMessage request) {
+	private void subscribe(final MqttEndpoint client, final MqttSubscribeMessage request) {
 
 		final var id = request.messageId();
-		final var granted = request
-			.topicSubscriptions()
+		final var subscriptions = request.topicSubscriptions();
+		final var granted = subscriptions
 			.stream()
 			.map(MqttTopicSubscription::qualityOfService)
 			.toList();
 
 		client.subscribeAcknowledge(id, granted);
+
+		subscriptions
+			.stream()
+			.map(MqttTopicSubscription::topicName)
+			.forEach(topicFilter -> sendRetained(client, topicFilter));
+	}
+
+	private static void unsubscribe(final MqttEndpoint client, final MqttUnsubscribeMessage request) {
+
+		final var id = request.messageId();
+
+		client.unsubscribeAcknowledge(id);
+	}
+
+	private void sendRetained(final MqttEndpoint client, final String topicFilter) {
+		retained.forEach((topic, payload) -> {
+			if (MqttTopicHelper.matches(topicFilter, topic)) {
+				client.publish(
+					topic,
+					Buffer.buffer(payload),
+					MqttQoS.AT_MOST_ONCE,
+					IS_DUPLICATE,
+					IS_RETAINED);
+			}
+		});
+	}
+
+	private void receive(final MqttPublishMessage message) {
+
+		final var topic = message.topicName();
+		final var payload = message
+			.payload()
+			.toString();
+
+		publications.add(new Publication(topic, payload));
+
+		if (message.isRetain()) {
+			retain(topic, payload);
+		}
 	}
 }

@@ -1,6 +1,7 @@
 package com.github.sarxos.ha.mqtt;
 
 import static com.github.sarxos.ha.runtime.DeviceRegistry.VALIDATION_PRIORITY;
+import static jakarta.enterprise.event.Reception.IF_EXISTS;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toSet;
@@ -109,6 +110,9 @@ public class MqttTransport {
 	DeviceRegistry registry;
 
 	@Inject
+	RetainedMessages retainedMessages;
+
+	@Inject
 	Topics topics;
 
 	@Inject
@@ -143,6 +147,17 @@ public class MqttTransport {
 
 		if (isTicking()) {
 			registry.startRestore(persistent, restoreWindow);
+
+			// The broker may have sent the retained messages before the channels were connected,
+			// and then they are lost. The channels are connected now, so ask for them again.
+			//
+			// This is a workaround for a bug in SmallRye Reactive Messaging, which is fixed, but not
+			// released yet (5.0.0 still has the bug). When a new version with the fix is out, check
+			// it, and simplify this code by removing the requestAgain() and its class.
+			//
+			// https://github.com/smallrye/smallrye-reactive-messaging/issues/3602
+
+			retainedMessages.requestAgain();
 		} else {
 			Log.warn("""
 				Ticks are disabled, so the restore window never ends. Values are not restored from \
@@ -250,11 +265,17 @@ public class MqttTransport {
 	 * <p>
 	 * When the subscription comes before {@link #onStart}, nothing is announced here. Then
 	 * {@link #onStart} announces the entities, after it starts the restore, see {@link #isStarted}.
+	 * <p>
+	 * The subscription can come even before the messaging has created the channels, for example in a
+	 * native image, which starts fast. This bean cannot be created then, because its publisher needs
+	 * the outgoing channel. So the event does not create the bean, and only an existing one gets it.
 	 *
 	 * @param subscribed the event
 	 * @see StatusSubscriptionWatcher
 	 */
-	void onStatusSubscribed(@ObservesAsync final StatusSubscribedEvent subscribed) {
+	void onStatusSubscribed(
+		@ObservesAsync(notifyObserver = IF_EXISTS) final StatusSubscribedEvent subscribed) {
+
 		if (isStarted) {
 			Log.info("Subscribed to the Home Assistant status, announcing again");
 			announce();

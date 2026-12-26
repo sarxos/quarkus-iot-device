@@ -32,6 +32,11 @@ public class Topics {
 
 	private static final String SEPARATOR = "/";
 
+	/**
+	 * Matches any single level of a topic in a subscription.
+	 */
+	private static final String ANY = "+";
+
 	@Inject
 	HaConfig config;
 
@@ -48,6 +53,16 @@ public class Topics {
 	 */
 	public String state(final EntityAddress address) {
 		return String.join(SEPARATOR, root(), address.device(), address.entity(), "state");
+	}
+
+	/**
+	 * Returns the topic filter that matches the state topics of all entities. The channel
+	 * {@code ha-restore} subscribes to it.
+	 *
+	 * @return Topic filter of states
+	 */
+	public String states() {
+		return String.join(SEPARATOR, root(), ANY, ANY, "state");
 	}
 
 	/**
@@ -109,6 +124,16 @@ public class Topics {
 	 */
 	public String discovery(final String component, final String deviceId, final String objectId) {
 		return String.join(SEPARATOR, discoveryPrefix(), component, deviceId, objectId, "config");
+	}
+
+	/**
+	 * Returns the topic filter that matches the discovery topics of all applications. The channel
+	 * {@code ha-discovery} subscribes to it.
+	 *
+	 * @return Topic filter of discovery configs
+	 */
+	public String discoveries() {
+		return String.join(SEPARATOR, discoveryPrefix(), ANY, ANY, ANY, "config");
 	}
 
 	/**
