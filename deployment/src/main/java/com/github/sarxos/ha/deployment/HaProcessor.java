@@ -8,6 +8,8 @@ import static java.util.stream.Collectors.toSet;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.jboss.jandex.DotName;
+
 import com.github.sarxos.ha.api.Persistent;
 import com.github.sarxos.ha.api.Transient;
 import com.github.sarxos.ha.deployment.errors.ModelException;
@@ -441,6 +443,41 @@ class HaProcessor {
 			.collect(toSet());
 
 		return UnremovableBeanBuildItem.beanTypes(sources);
+	}
+
+	/**
+	 * Registers the source types of sampling entities for reflection. The framework loads them by
+	 * name at start, and a native image finds by name only the registered classes.
+	 *
+	 * @param sampling the sampling entities
+	 * @return Reflection registration, one per source type
+	 */
+	@BuildStep
+	List<ReflectiveClassBuildItem> doRegisterSamplingSourcesForReflection(final List<SamplingEntityBuildItem> sampling) {
+		return sampling
+			.stream()
+			.map(SamplingEntityBuildItem::source)
+			.distinct()
+			.map(HaProcessor::toReflectiveSource)
+			.toList();
+	}
+
+	/**
+	 * Creates the reflection registration of a source type. Only the class is registered, without
+	 * members, because the source method is called with a method reference, not with reflection.
+	 *
+	 * @param source the source type
+	 * @return Reflection registration
+	 */
+	private static ReflectiveClassBuildItem toReflectiveSource(final DotName source) {
+
+		final var className = source.toString();
+
+		return ReflectiveClassBuildItem
+			.builder(className)
+			.constructors(false)
+			.reason("The framework loads sources of sampling entities by name at start")
+			.build();
 	}
 
 	/**
