@@ -15,8 +15,6 @@ import jakarta.inject.Singleton;
  * Starts and stops the motor when the {@code pump} entity changes. It is an effect, not logic:
  * the reducer decides whether the pump runs, and the motor only follows. A refused command never
  * reaches this observer, because the framework fires no change for it.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class PumpDriver {

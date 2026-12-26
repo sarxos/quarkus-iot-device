@@ -14,8 +14,6 @@ import io.quarkus.vertx.http.deployment.spi.GeneratedStaticResourceBuildItem;
  * for OpenAPI. The page is a small one, in the {@code ha-asyncapi} folder. All the work is done by
  * the official AsyncAPI component, from the {@code org.mvnpm.at.asyncapi:react-component} dependency
  * of this module.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class AsyncApiViewerFiles {
 

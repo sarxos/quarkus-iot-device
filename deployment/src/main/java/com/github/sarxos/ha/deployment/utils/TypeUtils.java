@@ -9,8 +9,6 @@ import org.jboss.jandex.Type;
 
 /**
  * Small checks of Jandex types, shared by the rules and the descriptors.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class TypeUtils {
 

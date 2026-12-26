@@ -13,8 +13,6 @@ import java.util.regex.Pattern;
  * Rules for identifiers of devices and entities. Both identifiers go into MQTT topics and into
  * the entity identifier in Home Assistant, for example {@code sensor.tank_01_level}, so they use
  * only the characters that Home Assistant keeps there.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class IdUtils {
 

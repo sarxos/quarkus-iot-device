@@ -15,7 +15,6 @@ import com.github.sarxos.ha.runtime.EntityState;
  * Attributes that do not apply to the entity kind are {@code null}. Created with
  * {@link #of(EntityState)} or {@link #builder()}.
  *
- * @author Bartosz Firyn (sarxos)
  * @param id entity identifier
  * @param homeAssistantId entity identifier in Home Assistant, for example {@code switch.tank_pump}
  * @param name human readable name

@@ -11,8 +11,6 @@ import jakarta.validation.constraints.Pattern;
  * {@link HaConfig} under {@code ha.access}. These settings can change at runtime, for example per
  * deployment behind a proxy. Whether the application has the endpoint and needs a login is decided
  * by the build ({@link WebSocketConfig}, {@code ha.ws}). Validated at start.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public interface AccessConfig {
 

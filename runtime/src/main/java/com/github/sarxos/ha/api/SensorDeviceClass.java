@@ -7,8 +7,6 @@ import java.util.List;
  * Subset of Home Assistant sensor device classes. The device class decides the icon and the units
  * Home Assistant accepts for the sensor. A sensor whose unit is not accepted by its device class
  * is refused by Home Assistant, so the build checks the pair with {@link #accepts(String)}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public enum SensorDeviceClass {
 

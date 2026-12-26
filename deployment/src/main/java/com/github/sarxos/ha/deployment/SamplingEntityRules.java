@@ -45,8 +45,6 @@ import jakarta.enterprise.inject.Default;
  * </ul>
  * The compiler already checks that the sampler returns the value type of the entity, because
  * {@code State<T>} of the field fixes {@code T} of {@code Source.of}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class SamplingEntityRules {
 

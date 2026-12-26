@@ -12,8 +12,6 @@ import io.quarkus.runtime.configuration.DurationConverter;
  * Reads periods of read-only entities, declared in {@code @Sampling(every = ...)}. The format is
  * the same as in {@code @Scheduled(every = ...)}, for example {@code 60s}, {@code 5m} or
  * {@code PT1H}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class SamplingPeriods {
 

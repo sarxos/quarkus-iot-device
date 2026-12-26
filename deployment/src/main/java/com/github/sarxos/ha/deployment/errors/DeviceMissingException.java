@@ -10,8 +10,6 @@ import org.jboss.jandex.AnnotationTarget;
 /**
  * An entity field or method is declared in a class that is not a device, nor a superclass of one.
  * The member would never become an entity.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class DeviceMissingException extends ModelException {

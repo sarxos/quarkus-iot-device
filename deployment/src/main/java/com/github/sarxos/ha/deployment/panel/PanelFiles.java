@@ -19,8 +19,6 @@ import io.quarkus.vertx.http.deployment.spi.GeneratedStaticResourceBuildItem;
  * <p>
  * Vue itself comes from the {@code org.mvnpm:vue} dependency of this module. The build copies only
  * one file of it, so the application does not get the Vue package.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class PanelFiles {
 

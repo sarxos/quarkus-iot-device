@@ -52,8 +52,6 @@ import jakarta.inject.Inject;
  * ({@code ha.ws.enabled=true} or {@code ha.panel.always-include=true}), and then
  * {@link DeviceWebSocketCheck} needs a login by default. With {@code ha.ws.enabled=false} no build
  * has it.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @WebSocket(path = DeviceWebSocket.PATH, endpointId = DeviceWebSocket.ENDPOINT_ID)
 public class DeviceWebSocket {

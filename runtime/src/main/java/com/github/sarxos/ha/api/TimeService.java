@@ -7,8 +7,6 @@ import java.time.Instant;
 /**
  * The source of time for the framework and devices. Default implementation reads the system clock,
  * and the testkit replaces it with a testing instance.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public interface TimeService {
 

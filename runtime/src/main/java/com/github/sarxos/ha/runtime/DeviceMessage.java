@@ -23,8 +23,6 @@ import com.github.sarxos.ha.api.Tick;
  * <li>{@link Directive} - an order that controls the device itself, for example
  * {@link RestoreValue}. It takes effect at once, before the orders that wait.</li>
  * </ul>
- *
- * @author Bartosz Firyn (sarxos)
  */
 sealed interface DeviceMessage {
 

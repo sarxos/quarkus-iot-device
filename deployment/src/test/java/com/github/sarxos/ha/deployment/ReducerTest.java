@@ -36,8 +36,6 @@ import jakarta.inject.Singleton;
  * A reducer without time and without commands. The framework runs it after each change of an
  * input, keeps the result as the state of the device, sets the {@code @When} entities from the
  * state and fires typed changes of the state.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class ReducerTest {
 

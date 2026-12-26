@@ -25,8 +25,6 @@ import jakarta.inject.Singleton;
  * A sensor method has no injection point, so nothing creates its state when the device is
  * created. This bean creates and registers the states at startup, before the registry validates
  * the devices and before the transports announce the entities.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class SensorSampler {

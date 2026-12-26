@@ -29,8 +29,6 @@ import jakarta.inject.Singleton;
  * <p>
  * The registry decides when a sensor is computed again - after a change of an entity the sensor
  * read in its last computation. This bean only evaluates the method and records what it reads.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class ComputedSensorEvaluator {

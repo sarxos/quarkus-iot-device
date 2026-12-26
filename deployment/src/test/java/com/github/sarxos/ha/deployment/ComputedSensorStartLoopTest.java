@@ -23,8 +23,6 @@ import jakarta.inject.Singleton;
 
 /**
  * A loop of computed sensors at start is an error in the device model, so it fails the start.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class ComputedSensorStartLoopTest {
 

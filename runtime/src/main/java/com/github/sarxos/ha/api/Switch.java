@@ -15,8 +15,6 @@ import jakarta.inject.Qualifier;
 
 /**
  * ON/OFF state controllable from Home Assistant. Home Assistant component {@code switch}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Qualifier
 @Documented

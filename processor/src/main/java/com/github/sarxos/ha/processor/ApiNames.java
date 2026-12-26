@@ -7,8 +7,6 @@ import java.util.List;
  * Qualified names of the annotations and types the processor reads. The processor does not depend
  * on the API module, because the application loads the processor with all its dependencies into
  * javac. A test checks that these names match the real classes.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class ApiNames {
 

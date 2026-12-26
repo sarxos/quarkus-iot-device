@@ -31,8 +31,6 @@ import jakarta.inject.Singleton;
  * <li>Dev mode also has a page that shows the document in a readable form. The viewer is large, so
  * no other build gets it.</li>
  * </ul>
- *
- * @author Bartosz Firyn (sarxos)
  */
 class AsyncApiProcessor {
 

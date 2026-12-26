@@ -53,8 +53,6 @@ import io.quarkus.logging.Log;
  * it would queue its orders without end.
  * <p>
  * Not thread safe. The registry calls it only under its lock.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class Restoring implements DeviceBehavior {
 

@@ -31,8 +31,6 @@ import javax.lang.model.util.ElementFilter;
  * these classes implement (mixins).</li>
  * </ul>
  * The scanner does not check the entities, the extension does it at build time.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class EntityScanner {
 

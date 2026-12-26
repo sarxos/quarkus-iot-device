@@ -27,8 +27,6 @@ import jakarta.inject.Singleton;
 /**
  * Sampling entities - entity fields whose initial value is {@code Source.of(...)}. The framework
  * replaces the sample with the entity state at start and samples the source bean every period.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class SamplingEntityTest {
 

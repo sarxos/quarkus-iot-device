@@ -17,7 +17,6 @@ import java.util.Map;
  * </ul>
  * Created with {@link #builder()}.
  *
- * @author Bartosz Firyn (sarxos)
  * @param id identifier of the channel and of the operation, unique in the document
  * @param title short name
  * @param description what the topic is for

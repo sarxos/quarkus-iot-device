@@ -3,7 +3,6 @@ package com.github.sarxos.ha.examples.thermostat;
 /**
  * Hardware that measures the room temperature, for example a DS18B20 on a 1-Wire bus.
  *
- * @author Bartosz Firyn (sarxos)
  * @see ThermometerSim
  */
 public interface Thermometer {

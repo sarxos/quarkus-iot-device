@@ -28,8 +28,6 @@ import jakarta.inject.Inject;
  * <p>
  * The logic is small, so it stays in the device class, next to the entities it uses. Examples 2 to
  * 4 keep it in a separate controller.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @HaDevice(
 	id = "greenhouse",

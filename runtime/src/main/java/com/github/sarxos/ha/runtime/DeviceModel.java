@@ -10,7 +10,6 @@ import com.github.sarxos.ha.api.EntityAddress;
  * synthetic singleton bean. A static init service, defined by the extension, creates it from the
  * data the extension found in the index.
  *
- * @author Bartosz Firyn (sarxos)
  * @param entities descriptors of all entities of all devices
  */
 public record DeviceModel(List<EntityDescriptor> entities) {

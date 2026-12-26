@@ -9,7 +9,6 @@ import static org.apache.commons.lang3.StringUtils.substringBetween;
  * @param owner internal name of the declaring class, for example {@code com/example/Tank}
  * @param name name of the method, for example {@code volume}
  * @param descriptor JVM descriptor of the method, for example {@code ()D}
- * @author Bartosz Firyn (sarxos)
  */
 public record MethodRef(String owner, String name, String descriptor) {
 

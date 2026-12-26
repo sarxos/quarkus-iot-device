@@ -22,8 +22,6 @@ import jakarta.inject.Singleton;
 /**
  * Sends MQTT messages to the broker, with QoS 1. A message that is not delivered never breaks the
  * caller - the failure is only logged, at most one WARN per minute.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 class MqttPublisher {

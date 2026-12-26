@@ -12,8 +12,6 @@ import java.util.concurrent.Callable;
  * <p>
  * A scoped value is bound to one call on one thread, so two computations on two threads never
  * see the reads of each other.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class ReadTracker {
 

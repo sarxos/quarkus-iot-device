@@ -9,8 +9,6 @@ import com.github.sarxos.ha.runtime.DeviceMessage.SetValue;
  * Interface for {@link DeviceRegistry} operations that a {@link DeviceBehavior} can use. The
  * {@link DeviceRegistry} calls the behavior under its lock, so these operations run under the lock
  * too, and the behavior does not see the lock.
- * 
- * @author Bartosz Firyn (sarxos)
  */
 interface DeviceContext {
 

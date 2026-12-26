@@ -7,8 +7,6 @@ import java.time.Instant;
  * One parameter of a reducer method, as the extension found it at build time. The arguments are
  * plain data. The reducer evaluator decides with one {@code switch} where the value of each one
  * comes from.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public sealed interface ReducerArgument {
 

@@ -16,7 +16,6 @@ import com.github.sarxos.ha.api.EntityAddress;
  * @param raw the rejected value in wire format
  * @param source transport identifier, for example {@code mqtt}
  * @param reason why the command was rejected
- * @author Bartosz Firyn (sarxos)
  */
 public record CommandRejectedEvent(
 	EntityAddress address,

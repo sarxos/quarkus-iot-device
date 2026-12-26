@@ -27,8 +27,6 @@ import jakarta.inject.Inject;
 /**
  * The whole pump: the reducer, the time, the commands and the motor. The level is held at chosen
  * values, so the simulated tank does not interfere.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @QuarkusTest
 class TankPumpTest {

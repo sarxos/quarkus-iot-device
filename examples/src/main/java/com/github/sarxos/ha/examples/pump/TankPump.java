@@ -42,7 +42,6 @@ import jakarta.validation.constraints.AssertTrue;
  * <p>
  * The motor is an effect. It follows the {@code pump} entity in {@link PumpDriver}.
  *
- * @author Bartosz Firyn (sarxos)
  * @see Pump
  * @see PumpDriver
  */

@@ -20,7 +20,6 @@ import jakarta.validation.constraints.AssertTrue;
  * and a constraint on the device refuses to open it again while the leak lasts. It does not
  * matter who asks - Home Assistant, the web UI or an automation.
  *
- * @author Bartosz Firyn (sarxos)
  * @see LeakController
  */
 @HaDevice(

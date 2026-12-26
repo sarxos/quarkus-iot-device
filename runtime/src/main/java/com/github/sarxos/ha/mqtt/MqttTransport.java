@@ -56,8 +56,6 @@ import tools.jackson.databind.ObjectMapper;
  * Entities that are no longer in the code are removed from Home Assistant, see
  * {@link OrphanDetector}. Rejected commands are shown in Home Assistant, see
  * {@link RejectedCommands}. Messages go out through {@link MqttPublisher}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class MqttTransport {

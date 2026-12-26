@@ -23,8 +23,6 @@ import org.jboss.jandex.FieldInfo;
  * The transformation runs with the default priority, before the one of Quarkus that adds
  * {@code @Inject}. Only ArC does not see the annotations. The extension reads entity fields from
  * the combined index, which keeps them.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class SamplingEntityTransformation {
 

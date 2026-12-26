@@ -17,8 +17,6 @@ import jakarta.validation.constraints.Pattern;
 
 /**
  * Configuration of the framework, prefix {@code ha}. Validated at start.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @ConfigMapping(prefix = "ha")
 public interface HaConfig {

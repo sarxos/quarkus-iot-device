@@ -27,8 +27,6 @@ import jakarta.inject.Singleton;
  * <p>
  * There is one producer method per entity annotation, because each annotation is a separate
  * qualifier. All of them do the same work.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class EntityProducer {

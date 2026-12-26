@@ -14,8 +14,6 @@ import io.quarkus.builder.item.MultiBuildItem;
  * attributes of the annotation. The rules use it to read any reducer. The build produces it only
  * for the valid ones, so only these get an invoker and the reflection of their states. The
  * validation steps report the invalid reducers.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class ReducerBuildItem extends MultiBuildItem {
 

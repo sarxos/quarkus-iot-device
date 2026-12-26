@@ -39,8 +39,6 @@ import com.github.sarxos.ha.api.Source;
  *
  * The {@code invokedynamic} instruction gives the sampler type with the generic types filled in,
  * for example {@code (MoistureProbe)Boolean}. Its parameter is the type of the source bean.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class SamplingEntityScanner {
 

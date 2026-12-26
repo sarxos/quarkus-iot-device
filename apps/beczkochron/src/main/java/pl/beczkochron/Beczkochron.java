@@ -21,8 +21,6 @@ import jakarta.validation.constraints.AssertTrue;
 /**
  * Barrel liquid level monitor and pump controller. The {@link Diagnostics} mixin adds the
  * {@code uptime} and {@code free_memory} sensors.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @HaDevice(
 	id = "beczkochron_01",

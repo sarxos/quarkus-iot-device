@@ -17,8 +17,6 @@ import org.jboss.jandex.Type;
  * A type does not fit the entity. It is a field with a value type that its kind cannot hold, for
  * example {@code State<Boolean>} with {@code @Numeric}. Or it is an observer of a change, or a
  * parameter of a reducer, with a value type the entity never has.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class EntityTypeMismatchException extends ModelException {

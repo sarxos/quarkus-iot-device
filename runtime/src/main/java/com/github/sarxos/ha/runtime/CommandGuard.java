@@ -13,8 +13,6 @@ import java.util.Map;
  * <p>
  * The registry does not know who guards the commands. The reducers do it (a trial of the
  * command), see {@link ReducerEvaluator}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 interface CommandGuard {
 

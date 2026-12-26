@@ -19,8 +19,6 @@ import jakarta.interceptor.InterceptorBinding;
  * {@code entities} arrays have the same length: the method at index {@code i} is the sensor with
  * the entity id at index {@code i}. All members are {@link Nonbinding}, so one interceptor serves
  * all devices.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @InterceptorBinding
 @Retention(RUNTIME)

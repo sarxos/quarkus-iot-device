@@ -18,8 +18,6 @@ import jakarta.inject.Singleton;
 
 /**
  * Creates the {@link SamplingEntities} synthetic bean, with class and field names as parameters.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class SamplingEntitiesBean {
 

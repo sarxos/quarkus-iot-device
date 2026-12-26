@@ -28,8 +28,6 @@ import io.quarkus.test.QuarkusExtensionTest;
 /**
  * Wrong reducers and wrong {@code @When} stop the build, each with its own message. Each device
  * has one kind of problem, so one build shows all messages.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class ReducerErrorsTest {
 

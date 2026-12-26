@@ -6,7 +6,6 @@ package com.github.sarxos.ha.runtime;
  *
  * @param next the behavior for the next message, the same one when the phase does not change
  * @param result the result for the sender
- * @author Bartosz Firyn (sarxos)
  */
 record Transition(
 	DeviceBehavior next,

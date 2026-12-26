@@ -10,8 +10,6 @@ import org.apache.commons.text.StringSubstitutor;
  * found at build time. A named placeholder such as {@code ${entity}} says which value goes where,
  * so a message with many values stays readable, and a change in the order of the values cannot put
  * a value in the wrong place.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class MessageUtils {
 

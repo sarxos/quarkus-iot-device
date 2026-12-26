@@ -23,8 +23,6 @@ import java.util.regex.Pattern;
  * dot or a name in a private suffix, for example {@code barrel.local}, so these names are safe.
  * Other names must be in the configuration. With a login the rule is not needed, because the
  * browser does not send the credentials of the application to a foreign name.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class HostRule {
 

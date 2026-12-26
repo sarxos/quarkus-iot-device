@@ -7,7 +7,6 @@ import java.time.Instant;
 /**
  * Everything {@link PumpLogic} needs to decide, captured at one instant.
  *
- * @author Bartosz Firyn (sarxos)
  * @param level current liquid level
  * @param upper level above which the pump starts
  * @param lower level below which the pump stops

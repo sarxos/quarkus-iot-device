@@ -53,8 +53,6 @@ import jakarta.inject.Singleton;
  * session holds only one subscription state handler. If the application has its own customizer
  * that sets this handler too, the customizer that runs last wins, and the handler of the other one
  * is never called.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 class StatusSubscriptionWatcher implements MqttClientSessionCustomizer {

@@ -8,6 +8,5 @@ package com.github.sarxos.ha.runtime;
  * from {@link BrokerConnection#isConnected()}.
  *
  * @param isConnected true when the application connected, false when it lost the connection
- * @author Bartosz Firyn (sarxos)
  */
 public record BrokerConnectionChangedEvent(boolean isConnected) {}

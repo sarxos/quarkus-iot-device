@@ -14,8 +14,6 @@ import com.github.sarxos.ha.runtime.Names;
 
 /**
  * Finds device classes in the index.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class DeviceClassScanner {
 

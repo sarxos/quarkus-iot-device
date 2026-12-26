@@ -2,8 +2,6 @@ package com.github.sarxos.ha.runtime;
 
 /**
  * Outcome of a command sent by a transport to {@link DeviceRegistry}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public sealed interface CommandResult {
 

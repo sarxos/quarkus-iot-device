@@ -20,7 +20,6 @@ import com.github.sarxos.ha.api.TimeService;
  * Each {@link #get()} is recorded by {@link ReadTracker}, so a computed sensor knows what it reads.
  * Internal reads use {@link #effective()} and record nothing.
  *
- * @author Bartosz Firyn (sarxos)
  * @param <T> type of the entity value
  */
 public final class EntityState<T> implements State<T> {

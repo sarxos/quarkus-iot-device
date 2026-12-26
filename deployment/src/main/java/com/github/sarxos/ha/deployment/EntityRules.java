@@ -45,8 +45,6 @@ import com.github.sarxos.ha.runtime.Names;
  * Checks declarations of entities - value types, ranges of numbers, units of sensors, entity
  * methods and their policies, and identifiers that are unique within a device and fit into Home
  * Assistant.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class EntityRules {
 

@@ -13,7 +13,6 @@ import com.github.sarxos.ha.api.EntityAddress;
  * @param address address of the entity, always with its device
  * @param source transport identifier, for example {@code mqtt}
  * @param result final result, accepted or rejected
- * @author Bartosz Firyn (sarxos)
  */
 public record QueuedCommandCompletedEvent(
 	EntityAddress address,

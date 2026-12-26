@@ -21,8 +21,6 @@ import io.smallrye.config.WithDefault;
  * The phase is build time with a value fixed at runtime, for the same reason as in
  * {@link PanelConfig}. The runtime settings have their own prefix {@code ha.access}, because
  * Quarkus refuses a runtime key under a prefix that a build time root owns.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @ConfigRoot(phase = ConfigPhase.BUILD_AND_RUN_TIME_FIXED)
 @ConfigMapping(prefix = "ha.ws")

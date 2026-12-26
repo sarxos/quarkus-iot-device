@@ -24,8 +24,6 @@ import jakarta.inject.Singleton;
  * from the broker at start, or this class itself. Observing the change is therefore the single
  * place where the hardware is moved, and the relay can never disagree with what Home Assistant
  * shows.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class LampController {

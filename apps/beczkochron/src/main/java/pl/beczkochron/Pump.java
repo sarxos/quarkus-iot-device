@@ -5,8 +5,6 @@ import java.time.Instant;
 
 /**
  * State of the pump as seen by {@link PumpLogic}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public sealed interface Pump permits Pump.Off, Pump.On, Pump.Tripped {
 

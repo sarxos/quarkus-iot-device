@@ -18,8 +18,6 @@ import java.util.List;
  * <p>
  * The structure of the card is small and fixed, so the YAML is written directly, without a YAML
  * library. Free text, the device name, is written as a quoted string.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class LovelaceCard {
 

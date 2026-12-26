@@ -13,8 +13,6 @@ import javax.lang.model.element.TypeElement;
 
 /**
  * Names of elements in the source model of javac - packages, types and annotations.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class ElementNames {
 

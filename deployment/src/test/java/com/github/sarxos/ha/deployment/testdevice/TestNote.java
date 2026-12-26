@@ -7,8 +7,6 @@ import com.github.sarxos.ha.api.State;
 
 /**
  * A device with a text of any length. For tests that need big messages.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @HaDevice(
 	id = TestNote.ID,

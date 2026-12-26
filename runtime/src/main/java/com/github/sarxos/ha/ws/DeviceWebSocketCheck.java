@@ -27,8 +27,6 @@ import jakarta.inject.Singleton;
  * <p>
  * The build removes this check together with the endpoint, when the application does not need the
  * endpoint. It also stops a production build that needs a login but has no login extension.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class DeviceWebSocketCheck implements HttpUpgradeCheck {

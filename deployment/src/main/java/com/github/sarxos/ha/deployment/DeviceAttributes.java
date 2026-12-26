@@ -9,8 +9,6 @@ import com.github.sarxos.ha.api.HaDevice;
 /**
  * Typed attributes of a {@link HaDevice} annotation, with the defaults declared in the annotation
  * applied.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class DeviceAttributes {
 

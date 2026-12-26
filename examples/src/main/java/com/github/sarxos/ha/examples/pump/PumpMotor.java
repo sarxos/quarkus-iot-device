@@ -3,7 +3,6 @@ package com.github.sarxos.ha.examples.pump;
 /**
  * Hardware that moves the water, for example the motor of the pump on a relay.
  *
- * @author Bartosz Firyn (sarxos)
  * @see PumpMotorSim
  */
 public interface PumpMotor {

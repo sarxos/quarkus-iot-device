@@ -8,7 +8,6 @@ import java.time.Duration;
  * type can be one of {@link Double}, {@link Integer}, {@link Long}, {@link Boolean} or
  * {@link String}.
  *
- * @author Bartosz Firyn (sarxos)
  * @param <T> value type
  */
 public interface State<T> {

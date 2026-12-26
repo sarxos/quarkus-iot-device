@@ -17,8 +17,6 @@ import jakarta.inject.Singleton;
 
 /**
  * Creates {@link DeviceProbe} instances for the device given as the type argument.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class DeviceProbeProducer {

@@ -16,7 +16,6 @@ import org.jboss.jandex.IndexView;
  *
  * @param classes the device class and all its superclasses, the device class first
  * @param interfaces all interfaces the classes implement, also through other interfaces
- * @author Bartosz Firyn (sarxos)
  */
 record DeviceHierarchy(List<ClassInfo> classes, List<ClassInfo> interfaces) {
 

@@ -18,8 +18,6 @@ import jakarta.inject.Singleton;
 
 /**
  * Fires {@link Tick} events. The only scheduled job of the framework.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class Ticker {

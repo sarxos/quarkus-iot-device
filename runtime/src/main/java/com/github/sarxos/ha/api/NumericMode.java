@@ -2,8 +2,6 @@ package com.github.sarxos.ha.api;
 
 /**
  * Home Assistant {@code mode} of a number entity, which decides how the value is edited.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public enum NumericMode {
 

@@ -15,8 +15,6 @@ import com.github.sarxos.ha.api.Entity;
 
 /**
  * Finds observers of the changes of single entities.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class ObserverScanner {
 

@@ -34,8 +34,6 @@ import com.github.sarxos.ha.runtime.DeviceMessage.SetValue;
  * Values that come before the start wait, and go to the devices at the start. When ticks are
  * disabled, no tick can end the restore window, so the restore is skipped, and all devices start
  * {@link Running} with their initial values.
- *
- * @author Bartosz Firyn (sarxos)
  */
 sealed interface DeviceBehavior permits Running, Restoring {
 

@@ -13,8 +13,6 @@ import org.jboss.jandex.FieldInfo;
  * A wrong {@code @When}: on a field that is not an entity, on an entity the reducer cannot set,
  * in a device without a reducer, with a class that is not a state of the reducer, or on a switch
  * whose state a command cannot ask for.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class InvalidWhenException extends ModelException {

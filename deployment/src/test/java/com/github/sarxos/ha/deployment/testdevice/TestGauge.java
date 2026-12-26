@@ -10,8 +10,6 @@ import jakarta.validation.constraints.AssertTrue;
 /**
  * A gauge whose validation method throws for one value, like a rule with a bug. For the tests of
  * a validation that fails with an exception.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @HaDevice(
 	id = TestGauge.ID,

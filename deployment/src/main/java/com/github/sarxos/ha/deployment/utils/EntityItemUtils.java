@@ -12,8 +12,6 @@ import com.github.sarxos.ha.runtime.EntityKind;
 
 /**
  * Predicates on entity build items, meant to be used as method references in streams.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class EntityItemUtils {
 

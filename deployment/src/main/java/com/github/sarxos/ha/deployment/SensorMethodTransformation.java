@@ -24,8 +24,6 @@ import com.github.sarxos.ha.runtime.SensorMethodInterceptor;
  * methods of interfaces, and a sensor method of a mixin is such a method. A class-level binding
  * reaches them, and also the overrides of sensor methods in the device class. Private and static
  * methods are never intercepted, and {@link EntityRules} reports private sensor methods.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class SensorMethodTransformation {
 

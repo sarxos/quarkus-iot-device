@@ -8,8 +8,6 @@ import io.quarkus.builder.item.MultiBuildItem;
 /**
  * A sensor method that the framework can call - a {@code @Sensor} or {@code @BinarySensor} method
  * with {@code @Sampling} and a valid period, without parameters and not private. It is the input of the ArC Invoker API.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class SamplingSensorBuildItem extends MultiBuildItem {
 

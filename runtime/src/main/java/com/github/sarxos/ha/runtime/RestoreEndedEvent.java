@@ -10,6 +10,5 @@ import java.time.Instant;
  * Fired synchronously under the registry lock. Observers must not wait for IO.
  *
  * @param at time when the restore window ended
- * @author Bartosz Firyn (sarxos)
  */
 public record RestoreEndedEvent(Instant at) {}

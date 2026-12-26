@@ -9,8 +9,6 @@ import jakarta.inject.Singleton;
 /**
  * Motor that only remembers and logs whether it runs. It is a reserve bean, so a real
  * {@link PumpMotor} bean replaces it.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 @Reserve

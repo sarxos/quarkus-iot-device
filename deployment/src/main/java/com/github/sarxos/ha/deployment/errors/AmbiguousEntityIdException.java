@@ -17,8 +17,6 @@ import com.github.sarxos.ha.api.EntityAddress;
  * underscores, so device {@code tank} with entity {@code level_max} and device {@code tank_level}
  * with entity {@code max} both give {@code tank_level_max}. Home Assistant then keeps only one of
  * them, or gives the other one a changed identifier.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class AmbiguousEntityIdException extends ModelException {

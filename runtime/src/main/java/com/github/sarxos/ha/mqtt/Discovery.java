@@ -13,8 +13,6 @@ import com.github.sarxos.ha.runtime.EntityDescriptor;
 
 /**
  * Builds Home Assistant MQTT discovery payloads from entity descriptors.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class Discovery {
 

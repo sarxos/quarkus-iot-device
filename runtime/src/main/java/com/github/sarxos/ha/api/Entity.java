@@ -22,8 +22,6 @@ import jakarta.inject.Qualifier;
  * </pre>
  *
  * An observer without this qualifier receives changes of all entities.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Qualifier
 @Documented

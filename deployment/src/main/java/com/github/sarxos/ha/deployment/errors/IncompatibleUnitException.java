@@ -13,8 +13,6 @@ import com.github.sarxos.ha.api.SensorDeviceClass;
 /**
  * A sensor declares a unit that Home Assistant does not accept for its device class, for example
  * {@code deviceClass = VOLUME} with {@code unit = "cm"}. Home Assistant would refuse the sensor.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class IncompatibleUnitException extends ModelException {

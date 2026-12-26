@@ -12,8 +12,6 @@ import org.jboss.jandex.AnnotationTarget;
 /**
  * Two fields of one device map to the same entity identifier, for example {@code liquidLevel} and
  * {@code liquid_level}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class DuplicateEntityException extends ModelException {

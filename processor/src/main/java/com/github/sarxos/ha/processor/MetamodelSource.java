@@ -20,8 +20,6 @@ import org.apache.commons.text.StringSubstitutor;
  *     }
  * }
  * </pre>
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class MetamodelSource {
 

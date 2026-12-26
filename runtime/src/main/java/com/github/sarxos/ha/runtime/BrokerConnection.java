@@ -14,8 +14,6 @@ import jakarta.inject.Singleton;
  * <p>
  * It says nothing about Home Assistant. The broker can work without Home Assistant, and then the
  * application is still connected.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class BrokerConnection {

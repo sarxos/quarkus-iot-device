@@ -44,8 +44,6 @@ import jakarta.inject.Singleton;
  * Validation steps take {@link ValidationPhaseBuildItem} only to run in the validation phase of
  * ArC. Every problem becomes its own {@link ValidationErrorBuildItem}, so one build reports all
  * problems of the model at once.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class HaProcessor {
 

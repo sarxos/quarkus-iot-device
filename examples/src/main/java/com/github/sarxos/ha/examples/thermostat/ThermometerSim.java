@@ -10,8 +10,6 @@ import jakarta.inject.Singleton;
  * Simulated room. It cools down to the outside temperature and warms up while the heater runs.
  * Values change per read, that is per sampling tick. It is a reserve bean, so a real
  * {@link Thermometer} bean replaces it.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 @Reserve

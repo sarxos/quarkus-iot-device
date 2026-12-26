@@ -20,8 +20,6 @@ import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Success;
  * {@code if} depends only on the branch that ran the last time.
  * <p>
  * WARNING! NOT THREAD-SAFE! Must be used under {@link DeviceRegistry} lock!
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class DependencyGraph {
 

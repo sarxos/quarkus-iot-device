@@ -3,7 +3,6 @@ package com.github.sarxos.ha.examples.leak;
 /**
  * Hardware that detects water on the floor, for example two electrodes on a GPIO input.
  *
- * @author Bartosz Firyn (sarxos)
  * @see MoistureProbeSim
  */
 public interface MoistureProbe {

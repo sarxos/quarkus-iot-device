@@ -20,8 +20,6 @@ import jakarta.enterprise.inject.spi.DefinitionException;
 /**
  * Error in the device model found at build time. Each kind of error has its own subclass, so tests
  * and tools can tell them apart, and its message names the class and the member to fix.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public abstract class ModelException extends DefinitionException {

@@ -12,8 +12,6 @@ import java.util.regex.Pattern;
  * extension makes, so {@link #id(String)} is a copy of {@code Names.snake} from the runtime module.
  * The processor does not depend on the runtime module, because the application loads the processor
  * with all its dependencies into javac. A test checks that both conversions give the same result.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class EntityNames {
 

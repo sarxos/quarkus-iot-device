@@ -17,8 +17,6 @@ import org.jboss.jandex.MethodParameterInfo;
  * A reducer method with a wrong shape: a second reducer of the same device, a wrong modifier, a
  * blank name, a state type that is not sealed, a wrong initial state, a parameter the framework
  * cannot fill, or a parameter that reads an output of the reducer.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class InvalidReducerException extends ModelException {

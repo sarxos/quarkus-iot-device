@@ -22,8 +22,6 @@ import jakarta.inject.Singleton;
  * Declares the {@link DeviceMethods} synthetic bean. For every device method the framework calls
  * (sampling sensors, computed sensors, reducers) it creates an invoker with
  * {@link DeviceMethodInvokers}, so the runtime calls the method without reflection.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class DeviceMethodsBean {
 

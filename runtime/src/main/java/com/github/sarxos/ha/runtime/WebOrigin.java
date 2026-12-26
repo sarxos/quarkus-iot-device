@@ -17,7 +17,6 @@ import jakarta.validation.Payload;
  * {@code https://ha.example.com} or {@code http://192.168.1.50:8080}. A user, a path, a query and
  * a fragment are not allowed. A null value is valid.
  *
- * @author Bartosz Firyn (sarxos)
  * @see WebOriginValidator
  */
 @Documented

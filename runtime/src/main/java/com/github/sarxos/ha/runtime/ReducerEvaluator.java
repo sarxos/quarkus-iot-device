@@ -59,8 +59,6 @@ import jakarta.inject.Singleton;
  * The dependencies of a reducer are static. They come from the signature, which the extension
  * checked at build time, and not from what the method reads. A read of another entity in the body
  * of the method is a bug, and this bean warns about it once for each entity.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class ReducerEvaluator {

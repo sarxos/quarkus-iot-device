@@ -16,8 +16,6 @@ import jakarta.inject.Singleton;
  * offer the last will topic and message, so they are set here. Host, port and credentials still
  * come from {@code mp.messaging.connector.smallrye-mqtt.*}. A fixed client identifier makes all
  * channels share one connection.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class MqttClientOptionsProducer {

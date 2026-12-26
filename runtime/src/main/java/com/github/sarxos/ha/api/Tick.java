@@ -10,7 +10,6 @@ import io.quarkus.scheduler.Scheduled;
  * Passage of time event. Domain code observes ticks instead of declaring its own {@link Scheduled}
  * methods, so tests can drive time deterministically.
  *
- * @author Bartosz Firyn (sarxos)
  * @param at time of the tick, from {@link TimeService}
  * @param sequence tick number, starting at 1
  * @param period time between ticks

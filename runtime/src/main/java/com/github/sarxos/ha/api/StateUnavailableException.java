@@ -8,8 +8,6 @@ package com.github.sarxos.ha.api;
  * <p>
  * A computed sensor that calls such a method fails, keeps its old value, and is computed again
  * when the called sensor gets a value.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class StateUnavailableException extends IllegalStateException {

@@ -21,7 +21,6 @@ import static com.github.sarxos.ha.api.StateClass.TOTAL_INCREASING;
  * becomes {@code free_memory}. The annotation on the field gives the entity kind and how Home
  * Assistant displays it.
  *
- * @author Bartosz Firyn (sarxos)
  * @see SystemInfo
  */
 @HaDevice(

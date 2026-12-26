@@ -10,7 +10,6 @@ import jakarta.enterprise.event.ObservesAsync;
  * Change of an entity value. Fired synchronously first (domain rules, {@link Observes}) and then
  * asynchronously (transports, {@link ObservesAsync}), qualified with {@link Entity}.
  *
- * @author Bartosz Firyn (sarxos)
  * @param <T> type of the entity value
  * @param device device identifier
  * @param entity entity identifier

@@ -9,8 +9,6 @@ import com.github.sarxos.ha.deployment.utils.EntityItemUtils;
  * Finds computed sensors - sensor methods with {@code @Computing}. It runs before the validation
  * steps, so it skips invalid methods silently. The validation steps report them and stop the
  * build.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class ComputedSensorScanner {
 

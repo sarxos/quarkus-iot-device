@@ -25,8 +25,6 @@ import jakarta.inject.Inject;
  * {@code ha.computed.slow-threshold}, the framework warns about it, each time. A fast method
  * gives no warning. The time comes from the {@link TestTimeService}, so the slow method only moves
  * the time and does not really wait.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class ComputedSensorSlowTest {
 

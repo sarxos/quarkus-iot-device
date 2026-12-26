@@ -14,8 +14,6 @@ import com.github.sarxos.ha.api.Entity;
 /**
  * An observer or a reducer parameter selects, with {@link Entity}, an entity that does not exist.
  * Such an observer is never called, and such a reducer never runs, usually because of a typo.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class UnknownEntityException extends ModelException {

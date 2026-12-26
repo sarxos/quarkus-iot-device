@@ -10,8 +10,6 @@ import 'qui-themed-code-block';
  * copies the YAML and pastes it into the card editor of a dashboard. The server makes the cards
  * from the model, so a card has every entity of its device. After a live reload the page loads the
  * cards again, because the model can be different.
- *
- * @author Bartosz Firyn (sarxos)
  */
 export class QwcHaLovelace extends QwcHotReloadElement {
 

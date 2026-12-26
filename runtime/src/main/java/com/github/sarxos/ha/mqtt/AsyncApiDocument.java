@@ -32,8 +32,6 @@ import tools.jackson.databind.ObjectMapper;
  * <p>
  * The document does not tell where the broker is or how to log in. This belongs to the
  * configuration of the application.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class AsyncApiDocument {

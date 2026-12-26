@@ -9,7 +9,6 @@ package com.github.sarxos.ha.deployment.callgraph;
  * @param method the method
  * @param source name of the source file, for example {@code Tank.java}, or null when unknown
  * @param line line number in the source, or -1 when unknown
- * @author Bartosz Firyn (sarxos)
  */
 public record CallFrame(MethodRef method, String source, int line) {
 

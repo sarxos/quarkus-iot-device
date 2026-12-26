@@ -28,8 +28,6 @@ import jakarta.inject.Qualifier;
  * is a computed sensor. Its value comes from other entities of the device, for example a volume
  * calculated from a level. A call of a sensor method from any other place returns the last value
  * of the entity.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Qualifier
 @Documented

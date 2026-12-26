@@ -14,7 +14,6 @@ import jakarta.enterprise.invoke.Invoker;
  * also the address of its descriptor in {@link DeviceModel}, which tells what kind of method it
  * is. The extension creates this bean at build time, because ArC creates invokers only then.
  *
- * @author Bartosz Firyn (sarxos)
  * @param methods the methods, in the order the extension found them
  */
 public record DeviceMethods(List<DeviceMethod> methods) {

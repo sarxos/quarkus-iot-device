@@ -20,8 +20,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * DTO sent over WebSocket or REST should have {@link JsonProperty} on all its components (shame on
  * the author if it doesn't), so all of them are found this way. MQTT discovery payloads are maps
  * and lists, which Jackson handles without reflection.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class ReflectiveClassScanner {
 

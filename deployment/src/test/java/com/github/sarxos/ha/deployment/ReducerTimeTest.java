@@ -28,8 +28,6 @@ import jakarta.inject.Inject;
 /**
  * A reducer that takes the time. It gets the time of the step from the time service, and runs on
  * each tick, so time alone can change its state. A reducer without time does not run on a tick.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class ReducerTimeTest {
 

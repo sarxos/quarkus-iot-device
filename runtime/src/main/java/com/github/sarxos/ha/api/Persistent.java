@@ -41,7 +41,6 @@ import java.lang.annotation.Target;
  * <li>on a field that is not an entity.</li>
  * </ul>
  *
- * @author Bartosz Firyn (sarxos)
  * @see Transient
  */
 @Documented

@@ -17,8 +17,6 @@ import com.github.sarxos.ha.examples.pump.Pump.Tripped;
  * The logic of the pump alone, without Quarkus. The pump starts at 80 cm, stops at 20 cm, and
  * runs at most 10 minutes. A running pump started at the same moment, and the step comes the
  * given number of minutes later.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class PumpTest {
 

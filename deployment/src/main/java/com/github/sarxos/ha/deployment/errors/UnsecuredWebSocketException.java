@@ -7,8 +7,6 @@ import jakarta.enterprise.inject.spi.DefinitionException;
  * A production build has the WebSocket endpoint {@code /ws/device}, which controls devices, but
  * no way to log in. The endpoint needs a login by default, so the application would refuse every
  * browser. The build stops instead, and the message says how to fix it.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public class UnsecuredWebSocketException extends DefinitionException {

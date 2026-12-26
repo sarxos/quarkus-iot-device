@@ -9,8 +9,6 @@ import com.github.sarxos.ha.deployment.utils.EntityItemUtils;
  * Finds sampling sensors - sensor methods with {@code @Sampling} that the framework can call. It
  * runs before the validation steps, so it skips invalid methods silently. The validation steps
  * report them and stop the build.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class SamplingSensorScanner {
 

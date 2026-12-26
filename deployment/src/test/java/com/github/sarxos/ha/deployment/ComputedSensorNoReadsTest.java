@@ -23,8 +23,6 @@ import jakarta.inject.Inject;
 /**
  * A computed sensor that reads no entity never changes, so the framework warns about it once. A
  * sensor that reads an entity, or a sensor that fails, gets no such warning.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class ComputedSensorNoReadsTest {
 

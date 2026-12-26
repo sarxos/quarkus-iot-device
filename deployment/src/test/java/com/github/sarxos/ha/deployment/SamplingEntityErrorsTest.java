@@ -30,8 +30,6 @@ import jakarta.inject.Singleton;
 
 /**
  * Wrong sampling entities stop the build, each with its own message.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class SamplingEntityErrorsTest {
 

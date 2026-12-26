@@ -8,8 +8,6 @@ package com.github.sarxos.ha.examples.thermostat;
  * The type is sealed, so the {@code switch} in {@link #next(double, double, double)} must handle
  * each state. A new state, for example a frost protection, does not compile until the switch
  * handles it.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public sealed interface Heater {
 

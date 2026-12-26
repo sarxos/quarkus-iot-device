@@ -52,8 +52,6 @@ import com.github.sarxos.ha.deployment.utils.TypeUtils;
  * is valid and unique. These rules check the rest, each device on its own. Only a device without
  * any problem gets its reducer registered, see {@link #valid(IndexView, List)}, so the other build
  * steps never see a broken reducer.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class ReducerRules {
 

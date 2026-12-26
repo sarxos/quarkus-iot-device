@@ -13,8 +13,6 @@ import jakarta.inject.Singleton;
  * Gives the read-only view of all devices and their entities, with current values. Projections
  * (the WebSocket snapshot, the Lovelace card, the AsyncAPI document and the JSON-RPC methods of dev
  * mode) read the model here, so none of them maps the registry on its own.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class ModelView {

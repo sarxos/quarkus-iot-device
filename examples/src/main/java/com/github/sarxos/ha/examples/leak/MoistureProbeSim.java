@@ -10,8 +10,6 @@ import jakarta.inject.Singleton;
  * To see the guard react without hardware, enable {@code ha.overrides.enabled} and send
  * {@code ON} to the {@code home/leak_guard/leak/set} topic, which holds the sensor wet until an
  * empty command releases it.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 @Reserve

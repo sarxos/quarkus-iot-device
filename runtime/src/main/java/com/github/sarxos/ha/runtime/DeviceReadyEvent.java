@@ -12,7 +12,6 @@ import java.util.List;
  *
  * @param deviceId device identifier
  * @param entities all entities of the device
- * @author Bartosz Firyn (sarxos)
  */
 public record DeviceReadyEvent(
 	String deviceId,

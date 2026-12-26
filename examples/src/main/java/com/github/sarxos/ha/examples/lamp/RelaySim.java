@@ -12,8 +12,6 @@ import jakarta.inject.Singleton;
  * It is a reserve bean. CDI uses it only when no other {@link Relay} exists. Add a GPIO relay bean
  * to the application and it replaces this one without any other change. A reserve bean needs a
  * {@link Priority}, otherwise it is not registered at all.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 @Reserve

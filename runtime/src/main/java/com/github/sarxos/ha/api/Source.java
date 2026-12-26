@@ -32,7 +32,6 @@ import java.util.function.Function;
  * The build reads the type {@code B} from the bytecode of the device constructor. It fails when no
  * bean has this type, or when {@code T} is not the value type of the entity.
  *
- * @author Bartosz Firyn (sarxos)
  * @param <B> type of the bean that gives the values, for example a hardware probe
  * @param <T> value type of the entity
  */

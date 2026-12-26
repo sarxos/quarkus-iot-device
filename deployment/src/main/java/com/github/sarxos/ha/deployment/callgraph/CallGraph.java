@@ -29,8 +29,6 @@ import com.github.sarxos.ha.deployment.callgraph.ClassBytecode.MethodData;
  * A virtual call goes to the most specific override for the device, because the device bean is
  * the object the framework calls. For example, a default method of a mixin that calls
  * {@code level()} calls the {@code level()} of the device class.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class CallGraph {
 

@@ -22,8 +22,6 @@ import com.github.sarxos.ha.runtime.Values;
  * </ul>
  * A command of a number has its range and a state has none ({@link #ofCommand}, {@link #ofState}). The schema only
  * describes. The registry validates every command itself.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class ValueSchema {
 

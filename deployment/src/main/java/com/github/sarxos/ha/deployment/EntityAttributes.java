@@ -11,8 +11,6 @@ import com.github.sarxos.ha.api.StateClass;
 
 /**
  * Typed attributes of an entity annotation, with the defaults declared in the annotation applied.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class EntityAttributes {
 

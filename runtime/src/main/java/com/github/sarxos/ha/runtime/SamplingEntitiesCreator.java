@@ -12,8 +12,6 @@ import io.quarkus.arc.SyntheticCreationalContext;
 /**
  * Creates the {@link SamplingEntities} synthetic bean from its parameters. The extension sets six
  * parameters of the same length. Index {@code i} of each array describes one sampling entity.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public class SamplingEntitiesCreator implements BeanCreator<SamplingEntities> {
 

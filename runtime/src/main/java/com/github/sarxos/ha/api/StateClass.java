@@ -2,8 +2,6 @@ package com.github.sarxos.ha.api;
 
 /**
  * Home Assistant {@code state_class} of a sensor.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public enum StateClass {
 

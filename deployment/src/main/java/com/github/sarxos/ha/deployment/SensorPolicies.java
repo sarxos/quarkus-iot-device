@@ -13,8 +13,6 @@ import org.jboss.jandex.AnnotationTarget;
  * Reads the policy of a read-only entity: {@code @Sampling(every = ...)} or {@code @Computing}.
  * The policy tells when the framework gets the value, while the entity annotation describes the
  * entity for Home Assistant.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class SensorPolicies {
 

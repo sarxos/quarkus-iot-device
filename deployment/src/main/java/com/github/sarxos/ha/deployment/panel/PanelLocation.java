@@ -17,7 +17,6 @@ import io.quarkus.vertx.http.deployment.NonApplicationRootPathBuildItem;
  * Example for {@code quarkus.http.root-path=/app} - the browser opens {@code /app/q/ha/}, the
  * static resource endpoint is {@code /q/ha}, and the WebSocket endpoint is {@code /app/ws/device}.
  *
- * @author Bartosz Firyn (sarxos)
  * @param absolutePath path of the panel from the server root, for example {@code /app/q/ha}
  * @param endpoint path of the panel from the HTTP root path, for example {@code /q/ha}
  * @param wsPath path of the WS endpoint from the server root, for example {@code /app/ws/device}

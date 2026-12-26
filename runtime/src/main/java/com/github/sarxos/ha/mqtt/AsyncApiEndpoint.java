@@ -21,8 +21,6 @@ import jakarta.inject.Singleton;
  * host name, like the WebSocket endpoint does ({@link AnonymousAccess}). A browser sends no
  * {@code Origin} header when a page reads its own host, so the check applies to every client, also
  * to a script.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class AsyncApiEndpoint {

@@ -17,8 +17,6 @@ import org.jboss.jandex.AnnotationTransformation.TransformationContext;
  * <p>
  * Only ArC does not see the annotations. The extension reads entity methods from the combined
  * index, which keeps them.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class EntityMethodTransformation {
 

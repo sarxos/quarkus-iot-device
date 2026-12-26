@@ -42,8 +42,6 @@ import com.github.sarxos.ha.projection.EntityView;
  * Every message is a DTO. JSON names are the contract with the client, so
  * renaming a component in Java does not change the protocol. The extension finds these classes in
  * the index by their Jackson annotations and registers them for reflection in a native image.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class Messages {
 

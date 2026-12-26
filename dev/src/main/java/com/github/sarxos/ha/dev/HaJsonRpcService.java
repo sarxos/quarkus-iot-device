@@ -31,8 +31,6 @@ import jakarta.inject.Singleton;
  * <p>
  * A command is like a command from Home Assistant. The registry validates it in the same way, and
  * the change goes to all transports. The extension registers this class only in dev mode.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class HaJsonRpcService {

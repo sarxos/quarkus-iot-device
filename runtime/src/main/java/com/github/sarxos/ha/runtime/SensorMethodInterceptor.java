@@ -18,7 +18,6 @@ import jakarta.interceptor.InvocationContext;
  * The interceptor runs before all other interceptors. A read of the entity therefore skips the
  * interceptors of the author, and the body of the method runs inside them.
  *
- * @author Bartosz Firyn (sarxos)
  * @see SensorMethodCalls
  * @see SensorMethodBinding
  */

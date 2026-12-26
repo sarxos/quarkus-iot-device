@@ -18,8 +18,6 @@ import javax.lang.model.element.TypeElement;
 
 /**
  * Makes the constants of a device metamodel from the entity members of the device.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class EntityConstants {
 

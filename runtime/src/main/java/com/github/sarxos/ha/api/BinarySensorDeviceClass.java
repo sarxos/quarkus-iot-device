@@ -3,8 +3,6 @@ package com.github.sarxos.ha.api;
 /**
  * Subset of Home Assistant binary sensor device classes. The device class decides the icon and the
  * words Home Assistant uses for the ON and OFF states.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public enum BinarySensorDeviceClass {
 

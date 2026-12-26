@@ -30,8 +30,6 @@ import jakarta.inject.Singleton;
  * source bean and sets the result on the state.
  * <p>
  * The build does not inject these fields, so the device constructor leaves the source in them.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class EntitySampler {

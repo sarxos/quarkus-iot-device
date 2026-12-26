@@ -16,7 +16,6 @@ import com.github.sarxos.ha.api.Transient;
  * input box and sends a number. The framework parses and checks every command before it changes
  * the field, so {@link LampController} only ever sees valid values.
  *
- * @author Bartosz Firyn (sarxos)
  * @see LampController
  */
 @HaDevice(

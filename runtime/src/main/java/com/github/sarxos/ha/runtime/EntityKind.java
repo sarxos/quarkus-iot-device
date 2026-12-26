@@ -14,8 +14,6 @@ import com.github.sarxos.ha.api.Switch;
 
 /**
  * Kinds of entities, with the Home Assistant component each maps to.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public enum EntityKind {
 

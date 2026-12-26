@@ -22,8 +22,6 @@ import com.github.sarxos.ha.runtime.Reduction;
  * <p>
  * It runs before the validation steps, like {@link EntityDescriptors}, so it must not fail on an
  * invalid reducer. The validation steps report the problem.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class Reductions {
 

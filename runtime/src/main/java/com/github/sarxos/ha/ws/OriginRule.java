@@ -22,8 +22,6 @@ import java.util.Set;
  * A handshake without an {@code Origin} header is allowed, because it does not come from a
  * browser page. A client outside a browser can send any origin, so this rule does not replace a
  * login.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class OriginRule {
 

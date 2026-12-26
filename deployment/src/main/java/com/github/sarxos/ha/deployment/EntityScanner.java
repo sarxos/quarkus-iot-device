@@ -22,8 +22,6 @@ import com.github.sarxos.ha.runtime.Names;
 
 /**
  * Finds the entities of devices - entity fields, and entity methods with mixins.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class EntityScanner {
 

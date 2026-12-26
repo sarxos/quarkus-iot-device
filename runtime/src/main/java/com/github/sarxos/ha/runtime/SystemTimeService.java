@@ -11,8 +11,6 @@ import jakarta.inject.Singleton;
 /**
  * Default {@link TimeService} reading the system clock. The test kit replaces it with a clock moved
  * only by tests.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 @Reserve

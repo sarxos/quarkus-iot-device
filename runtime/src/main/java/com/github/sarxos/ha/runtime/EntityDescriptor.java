@@ -18,7 +18,6 @@ import com.github.sarxos.ha.api.Transient;
  * annotation, so nothing reads annotations at runtime. Attributes that do not apply to the entity
  * kind are {@code null}. Created with {@link #builder()}.
  *
- * @author Bartosz Firyn (sarxos)
  * @param device device the entity belongs to
  * @param id entity identifier, the field name in snake case
  * @param name human readable name visible in Home Assistant

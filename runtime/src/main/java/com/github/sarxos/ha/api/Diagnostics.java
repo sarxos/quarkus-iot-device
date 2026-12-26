@@ -20,8 +20,6 @@ import java.time.Duration;
  *     ...
  * }
  * </pre>
- *
- * @author Bartosz Firyn (sarxos)
  */
 public interface Diagnostics {
 

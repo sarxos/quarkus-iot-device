@@ -31,8 +31,6 @@ import org.objectweb.asm.MethodVisitor;
  * include the method handles of {@code invokedynamic}, so the body of a lambda and a method
  * reference count as calls. Each call has the line number of the source, so messages can point to
  * the code.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class ClassBytecode {
 

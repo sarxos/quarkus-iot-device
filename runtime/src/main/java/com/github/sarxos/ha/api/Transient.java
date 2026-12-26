@@ -46,7 +46,6 @@ import java.lang.annotation.Target;
  * {@code jakarta.persistence.Transient}. When a device class needs both, write the full name of one
  * of them.
  *
- * @author Bartosz Firyn (sarxos)
  * @see Persistent
  */
 @Documented

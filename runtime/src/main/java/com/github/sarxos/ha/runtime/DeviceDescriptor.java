@@ -7,7 +7,6 @@ import com.github.sarxos.ha.api.HaDevice;
  * Static description of a device, taken from the {@link HaDevice} annotation on its bean class. The
  * extension creates it at build time.
  *
- * @author Bartosz Firyn (sarxos)
  * @param id device identifier, part of topics and unique identifiers
  * @param name human readable name visible in Home Assistant
  * @param manufacturer manufacturer visible in Home Assistant, may be empty

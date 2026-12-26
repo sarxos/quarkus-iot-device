@@ -27,8 +27,6 @@ import com.github.sarxos.ha.runtime.EntityDescriptor;
  * This runs before the validation steps, because ArC needs synthetic beans before it validates.
  * So it must not fail on an invalid model. It creates a descriptor anyway, and the validation
  * steps report the problem.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class EntityDescriptors {
 

@@ -10,8 +10,6 @@ import com.github.sarxos.ha.runtime.EntityState;
 
 /**
  * Predicates on entities, meant to be used as method references in streams.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class EntityUtils {
 

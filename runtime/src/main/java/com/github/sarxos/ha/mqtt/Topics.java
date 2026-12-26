@@ -26,8 +26,6 @@ import jakarta.inject.Singleton;
  * &lt;discovery&gt;/&lt;component&gt;/&lt;device&gt;/&lt;entity&gt;/config
  * &lt;discovery&gt;/status                  online / offline of Home Assistant
  * </pre>
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class Topics {

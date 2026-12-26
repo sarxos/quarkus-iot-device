@@ -10,8 +10,6 @@ import org.jboss.jandex.MethodInfo;
 /**
  * A sensor method declares {@code @Sampling} with an invalid {@code every}. Fields with
  * {@code @Sampling} are checked as sampling entities, see {@link SamplingEntityException}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class InvalidSamplingPeriodException extends ModelException {

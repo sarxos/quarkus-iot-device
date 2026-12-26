@@ -25,8 +25,6 @@ import org.apache.commons.lang3.Strings;
  * <p>
  * Thread safe. Configs and the end of the window come on different threads. Collecting and draining
  * are atomic together, so nothing is added after the drain.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class OrphanDetector {
 

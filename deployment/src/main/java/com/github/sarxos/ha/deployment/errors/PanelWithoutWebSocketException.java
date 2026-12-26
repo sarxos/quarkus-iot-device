@@ -7,8 +7,6 @@ import jakarta.enterprise.inject.spi.DefinitionException;
  * The configuration asks for the service panel in production, but disables the WebSocket
  * endpoint {@code /ws/device} that the panel talks over. The panel would show nothing, so the
  * build stops, and the message says which key to change.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public class PanelWithoutWebSocketException extends DefinitionException {

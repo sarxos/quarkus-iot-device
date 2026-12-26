@@ -9,7 +9,6 @@ import javax.lang.model.element.Element;
  * @param element the field or method
  * @param annotation the qualified name of the entity annotation, like {@link ApiNames#SENSOR}
  * @param id the entity identifier, for example {@code liquid_level}
- * @author Bartosz Firyn (sarxos)
  */
 record EntityMember(Element element, String annotation, String id) {
 }

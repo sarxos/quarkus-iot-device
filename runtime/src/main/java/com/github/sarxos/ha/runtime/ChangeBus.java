@@ -30,8 +30,6 @@ import jakarta.inject.Singleton;
  * A failure of a synchronous observer goes back to the caller. A failure of an asynchronous
  * observer cannot go back, because the caller is gone. ArC logs it as an error, with the observer
  * method, so the stage that {@code fireAsync} returns is not used here.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class ChangeBus {

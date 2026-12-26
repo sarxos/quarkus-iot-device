@@ -13,8 +13,6 @@ import org.jboss.jandex.AnnotationTarget;
  * An entity has an identifier with characters that do not fit into MQTT topics and Home Assistant
  * entity identifiers. The identifier comes from the field or method name in snake case, and a Java
  * name can have letters such as {@code ś} or underscores at the start or the end.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class InvalidEntityIdException extends ModelException {

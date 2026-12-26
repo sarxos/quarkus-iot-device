@@ -28,8 +28,6 @@ import jakarta.enterprise.util.TypeLiteral;
  * The type argument lives only in the generic signature of the class, which
  * {@link TypeLiteral} reads to know the event type. The runtime finds the class by its name, see
  * {@link ChangeTypes}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class ChangeLiteralGenerator {
 

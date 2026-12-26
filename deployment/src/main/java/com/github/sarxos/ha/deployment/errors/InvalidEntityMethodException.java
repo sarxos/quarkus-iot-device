@@ -10,8 +10,6 @@ import org.jboss.jandex.MethodInfo;
 /**
  * An entity method that the framework cannot call. Only a sensor can be a method, and the
  * framework calls it without arguments on the device bean.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class InvalidEntityMethodException extends ModelException {

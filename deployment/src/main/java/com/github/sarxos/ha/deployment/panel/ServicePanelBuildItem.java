@@ -6,8 +6,6 @@ import io.quarkus.builder.item.SimpleBuildItem;
 /**
  * The service panel that this build adds to the application. The build has this item only when it
  * serves the panel, so other build steps can link to the panel without knowing when it exists.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class ServicePanelBuildItem extends SimpleBuildItem {
 

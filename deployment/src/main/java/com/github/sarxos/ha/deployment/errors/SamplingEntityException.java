@@ -12,8 +12,6 @@ import org.jboss.jandex.FieldInfo;
 /**
  * A sampling entity, a field with {@code @Sampling} whose initial value is {@code Source.of(...)},
  * is declared wrong, or a field has only one of the two.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class SamplingEntityException extends ModelException {

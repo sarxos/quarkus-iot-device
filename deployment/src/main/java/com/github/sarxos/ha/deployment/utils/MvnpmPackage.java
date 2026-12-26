@@ -13,7 +13,6 @@ import java.util.Properties;
  * build copies single files of it into the application, so the application does not get the whole
  * package.
  *
- * @author Bartosz Firyn (sarxos)
  * @param groupId Maven group, for example {@code org.mvnpm}
  * @param artifactId Maven artifact, for example {@code vue}
  * @param folder folder of the package in the JAR, below {@code _static}, for example {@code vue}

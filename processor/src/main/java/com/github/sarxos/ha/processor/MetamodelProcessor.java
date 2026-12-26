@@ -30,8 +30,6 @@ import javax.lang.model.util.Elements;
  * The processor runs inside javac, so the constants are ready before the code that uses them is
  * compiled. A build step of the extension runs after javac and cannot do it. The processor does
  * not validate the device, the extension does it at build time.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SupportedAnnotationTypes(ApiNames.HA_DEVICE)
 public final class MetamodelProcessor extends AbstractProcessor {

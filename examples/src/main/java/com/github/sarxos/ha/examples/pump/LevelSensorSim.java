@@ -10,8 +10,6 @@ import jakarta.inject.Singleton;
  * Simulated tank. Water flows in slowly all the time, and the pump takes it out quickly while the
  * motor runs. Values change per read, that is per sampling period. It is a reserve bean, so a
  * real {@link LevelSensor} bean replaces it.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 @Reserve

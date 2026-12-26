@@ -12,8 +12,6 @@ import org.jboss.jandex.MethodInfo;
  * The policy of a read-only entity is missing or wrong. The policy tells when the framework gets
  * the value: {@code @Sampling(every = ...)} every period, or {@code @Computing} when the inputs
  * change.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class SensorPolicyException extends ModelException {

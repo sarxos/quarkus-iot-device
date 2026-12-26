@@ -26,8 +26,6 @@ import io.quarkus.runtime.LaunchMode;
  * application has it, and whether it should be secured. The endpoint controls devices, so a
  * production build has it only on request ({@link IsWebSocketEnabled}), and then with a login by
  * default ({@link DeviceWebSocketCheck}).
- *
- * @author Bartosz Firyn (sarxos)
  */
 class WebSocketProcessor {
 

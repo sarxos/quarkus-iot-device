@@ -23,8 +23,6 @@ import io.quarkus.builder.item.MultiBuildItem;
  * <li>a method with an entity annotation, declared in the device class, in a superclass or in an
  * interface the device implements (mixin).</li>
  * </ul>
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class EntityBuildItem extends MultiBuildItem {
 

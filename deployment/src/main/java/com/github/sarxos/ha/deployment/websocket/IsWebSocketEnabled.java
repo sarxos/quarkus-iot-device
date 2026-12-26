@@ -14,8 +14,6 @@ import io.quarkus.runtime.LaunchMode;
  * endpoint, and a production build has it only for the service panel
  * ({@code ha.panel.always-include=true}). Without the endpoint the application talks only over
  * MQTT.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class IsWebSocketEnabled implements BooleanSupplier {
 

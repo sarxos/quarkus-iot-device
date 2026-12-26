@@ -18,8 +18,6 @@ import com.github.sarxos.ha.deployment.errors.UnknownEntityException;
 /**
  * Checks that every observer qualified with {@link Entity} can be called.
  * The entity must exist, and the change type must match its value type.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class ObserverRules {
 

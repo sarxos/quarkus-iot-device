@@ -28,8 +28,6 @@ import io.quarkus.devui.spi.page.PageBuilder;
  * The steps run only in local dev mode. The JSON-RPC service lives in the
  * {@code quarkus-home-assistant-dev} module. Quarkus adds this module to the application only in
  * dev mode, so a production build must not refer to it.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class HaDevUiProcessor {
 

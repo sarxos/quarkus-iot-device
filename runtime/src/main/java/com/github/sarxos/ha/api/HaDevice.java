@@ -32,8 +32,6 @@ import jakarta.inject.Singleton;
  * <li>{@link Eager}, so the container creates the device at start and its entities are registered
  * before the validation and before transports announce them.</li>
  * </ul>
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Documented
 @Retention(RUNTIME)

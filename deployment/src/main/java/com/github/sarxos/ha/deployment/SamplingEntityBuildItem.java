@@ -9,8 +9,6 @@ import io.quarkus.builder.item.MultiBuildItem;
 /**
  * An entity field whose initial value is {@code Source.of(...)}. The framework does not inject
  * such a field. It samples the source bean every period and puts the values into the field.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class SamplingEntityBuildItem extends MultiBuildItem {
 

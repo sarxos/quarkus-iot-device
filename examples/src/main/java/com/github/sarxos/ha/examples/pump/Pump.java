@@ -12,8 +12,6 @@ import java.time.Instant;
  * levels are apart, so the pump does not start and stop all the time near one level. A pump that
  * runs too long without bringing the water down is broken, for example it runs dry or its pipe is
  * blocked, so it trips and waits for a human.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public sealed interface Pump {
 

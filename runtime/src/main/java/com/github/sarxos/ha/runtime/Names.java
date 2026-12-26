@@ -11,8 +11,6 @@ import com.github.sarxos.ha.api.HaDevice;
 
 /**
  * Naming conventions shared by all transports.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class Names {
 

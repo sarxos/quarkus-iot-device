@@ -14,7 +14,6 @@ import com.github.sarxos.ha.api.EntityAddress;
  *
  * @param address address of the entity
  * @param source who started or ended the override
- * @author Bartosz Firyn (sarxos)
  */
 public record OverrideChangedEvent(
 	EntityAddress address,

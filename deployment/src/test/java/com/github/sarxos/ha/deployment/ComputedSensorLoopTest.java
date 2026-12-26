@@ -27,8 +27,6 @@ import jakarta.inject.Singleton;
  * An observer of a computed sensor can change an entity that the sensor reads. This is a loop. The
  * registry stops it after {@code ha.computed.max-rounds} rounds of computation and logs an error.
  * The code that changed the entity gets no exception, and the registry continues to work.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class ComputedSensorLoopTest {
 

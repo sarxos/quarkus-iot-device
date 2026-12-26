@@ -14,8 +14,6 @@ import jakarta.validation.ConstraintValidatorContext;
 /**
  * Checks {@link WebOrigin} with the URI parser of the JDK. The parser takes the value apart, and
  * this validator checks that only the parts of an origin are there.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public class WebOriginValidator implements ConstraintValidator<WebOrigin, String> {
 

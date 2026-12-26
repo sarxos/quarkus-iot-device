@@ -11,8 +11,6 @@ import jakarta.inject.Singleton;
 /**
  * Time moved only by tests. Replaces the system time of the extension when the test kit is on
  * the class path.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class TestTimeService implements TimeService {

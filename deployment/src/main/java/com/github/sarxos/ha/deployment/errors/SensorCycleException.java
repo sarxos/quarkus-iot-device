@@ -14,8 +14,6 @@ import org.jboss.jandex.MethodInfo;
  * end. A sensor method that calls only itself is no error, it gets its previous value.
  * <p>
  * To fix it, remove the call that closes the cycle.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class SensorCycleException extends ModelException {

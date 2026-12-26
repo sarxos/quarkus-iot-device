@@ -28,8 +28,6 @@ import jakarta.inject.Singleton;
  * <p>
  * A level set by hand, for example from the web page, moves the simulated barrel to that level,
  * and the simulation goes on from there. So the pump drains the water from the new level.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 @Reserve

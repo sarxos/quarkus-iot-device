@@ -24,7 +24,6 @@ import jakarta.inject.Singleton;
  * </ul>
  * A read of an entity without a value throws {@link StateUnavailableException}.
  *
- * @author Bartosz Firyn (sarxos)
  * @see SensorMethodInterceptor
  */
 @Singleton

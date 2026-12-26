@@ -17,8 +17,6 @@ import jakarta.inject.Singleton;
  * It plays the role a hardware driver plays in the other examples, but it needs no simulator. The
  * JVM is the same in development, in tests and in production, and the time comes from
  * {@link TimeService}, which tests control.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class SystemInfo {

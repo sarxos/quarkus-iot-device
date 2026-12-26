@@ -27,8 +27,6 @@ import com.github.sarxos.ha.deployment.errors.ModelException;
 /**
  * Checks devices - every entity field and every entity method belongs to a device, and every
  * device has an identifier that fits into MQTT topics and Home Assistant entity identifiers.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class DeviceRules {
 

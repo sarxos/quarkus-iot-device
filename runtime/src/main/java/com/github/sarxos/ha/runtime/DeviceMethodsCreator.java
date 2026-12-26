@@ -13,8 +13,6 @@ import jakarta.enterprise.invoke.Invoker;
 /**
  * Creates the {@link DeviceMethods} synthetic bean from its parameters. The extension sets three
  * parameters of the same length. Index {@code i} of each array describes one method.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public class DeviceMethodsCreator implements BeanCreator<DeviceMethods> {
 

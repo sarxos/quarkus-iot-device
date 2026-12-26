@@ -14,8 +14,6 @@ import jakarta.inject.Singleton;
  * Simulated greenhouse air. The temperature goes up and down between 18 and 34 degrees once per
  * hour, like a sunny day in fast motion. It is a reserve bean, so a real {@link AirThermometer}
  * bean replaces it.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 @Reserve

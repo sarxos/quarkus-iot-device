@@ -18,8 +18,6 @@ import jakarta.inject.Qualifier;
  * {@code number}. Named {@code Numeric} to avoid a clash with {@link Number}.
  * <p>
  * The initial value can be overridden with {@code ha.entities.<entity_id>.initial}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Qualifier
 @Documented

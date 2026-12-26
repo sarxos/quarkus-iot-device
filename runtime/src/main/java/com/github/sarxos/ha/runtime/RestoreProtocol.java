@@ -25,8 +25,6 @@ import com.github.sarxos.ha.runtime.DeviceMessage.EndRestore;
  * </ol>
  * <p>
  * Not thread safe. The registry calls it only under its lock.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class RestoreProtocol {
 

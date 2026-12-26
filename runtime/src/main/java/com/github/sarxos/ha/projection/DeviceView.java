@@ -10,7 +10,6 @@ import com.github.sarxos.ha.runtime.EntityState;
  * Read-only view of one device with views of its entities. Like {@link EntityView}, the JSON-RPC
  * names are the component names, and the Lovelace page of the Dev UI reads them.
  *
- * @author Bartosz Firyn (sarxos)
  * @param id device identifier
  * @param name human readable name
  * @param manufacturer manufacturer, may be empty

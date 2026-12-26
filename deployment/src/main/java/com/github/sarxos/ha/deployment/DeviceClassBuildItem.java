@@ -10,8 +10,6 @@ import io.quarkus.builder.item.MultiBuildItem;
 
 /**
  * A class annotated with {@link HaDevice}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class DeviceClassBuildItem extends MultiBuildItem {
 

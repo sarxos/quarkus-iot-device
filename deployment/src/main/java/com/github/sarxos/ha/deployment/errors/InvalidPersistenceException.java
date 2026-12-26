@@ -17,8 +17,6 @@ import com.github.sarxos.ha.api.Transient;
  * {@link Persistent}, one of them on an entity that a human does not set, on an entity with
  * {@link When} or on a field that is not an entity, or the Java keyword {@code transient} on an
  * entity field.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class InvalidPersistenceException extends ModelException {

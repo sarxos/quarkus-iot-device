@@ -11,7 +11,6 @@ import com.github.sarxos.ha.api.EntityAddress;
  * of the device constructors. ArC creates this object as a synthetic bean with
  * {@link SamplingEntitiesCreator}.
  *
- * @author Bartosz Firyn (sarxos)
  * @param entities the sampling entities, in the order of the model
  */
 public record SamplingEntities(List<SamplingEntity> entities) {

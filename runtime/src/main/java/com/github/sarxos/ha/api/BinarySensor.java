@@ -20,8 +20,6 @@ import jakarta.inject.Qualifier;
  * It works like {@link Sensor}: on a field the device sets the value, or the framework samples a
  * {@link Source} with {@link Sampling}. On a method the framework calls the method, every period
  * with {@link Sampling} or when its inputs change with {@link Computing}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Qualifier
 @Documented

@@ -18,8 +18,6 @@ import jakarta.inject.Singleton;
  * {@link Changed} event synchronously, and {@link #onLeak(Changed)} closes the valve before the
  * sampling of that tick ends. Home Assistant then receives both changes - the leak and the closed
  * water supply.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class LeakController {

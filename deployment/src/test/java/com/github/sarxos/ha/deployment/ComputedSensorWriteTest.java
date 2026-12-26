@@ -25,8 +25,6 @@ import jakarta.inject.Inject;
 /**
  * A computed sensor method must only read entities. When it tries to change an entity, the change
  * fails, the entity keeps its value, the sensor keeps its value, and a warning goes to the log.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class ComputedSensorWriteTest {
 

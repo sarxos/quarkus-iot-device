@@ -14,8 +14,6 @@ import java.time.Instant;
  * example {@code record Off(Instant since)},</li>
  * <li>a constructor without parameters, for example {@code record Idle()}.</li>
  * </ul>
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class StateFactory {
 

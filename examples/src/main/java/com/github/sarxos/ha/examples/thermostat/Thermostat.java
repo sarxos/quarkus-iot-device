@@ -43,7 +43,6 @@ import jakarta.validation.constraints.AssertTrue;
  * applied tentatively, then the device is validated. When any constraint fails, the command is
  * rolled back and rejected.
  *
- * @author Bartosz Firyn (sarxos)
  * @see Heater
  */
 @HaDevice(

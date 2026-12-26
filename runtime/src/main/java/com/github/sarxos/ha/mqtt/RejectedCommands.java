@@ -24,8 +24,6 @@ import tools.jackson.databind.ObjectMapper;
  * <p>
  * The events are not retained. An old rejection must not come again when Home Assistant or the
  * application restarts.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 class RejectedCommands {

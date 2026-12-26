@@ -39,7 +39,6 @@ import com.github.sarxos.ha.runtime.Ticker;
  * Time moves only through {@link #advance(Duration)} and {@link #tick()}. Time jumps by one tick
  * period and one tick is fired, until the whole duration has passed.
  *
- * @author Bartosz Firyn (sarxos)
  * @param <D> type of the device bean
  */
 public final class DeviceProbe<D> {

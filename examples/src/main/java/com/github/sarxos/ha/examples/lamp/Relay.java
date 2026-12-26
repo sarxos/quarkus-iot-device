@@ -4,7 +4,6 @@ package com.github.sarxos.ha.examples.lamp;
  * Hardware that switches the lamp. A real implementation would drive a GPIO pin. Keeping the
  * hardware behind an interface lets the example run, and be tested, on any computer.
  *
- * @author Bartosz Firyn (sarxos)
  * @see RelaySim
  */
 public interface Relay {

@@ -22,8 +22,6 @@ import jakarta.inject.Singleton;
  * The host comes from the authority of the request, which is the {@code Host} header, or the
  * forwarded host when the proxy support of Quarkus is on
  * ({@code quarkus.http.proxy.enable-forwarded-host}).
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class AnonymousAccess {

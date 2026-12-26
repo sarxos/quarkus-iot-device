@@ -30,8 +30,6 @@ import com.github.sarxos.ha.runtime.SensorMethodInterceptor;
  * <ul>
  * <li>two sensor methods, computed or sampling, must not call each other.</li>
  * </ul>
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class SensorMethodRules {
 

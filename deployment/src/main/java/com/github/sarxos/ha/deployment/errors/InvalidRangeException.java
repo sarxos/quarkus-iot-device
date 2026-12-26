@@ -10,8 +10,6 @@ import org.jboss.jandex.FieldInfo;
 /**
  * A number entity declares a range that cannot hold any value, a range or a step that is not a
  * finite number, a step that cannot move, or an initial value outside its range.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class InvalidRangeException extends ModelException {

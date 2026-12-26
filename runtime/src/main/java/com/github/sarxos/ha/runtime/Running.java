@@ -9,8 +9,6 @@ import io.quarkus.logging.Log;
 /**
  * The normal behavior of a device - orders take effect at once. Directives come too late, for
  * example a restored value after the restore, and are ignored.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class Running implements DeviceBehavior {
 

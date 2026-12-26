@@ -25,8 +25,6 @@ import jakarta.inject.Inject;
  * the log. The entities the method read before the failure become dependencies, together with the
  * old ones. Thus a change of the entity that caused the failure computes the sensor again, and the
  * sensor gets a correct value again.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class ComputedSensorFailureTest {
 

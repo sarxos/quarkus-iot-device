@@ -14,8 +14,6 @@ import io.quarkus.arc.processor.InvokerInfo;
  * Creates invokers of device methods with the ArC Invoker API. ArC generates the invoker class at
  * build time, so the runtime calls the method without reflection. The invoker looks up the device
  * bean itself. Sampling sensors, computed sensors and reducers use the same invokers.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class DeviceMethodInvokers {
 

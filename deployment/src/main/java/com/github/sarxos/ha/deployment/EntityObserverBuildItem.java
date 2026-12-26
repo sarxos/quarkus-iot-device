@@ -9,8 +9,6 @@ import io.quarkus.builder.item.MultiBuildItem;
 
 /**
  * An observer of the changes of one entity, selected with the {@link Entity} qualifier.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class EntityObserverBuildItem extends MultiBuildItem {
 

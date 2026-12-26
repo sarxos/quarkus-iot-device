@@ -37,8 +37,6 @@ import jakarta.inject.Singleton;
  * trial of the command). It accepts the command when the logic keeps the state the command asks
  * for, and refuses it with a reason when the logic would leave that state at once. A refused
  * command fires no change, so the switch never shows a value that the logic takes back.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class ReducerCommandTest {
 

@@ -40,8 +40,6 @@ import com.github.sarxos.ha.deployment.errors.ModelException;
  * restart, so only such an entity can have one of the annotations. Methods cannot have them at
  * all, the {@code @Target} of the annotations stops that at compile time. So a computed entity
  * and a sensor method never get here.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class PersistenceRules {
 

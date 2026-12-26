@@ -31,8 +31,6 @@ import tools.jackson.databind.annotation.JsonSerialize;
 
 /**
  * Names of the types the extension looks for in the index.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class HaDotNames {
 

@@ -10,8 +10,6 @@ import java.util.Locale;
 /**
  * Conversion between typed entity values and their text form on the wire. Always locale neutral -
  * numbers use a dot and no grouping, booleans are {@code ON} and {@code OFF}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class Values {
 

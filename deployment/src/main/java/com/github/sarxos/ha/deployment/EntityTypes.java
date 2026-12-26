@@ -16,8 +16,6 @@ import com.github.sarxos.ha.deployment.utils.TypeUtils;
 /**
  * Reads value types out of generic types such as {@code State<Double>} and
  * {@code Changed<Boolean>}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class EntityTypes {
 

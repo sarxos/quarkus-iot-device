@@ -14,8 +14,6 @@ import io.smallrye.config.WithDefault;
  * The phase is build time with a value fixed at runtime, not build time only. A build time only
  * key is unknown at runtime, and {@link HaConfig} (prefix {@code ha}) stops the start with
  * "does not map to any root" when it finds such a key in {@code application.properties}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @ConfigRoot(phase = ConfigPhase.BUILD_AND_RUN_TIME_FIXED)
 @ConfigMapping(prefix = "ha.panel")

@@ -12,7 +12,6 @@ import com.github.sarxos.ha.runtime.ReducerArgument.Now;
  * signature of the method, so the runtime reads no annotations and no parameters. It is the
  * policy of the state of a reducer, as {@code every} is the policy of a sampling sensor.
  *
- * @author Bartosz Firyn (sarxos)
  * @param initial the class of the state before the first step
  * @param arguments the parameters of the method, in their order
  */

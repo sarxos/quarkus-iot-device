@@ -9,8 +9,6 @@ import io.quarkus.builder.item.SimpleBuildItem;
  * The AsyncAPI document that this build adds to the application. The document lives next to the
  * service panel, so the build has this item only when it serves the panel. Other build steps can
  * link to the document without knowing when it exists.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class AsyncApiBuildItem extends SimpleBuildItem {
 

@@ -17,8 +17,6 @@ import jakarta.enterprise.context.Eager;
  * <p>
  * Without {@link Eager}, the container creates the device on first use. Then the device and its
  * entities are not ready when the framework validates the model and announces the entities.
- *
- * @author Bartosz Firyn (sarxos)
  */
 final class DeviceEagerTransformation {
 

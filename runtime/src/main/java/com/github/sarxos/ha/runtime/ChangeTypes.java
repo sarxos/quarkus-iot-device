@@ -17,8 +17,6 @@ import jakarta.enterprise.util.TypeLiteral;
  * <p>
  * Without the literal, an observer of {@code Changed<Heater>} would pass the build and never get
  * an event.
- *
- * @author Bartosz Firyn (sarxos)
  */
 public final class ChangeTypes {
 

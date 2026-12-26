@@ -15,8 +15,6 @@ import org.jboss.jandex.ClassInfo;
  * into {@code bad_id}, so the entity identifiers would not be predictable. The rule also covers an
  * identifier that the framework makes from the class name, because a class name can have letters
  * such as {@code ż}.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @SuppressWarnings("serial")
 public final class InvalidDeviceIdException extends ModelException {

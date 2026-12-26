@@ -16,7 +16,6 @@ import io.quarkus.runtime.util.ClassPathUtils;
  * A folder in the resources of this module, for example the files of the service panel. The build
  * copies all files of a folder into the application, so a new file needs no change in Java.
  *
- * @author Bartosz Firyn (sarxos)
  * @param name name of the folder, for example {@code ha-panel}
  */
 public record ResourceFolder(String name) {

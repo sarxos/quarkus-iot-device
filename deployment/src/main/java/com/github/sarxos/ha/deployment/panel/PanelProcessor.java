@@ -30,8 +30,6 @@ import io.quarkus.vertx.http.deployment.spi.GeneratedStaticResourceBuildItem;
  * into the application, so no code runs at runtime to serve them. {@link IsPanelIncluded} decides
  * whether the build has the panel ({@link ServicePanelBuildItem}), so a production build has none
  * by default.
- *
- * @author Bartosz Firyn (sarxos)
  */
 class PanelProcessor {
 

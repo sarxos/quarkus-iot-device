@@ -40,7 +40,6 @@ import java.lang.annotation.Target;
  * A sensor method has either this annotation or {@link Computing}. A method without both, or with
  * both, fails the build.
  *
- * @author Bartosz Firyn (sarxos)
  * @see Computing
  * @see Source
  */

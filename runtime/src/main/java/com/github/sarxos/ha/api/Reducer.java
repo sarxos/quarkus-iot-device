@@ -60,7 +60,6 @@ import java.lang.annotation.Target;
  * A device has at most one reducer. Effects, for example a relay that follows an entity, stay
  * in observers of {@link Changed}.
  *
- * @author Bartosz Firyn (sarxos)
  * @see When
  */
 @Documented
@@ -90,8 +89,6 @@ public @interface Reducer {
 	 * Assistant on a {@code @Switch} does not set the entity directly either. ON asks the reducer
 	 * to move to the given state, OFF asks it to go back to the initial state, and the framework
 	 * refuses the command when the logic of the device would not keep that state.
-	 *
-	 * @author Bartosz Firyn (sarxos)
 	 */
 	@Documented
 	@Retention(RUNTIME)

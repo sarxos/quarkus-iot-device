@@ -3,7 +3,6 @@ package com.github.sarxos.ha.api;
 /**
  * Address of an entity, as transports receive it in topics and messages.
  *
- * @author Bartosz Firyn (sarxos)
  * @param device device identifier, or {@code null} when the entity identifier is unique
  * @param entity entity identifier
  */

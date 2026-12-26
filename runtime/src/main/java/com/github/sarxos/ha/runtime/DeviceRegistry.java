@@ -52,8 +52,6 @@ import jakarta.validation.Validator;
  * Registry of all devices and entities, and the single entry point for commands from every
  * transport. Commands are parsed, range checked and validated with Bean Validation against the
  * whole device before they take effect.
- *
- * @author Bartosz Firyn (sarxos)
  */
 @Singleton
 public class DeviceRegistry {
