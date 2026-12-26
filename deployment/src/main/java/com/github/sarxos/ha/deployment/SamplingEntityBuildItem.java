@@ -44,6 +44,19 @@ public final class SamplingEntityBuildItem extends MultiBuildItem {
 	}
 
 	/**
+	 * Returns the name of the device class. It differs from the class that declares the field when
+	 * the device inherits the field from a superclass.
+	 *
+	 * @return Class name of the device
+	 */
+	public DotName deviceClassName() {
+		return entity
+			.device()
+			.type()
+			.name();
+	}
+
+	/**
 	 * Returns the field.
 	 *
 	 * @return Field

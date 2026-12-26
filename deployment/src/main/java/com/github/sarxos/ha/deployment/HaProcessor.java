@@ -1,14 +1,13 @@
 package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.HaDotNames.HA_DEVICE;
+import static com.github.sarxos.ha.deployment.utils.ReflectionUtils.toClassLoadedByName;
 import static io.quarkus.core.Phase.STATIC_INIT;
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toSet;
 
 import java.util.List;
 import java.util.stream.Stream;
-
-import org.jboss.jandex.DotName;
 
 import com.github.sarxos.ha.api.Persistent;
 import com.github.sarxos.ha.api.Transient;
@@ -53,6 +52,16 @@ class HaProcessor {
 	 * Name of the feature, listed at startup with the installed features.
 	 */
 	private static final String FEATURE = "home-assistant";
+
+	/**
+	 * Why the source types of sampling entities are registered for reflection.
+	 */
+	private static final String SOURCE_REASON = "The framework loads sources of sampling entities by name at start";
+
+	/**
+	 * Why the device classes with sampling entities are registered for reflection.
+	 */
+	private static final String DEVICE_REASON = "The framework loads devices with sampling entities by name at start";
 
 	/**
 	 * Adds the extension to the installed features listed at startup.
@@ -458,26 +467,8 @@ class HaProcessor {
 			.stream()
 			.map(SamplingEntityBuildItem::source)
 			.distinct()
-			.map(HaProcessor::toReflectiveSource)
+			.map(source -> toClassLoadedByName(source, SOURCE_REASON))
 			.toList();
-	}
-
-	/**
-	 * Creates the reflection registration of a source type. Only the class is registered, without
-	 * members, because the source method is called with a method reference, not with reflection.
-	 *
-	 * @param source the source type
-	 * @return Reflection registration
-	 */
-	private static ReflectiveClassBuildItem toReflectiveSource(final DotName source) {
-
-		final var className = source.toString();
-
-		return ReflectiveClassBuildItem
-			.builder(className)
-			.constructors(false)
-			.reason("The framework loads sources of sampling entities by name at start")
-			.build();
 	}
 
 	/**
@@ -522,6 +513,25 @@ class HaProcessor {
 			.build();
 
 		return List.of(item);
+	}
+
+	/**
+	 * Registers the classes of devices with sampling entities for reflection. The framework loads
+	 * them by name at start, and a native image finds by name only the registered classes. A device
+	 * can inherit the field from a superclass. Then the class that declares the field, registered
+	 * above, is not the class of the device.
+	 *
+	 * @param sampling the sampling entities
+	 * @return Reflection registration, one per device class
+	 */
+	@BuildStep
+	List<ReflectiveClassBuildItem> doRegisterSamplingDevicesForReflection(final List<SamplingEntityBuildItem> sampling) {
+		return sampling
+			.stream()
+			.map(SamplingEntityBuildItem::deviceClassName)
+			.distinct()
+			.map(device -> toClassLoadedByName(device, DEVICE_REASON))
+			.toList();
 	}
 
 	/**
