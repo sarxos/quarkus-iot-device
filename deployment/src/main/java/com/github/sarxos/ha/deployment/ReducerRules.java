@@ -13,6 +13,7 @@ import static java.util.stream.Collectors.toSet;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import java.lang.reflect.Modifier;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -392,7 +393,7 @@ final class ReducerRules {
 
 	/**
 	 * Tells whether the framework can create a state: it has a constructor without parameters or
-	 * with one {@link java.time.Instant} parameter.
+	 * with one {@link Instant} parameter.
 	 *
 	 * @param state the class of the state
 	 * @return True when the class has one of the two constructors

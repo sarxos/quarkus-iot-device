@@ -16,7 +16,7 @@ import com.github.sarxos.ha.runtime.DeviceMessage.SetValue;
  * A behavior runs under the registry lock, so it must not wait for IO.
  * <p>
  * The behaviors and their transitions:
- * 
+ *
  * <pre>
  *            startRestore (device has persistent entities)
  *   start --------------------------------------------------&gt; Restoring

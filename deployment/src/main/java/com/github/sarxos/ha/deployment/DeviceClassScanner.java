@@ -49,11 +49,11 @@ final class DeviceClassScanner {
 		final var type = annotation
 			.target()
 			.asClass();
-		
+
 		final var declared = annotation
 			.valueWithDefault(index, ID)
 			.asString();
-		
+
 		final var id = Names.deviceId(declared, type.simpleName());
 
 		return new DeviceClassBuildItem(type, id, annotation);

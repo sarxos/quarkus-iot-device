@@ -78,7 +78,7 @@ final class ObserverRules {
 			.map(EntityTypes::valueOf)
 			.flatMap(Optional::stream)
 			.toList();
-		
+
 		final var callable = isCallable(observedType, actualTypes);
 
 		if (callable) {

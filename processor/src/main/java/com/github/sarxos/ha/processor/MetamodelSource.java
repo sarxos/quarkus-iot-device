@@ -61,7 +61,7 @@ final class MetamodelSource {
 			public static final class Entities {
 
 				${constants}
-			
+
 				private Entities() {
 					// Holds constants only, never instantiated.
 				}

@@ -1,6 +1,6 @@
 name: "Home Assistant"
 description: >-
-  Wire devices for Home Assistant with pure Java classes, checked at build time, 
+  Wire devices for Home Assistant with pure Java classes, checked at build time,
   automatically connected over MQTT
 metadata:
   keywords:

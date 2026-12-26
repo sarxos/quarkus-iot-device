@@ -64,7 +64,7 @@ final class EntityRules {
 		final var declarations = entities
 			.stream()
 			.flatMap(entity -> check(index, entity));
-		
+
 		final var duplicates = duplicates(entities).stream();
 		final var ids = ids(entities).stream();
 		final var ambiguous = ambiguous(entities).stream();
@@ -399,7 +399,7 @@ final class EntityRules {
 			.annotation()
 			.name()
 			.local();
-		
+
 		final var valueTypes = kind.valueTypes();
 
 		if (entity.isMethod()) {

@@ -14,7 +14,6 @@ import java.util.stream.Stream;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
-import org.jboss.jandex.MethodInfo;
 
 import com.github.sarxos.ha.deployment.callgraph.CallFrame;
 import com.github.sarxos.ha.deployment.callgraph.CallGraph;
