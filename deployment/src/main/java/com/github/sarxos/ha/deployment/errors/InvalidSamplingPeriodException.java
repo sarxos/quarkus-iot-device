@@ -1,5 +1,9 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
+
+import java.util.Map;
+
 import org.jboss.jandex.MethodInfo;
 
 
@@ -12,6 +16,11 @@ import org.jboss.jandex.MethodInfo;
 @SuppressWarnings("serial")
 public final class InvalidSamplingPeriodException extends ModelException {
 
+	/**
+	 * Creates the exception.
+	 *
+	 * @param message full sentences saying what is wrong, where, and what to change
+	 */
 	private InvalidSamplingPeriodException(final String message) {
 		super(message);
 	}
@@ -24,8 +33,14 @@ public final class InvalidSamplingPeriodException extends ModelException {
 	 * @return New exception
 	 */
 	public static InvalidSamplingPeriodException invalid(final MethodInfo method, final String every) {
-		return new InvalidSamplingPeriodException("""
-			Sensor method %s has @Sampling(every = "%s"), which is not a positive period. \
-			Use a period such as 60s, 5m or PT1H.""".formatted(describe(method), every));
+
+		final var sensor = describe(method);
+		final var values = Map.of(
+			"sensor", sensor,
+			"every", every);
+
+		return new InvalidSamplingPeriodException(substitute("""
+			Sensor method ${sensor} has @Sampling(every = "${every}"), which is not a positive \
+			period. Use a period such as 60s, 5m or PT1H.""", values));
 	}
 }

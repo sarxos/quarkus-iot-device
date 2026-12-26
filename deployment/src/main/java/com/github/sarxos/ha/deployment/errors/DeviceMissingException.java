@@ -1,5 +1,9 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
+
+import java.util.Map;
+
 import org.jboss.jandex.AnnotationTarget;
 
 
@@ -21,18 +25,25 @@ public final class DeviceMissingException extends ModelException {
 		super(message(member));
 	}
 
+	/**
+	 * Makes the message.
+	 *
+	 * @param member the entity field or method outside any device
+	 * @return Message that names the member and its class
+	 */
 	private static String message(final AnnotationTarget member) {
 
 		final var entity = describe(member);
 		final var owner = owner(member);
 		final var ownerName = owner.name();
 		final var ownerSimpleName = owner.simpleName();
+		final var values = Map.of(
+			"entity", entity,
+			"ownerName", ownerName,
+			"ownerSimpleName", ownerSimpleName);
 
-		return """
-			Entity %s is declared in %s, which is not a device. \
-			Annotate %s with @HaDevice, or move the entity to a device class.""".formatted(
-			entity,
-			ownerName,
-			ownerSimpleName);
+		return substitute("""
+			Entity ${entity} is declared in ${ownerName}, which is not a device. \
+			Annotate ${ownerSimpleName} with @HaDevice, or move the entity to a device class.""", values);
 	}
 }

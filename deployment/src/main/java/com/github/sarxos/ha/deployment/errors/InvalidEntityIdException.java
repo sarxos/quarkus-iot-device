@@ -2,6 +2,9 @@ package com.github.sarxos.ha.deployment.errors;
 
 import static com.github.sarxos.ha.deployment.utils.IdUtils.MAX_LENGTH;
 import static com.github.sarxos.ha.deployment.utils.IdUtils.suggestId;
+import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
+
+import java.util.Map;
 
 import org.jboss.jandex.AnnotationTarget;
 
@@ -17,13 +20,15 @@ import org.jboss.jandex.AnnotationTarget;
 public final class InvalidEntityIdException extends ModelException {
 
 	/**
-	 * Message of the exception. Arguments are the member, the identifier, the longest
-	 * length and a suggested identifier.
+	 * Message of the exception. Placeholders are the member {@code where}, the identifier
+	 * {@code id}, the longest length {@code maxLength} and a suggested identifier
+	 * {@code suggestion}.
 	 */
 	private static final String MESSAGE = """
-		Entity %s has id "%s", which comes from its name. That id is not made of at most %s \
-		lower case letters, digits and single underscores. The id becomes part of MQTT topics and \
-		Home Assistant entity ids. Rename the member, so that its id is for example "%s".""";
+		Entity ${where} has id "${id}", which comes from its name. That id is not made of at most \
+		${maxLength} lower case letters, digits and single underscores. The id becomes part of MQTT \
+		topics and Home Assistant entity ids. Rename the member, so that its id is for example \
+		"${suggestion}".""";
 
 	/**
 	 * Creates the exception.
@@ -46,7 +51,12 @@ public final class InvalidEntityIdException extends ModelException {
 
 		final var where = describe(member);
 		final var suggestion = suggestId(id);
+		final var values = Map.of(
+			"where", where,
+			"id", id,
+			"maxLength", MAX_LENGTH,
+			"suggestion", suggestion);
 
-		return MESSAGE.formatted(where, id, MAX_LENGTH, suggestion);
+		return substitute(MESSAGE, values);
 	}
 }

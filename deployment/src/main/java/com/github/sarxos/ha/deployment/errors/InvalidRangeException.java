@@ -1,5 +1,9 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
+
+import java.util.Map;
+
 import org.jboss.jandex.FieldInfo;
 
 
@@ -12,6 +16,11 @@ import org.jboss.jandex.FieldInfo;
 @SuppressWarnings("serial")
 public final class InvalidRangeException extends ModelException {
 
+	/**
+	 * Creates the exception.
+	 *
+	 * @param message full sentences saying what is wrong, where, and what to change
+	 */
 	private InvalidRangeException(final String message) {
 		super(message);
 	}
@@ -26,10 +35,17 @@ public final class InvalidRangeException extends ModelException {
 	 * @return New exception
 	 */
 	public static InvalidRangeException limitNotFinite(final FieldInfo field, final double min, final double max) {
-		return new InvalidRangeException("""
-			Number %s has min %s and max %s, but both must be finite numbers. \
+
+		final var number = describe(field);
+		final var values = Map.of(
+			"number", number,
+			"min", min,
+			"max", max);
+
+		return new InvalidRangeException(substitute("""
+			Number ${number} has min ${min} and max ${max}, but both must be finite numbers. \
 			Set a limit that the device never reaches, for example 1000000.\
-			""".formatted(describe(field), min, max));
+			""", values));
 	}
 
 	/**
@@ -41,9 +57,16 @@ public final class InvalidRangeException extends ModelException {
 	 * @return New exception
 	 */
 	public static InvalidRangeException minAboveMax(final FieldInfo field, final double min, final double max) {
-		return new InvalidRangeException("""
-			Number %s has min %s greater than max %s. \
-			Set min below max.""".formatted(describe(field), min, max));
+
+		final var number = describe(field);
+		final var values = Map.of(
+			"number", number,
+			"min", min,
+			"max", max);
+
+		return new InvalidRangeException(substitute("""
+			Number ${number} has min ${min} greater than max ${max}. \
+			Set min below max.""", values));
 	}
 
 	/**
@@ -61,9 +84,16 @@ public final class InvalidRangeException extends ModelException {
 		final double min,
 		final double max) {
 
-		return new InvalidRangeException("""
-			Number %s has initial value %s outside its range from %s to %s. \
-			Set initial between min and max.""".formatted(describe(field), initial, min, max));
+		final var number = describe(field);
+		final var values = Map.of(
+			"number", number,
+			"initial", initial,
+			"min", min,
+			"max", max);
+
+		return new InvalidRangeException(substitute("""
+			Number ${number} has initial value ${initial} outside its range from ${min} to ${max}. \
+			Set initial between min and max.""", values));
 	}
 
 	/**
@@ -74,8 +104,14 @@ public final class InvalidRangeException extends ModelException {
 	 * @return New exception
 	 */
 	public static InvalidRangeException stepNotPositive(final FieldInfo field, final double step) {
-		return new InvalidRangeException("""
-			Number %s has step %s, but the step must be a positive, finite number. \
-			Set step to a positive number, for example 1.""".formatted(describe(field), step));
+
+		final var number = describe(field);
+		final var values = Map.of(
+			"number", number,
+			"step", step);
+
+		return new InvalidRangeException(substitute("""
+			Number ${number} has step ${step}, but the step must be a positive, finite number. \
+			Set step to a positive number, for example 1.""", values));
 	}
 }

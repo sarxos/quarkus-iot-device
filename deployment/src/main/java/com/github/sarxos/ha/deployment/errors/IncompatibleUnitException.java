@@ -1,6 +1,9 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
 import static org.apache.commons.lang3.StringUtils.isBlank;
+
+import java.util.Map;
 
 import org.jboss.jandex.AnnotationTarget;
 
@@ -28,15 +31,43 @@ public final class IncompatibleUnitException extends ModelException {
 		final SensorDeviceClass deviceClass,
 		final String unit) {
 
-		super("""
-			Sensor %s has device class %s, which Home Assistant does not accept %s. \
-			Set the unit to one of %s, or change the device class.""".formatted(
-			describe(sensor),
-			deviceClass,
-			describeUnit(unit),
-			String.join(", ", deviceClass.units())));
+		super(message(sensor, deviceClass, unit));
 	}
 
+	/**
+	 * Makes the message.
+	 *
+	 * @param sensor the sensor field or method
+	 * @param deviceClass the declared device class
+	 * @param unit the declared unit, empty when none
+	 * @return Message that names the sensor and the units Home Assistant accepts
+	 */
+	private static String message(
+		final AnnotationTarget sensor,
+		final SensorDeviceClass deviceClass,
+		final String unit) {
+
+		final var entity = describe(sensor);
+		final var declaredUnit = describeUnit(unit);
+		final var units = String.join(", ", deviceClass.units());
+		final var values = Map.of(
+			"entity", entity,
+			"deviceClass", deviceClass,
+			"declaredUnit", declaredUnit,
+			"units", units);
+
+		return substitute("""
+			Sensor ${entity} has device class ${deviceClass}, which Home Assistant does not accept \
+			${declaredUnit}. Set the unit to one of ${units}, or change the device class.""", values);
+	}
+
+	/**
+	 * Describes the declared unit for the message, so that the sentence reads well with and
+	 * without a unit.
+	 *
+	 * @param unit the declared unit, empty when none
+	 * @return Either {@code without a unit} or {@code with unit 'cm'}
+	 */
 	private static String describeUnit(final String unit) {
 
 		if (isBlank(unit)) {

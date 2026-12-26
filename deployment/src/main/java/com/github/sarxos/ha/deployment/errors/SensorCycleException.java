@@ -1,5 +1,9 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
+
+import java.util.Map;
+
 import org.jboss.jandex.MethodInfo;
 
 
@@ -35,12 +39,15 @@ public final class SensorCycleException extends ModelException {
 	public static SensorCycleException of(final MethodInfo sensor, final String cycle) {
 
 		final var method = describe(sensor);
-		final var message = """
-			Sensor method %s reads itself through other sensor methods:
-			%s
+		final var values = Map.of(
+			"method", method,
+			"cycle", cycle);
+		final var message = substitute("""
+			Sensor method ${method} reads itself through other sensor methods:
+			${cycle}
 			A call of a sensor method returns the value of its sensor, so each new value \
 			of one sensor computes the other again, and the values can change without end. \
-			Remove the call that closes the cycle.""".formatted(method, cycle);
+			Remove the call that closes the cycle.""", values);
 
 		return new SensorCycleException(message);
 	}

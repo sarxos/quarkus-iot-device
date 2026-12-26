@@ -1,6 +1,9 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
+
 import java.util.Collection;
+import java.util.Map;
 
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.FieldInfo;
@@ -34,10 +37,11 @@ public final class InvalidWhenException extends ModelException {
 	public static InvalidWhenException notEntity(final FieldInfo field) {
 
 		final var fieldName = describe(field);
+		final var values = Map.of("fieldName", fieldName);
 
-		return new InvalidWhenException("""
-			Field %s has @When, but it is not an entity. Add @BinarySensor to show the state \
-			of the reducer in Home Assistant, or remove @When.""".formatted(fieldName));
+		return new InvalidWhenException(substitute("""
+			Field ${fieldName} has @When, but it is not an entity. Add @BinarySensor to show the \
+			state of the reducer in Home Assistant, or remove @When.""", values));
 	}
 
 	/**
@@ -50,12 +54,13 @@ public final class InvalidWhenException extends ModelException {
 	public static InvalidWhenException noReducer(final FieldInfo field, final String deviceId) {
 
 		final var entity = describe(field);
+		final var values = Map.of(
+			"entity", entity,
+			"deviceId", deviceId);
 
-		return new InvalidWhenException("""
-			Entity %s has @When, but device %s has no @Reducer method. Add a reducer to the \
-			device, or remove @When.""".formatted(
-			entity,
-			deviceId));
+		return new InvalidWhenException(substitute("""
+			Entity ${entity} has @When, but device ${deviceId} has no @Reducer method. Add a \
+			reducer to the device, or remove @When.""", values));
 	}
 
 	/**
@@ -68,12 +73,13 @@ public final class InvalidWhenException extends ModelException {
 	public static InvalidWhenException kind(final FieldInfo field, final String annotation) {
 
 		final var entity = describe(field);
+		final var values = Map.of(
+			"entity", entity,
+			"annotation", annotation);
 
-		return new InvalidWhenException("""
-			Entity %s is a @%s, but @When goes only on a @BinarySensor or a @Switch, which is \
-			ON or OFF. Change the entity annotation, or remove @When.""".formatted(
-			entity,
-			annotation));
+		return new InvalidWhenException(substitute("""
+			Entity ${entity} is a @${annotation}, but @When goes only on a @BinarySensor or a \
+			@Switch, which is ON or OFF. Change the entity annotation, or remove @When.""", values));
 	}
 
 	/**
@@ -87,13 +93,14 @@ public final class InvalidWhenException extends ModelException {
 
 		final var entity = describe(field);
 		final var stateClass = describe(state);
+		final var values = Map.of(
+			"entity", entity,
+			"stateClass", stateClass);
 
-		return new InvalidWhenException("""
-			Switch %s has @When(%s.class), the initial state of the reducer. The command OFF \
-			gives the initial state, so the switch could never be OFF. Use another state in \
-			@When, or make the switch a @BinarySensor.""".formatted(
-			entity,
-			stateClass));
+		return new InvalidWhenException(substitute("""
+			Switch ${entity} has @When(${stateClass}.class), the initial state of the reducer. \
+			The command OFF gives the initial state, so the switch could never be OFF. Use another \
+			state in @When, or make the switch a @BinarySensor.""", values));
 	}
 
 	/**
@@ -107,14 +114,14 @@ public final class InvalidWhenException extends ModelException {
 
 		final var entity = describe(field);
 		final var stateClass = describe(state);
+		final var values = Map.of(
+			"entity", entity,
+			"stateClass", stateClass);
 
-		return new InvalidWhenException("""
-			Switch %s has @When(%s.class), but the framework cannot create %s for the command \
-			ON. Use a record with a constructor without parameters or with one Instant \
-			parameter, or make the switch a @BinarySensor.""".formatted(
-			entity,
-			stateClass,
-			stateClass));
+		return new InvalidWhenException(substitute("""
+			Switch ${entity} has @When(${stateClass}.class), but the framework cannot create \
+			${stateClass} for the command ON. Use a record with a constructor without parameters \
+			or with one Instant parameter, or make the switch a @BinarySensor.""", values));
 	}
 
 	/**
@@ -126,10 +133,11 @@ public final class InvalidWhenException extends ModelException {
 	public static InvalidWhenException sampling(final FieldInfo field) {
 
 		final var entity = describe(field);
+		final var values = Map.of("entity", entity);
 
-		return new InvalidWhenException("""
-			Entity %s has both @Sampling and @When. Its value would come from two places. \
-			Remove one of them.""".formatted(entity));
+		return new InvalidWhenException(substitute("""
+			Entity ${entity} has both @Sampling and @When. Its value would come from two places. \
+			Remove one of them.""", values));
 	}
 
 	/**
@@ -151,13 +159,14 @@ public final class InvalidWhenException extends ModelException {
 		final var stateClass = describe(state);
 		final var reducerType = describe(stateType);
 		final var permittedStates = describeClasses(permitted);
+		final var values = Map.of(
+			"entity", entity,
+			"stateClass", stateClass,
+			"reducerType", reducerType,
+			"permittedStates", permittedStates);
 
-		return new InvalidWhenException("""
-			Entity %s has @When(%s.class), but %s is not a state of %s. Use one of: %s.""".formatted(
-			entity,
-			stateClass,
-			stateClass,
-			reducerType,
-			permittedStates));
+		return new InvalidWhenException(substitute("""
+			Entity ${entity} has @When(${stateClass}.class), but ${stateClass} is not a state of \
+			${reducerType}. Use one of: ${permittedStates}.""", values));
 	}
 }

@@ -1,5 +1,9 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
+
+import java.util.Map;
+
 import org.jboss.jandex.FieldInfo;
 
 import com.github.sarxos.ha.api.Persistent;
@@ -37,11 +41,12 @@ public final class InvalidPersistenceException extends ModelException {
 	public static InvalidPersistenceException both(final FieldInfo field) {
 
 		final var entity = describe(field);
+		final var values = Map.of("entity", entity);
 
-		return new InvalidPersistenceException("""
-			Entity %s has both @Transient and @Persistent. Keep @Transient when the entity must \
-			start from its initial value after a restart, or keep @Persistent (or nothing, it is \
-			the default) when it must get back its value from before the restart.""".formatted(entity));
+		return new InvalidPersistenceException(substitute("""
+			Entity ${entity} has both @Transient and @Persistent. Keep @Transient when the entity \
+			must start from its initial value after a restart, or keep @Persistent (or nothing, it \
+			is the default) when it must get back its value from before the restart.""", values));
 	}
 
 	/**
@@ -54,14 +59,14 @@ public final class InvalidPersistenceException extends ModelException {
 	public static InvalidPersistenceException sampling(final FieldInfo field, final String annotation) {
 
 		final var entity = describe(field);
+		final var values = Map.of(
+			"entity", entity,
+			"annotation", annotation);
 
-		return new InvalidPersistenceException("""
-			Entity %s has @%s, but it is a sampling entity. The framework reads its source again \
-			right after a restart, so its value never comes back from before the restart. \
-			Remove @%s.""".formatted(
-			entity,
-			annotation,
-			annotation));
+		return new InvalidPersistenceException(substitute("""
+			Entity ${entity} has @${annotation}, but it is a sampling entity. The framework reads \
+			its source again right after a restart, so its value never comes back from before the \
+			restart. Remove @${annotation}.""", values));
 	}
 
 	/**
@@ -79,15 +84,15 @@ public final class InvalidPersistenceException extends ModelException {
 		final String kind) {
 
 		final var entity = describe(field);
+		final var values = Map.of(
+			"entity", entity,
+			"annotation", annotation,
+			"kind", kind);
 
-		return new InvalidPersistenceException("""
-			Entity %s has @%s, but it is a @%s, which a human does not set. Only a @Switch and \
-			a @Numeric get back their value after a restart. The device sets the value of a \
-			sensor again after the restart. Remove @%s.""".formatted(
-			entity,
-			annotation,
-			kind,
-			annotation));
+		return new InvalidPersistenceException(substitute("""
+			Entity ${entity} has @${annotation}, but it is a @${kind}, which a human does not set. \
+			Only a @Switch and a @Numeric get back their value after a restart. The device sets \
+			the value of a sensor again after the restart. Remove @${annotation}.""", values));
 	}
 
 	/**
@@ -101,14 +106,15 @@ public final class InvalidPersistenceException extends ModelException {
 	public static InvalidPersistenceException when(final FieldInfo field, final String annotation) {
 
 		final var entity = describe(field);
+		final var values = Map.of(
+			"entity", entity,
+			"annotation", annotation);
 
-		return new InvalidPersistenceException("""
-			Entity %s has @%s, but it also has @When. Its value comes from the state of the \
-			reducer, so the state type of the reducer decides what survives a restart. Remove \
-			@%s from the entity, and put it on the state type instead.""".formatted(
-			entity,
-			annotation,
-			annotation));
+		return new InvalidPersistenceException(substitute("""
+			Entity ${entity} has @${annotation}, but it also has @When. Its value comes from the \
+			state of the reducer, so the state type of the reducer decides what survives a \
+			restart. Remove @${annotation} from the entity, and put it on the state type instead.\
+			""", values));
 	}
 
 	/**
@@ -122,13 +128,13 @@ public final class InvalidPersistenceException extends ModelException {
 	public static InvalidPersistenceException notEntity(final FieldInfo field, final String annotation) {
 
 		final var fieldName = describe(field);
+		final var values = Map.of(
+			"fieldName", fieldName,
+			"annotation", annotation);
 
-		return new InvalidPersistenceException("""
-			Field %s has @%s, but it is not an entity, so the framework ignores the annotation. \
-			Add @Switch or @Numeric, or remove @%s.""".formatted(
-			fieldName,
-			annotation,
-			annotation));
+		return new InvalidPersistenceException(substitute("""
+			Field ${fieldName} has @${annotation}, but it is not an entity, so the framework \
+			ignores the annotation. Add @Switch or @Numeric, or remove @${annotation}.""", values));
 	}
 
 	/**
@@ -140,10 +146,11 @@ public final class InvalidPersistenceException extends ModelException {
 	public static InvalidPersistenceException keyword(final FieldInfo field) {
 
 		final var entity = describe(field);
+		final var values = Map.of("entity", entity);
 
-		return new InvalidPersistenceException("""
-			Entity %s has the Java keyword transient, which the framework does not read. Remove \
-			the keyword, and add @Transient when the entity must start from its initial value \
-			after a restart.""".formatted(entity));
+		return new InvalidPersistenceException(substitute("""
+			Entity ${entity} has the Java keyword transient, which the framework does not read. \
+			Remove the keyword, and add @Transient when the entity must start from its initial \
+			value after a restart.""", values));
 	}
 }

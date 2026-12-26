@@ -1,8 +1,10 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
 import static java.util.stream.Collectors.joining;
 
 import java.util.Collection;
+import java.util.Map;
 
 import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.ClassInfo;
@@ -77,9 +79,17 @@ public abstract class ModelException extends DefinitionException {
 
 		if (name == null) {
 			final var position = parameter.position() + 1;
-			return "parameter %s of %s".formatted(position, method);
+			final var values = Map.of(
+				"position", position,
+				"method", method);
+
+			return substitute("parameter ${position} of ${method}", values);
 		} else {
-			return "parameter %s of %s".formatted(name, method);
+			final var values = Map.of(
+				"name", name,
+				"method", method);
+
+			return substitute("parameter ${name} of ${method}", values);
 		}
 	}
 
@@ -128,6 +138,13 @@ public abstract class ModelException extends DefinitionException {
 		};
 	}
 
+	/**
+	 * Returns the name of a field or a method for messages. A method name ends with {@code ()},
+	 * so the reader sees at once that it is a method.
+	 *
+	 * @param member the field or method
+	 * @return Field name, or method name with parentheses
+	 */
 	private static String memberName(final AnnotationTarget member) {
 		return switch (member.kind()) {
 			case FIELD -> member
@@ -154,6 +171,14 @@ public abstract class ModelException extends DefinitionException {
 		};
 	}
 
+	/**
+	 * Describes a parameterized type for messages without package names, for example
+	 * {@code Changed<Double>}. Type arguments are described the same way, so nested
+	 * parameterized types keep their arguments.
+	 *
+	 * @param type the parameterized type
+	 * @return Type with its arguments, as written in the source code
+	 */
 	private static String describe(final ParameterizedType type) {
 
 		final var name = simpleName(type);
@@ -166,6 +191,12 @@ public abstract class ModelException extends DefinitionException {
 		return name + "<" + arguments + ">";
 	}
 
+	/**
+	 * Returns the name of a type without the package name, for example {@code Double}.
+	 *
+	 * @param type the type
+	 * @return Simple name of the type
+	 */
 	private static String simpleName(final Type type) {
 		return type
 			.name()

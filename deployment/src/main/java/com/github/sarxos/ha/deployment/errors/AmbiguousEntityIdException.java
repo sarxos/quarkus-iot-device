@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
 import static java.util.stream.Collectors.joining;
 
 import java.util.Map;
@@ -23,10 +24,11 @@ import com.github.sarxos.ha.api.EntityAddress;
 public final class AmbiguousEntityIdException extends ModelException {
 
 	/**
-	 * Message of the exception. Arguments are the shared identifier and the list of entities.
+	 * Message of the exception. Placeholders are the shared identifier {@code objectId} and the
+	 * list of entities {@code described}.
 	 */
 	private static final String MESSAGE = """
-		Entities of different devices get the same Home Assistant id "%s": %s. \
+		Entities of different devices get the same Home Assistant id "${objectId}": ${described}. \
 		Home Assistant cannot tell them apart. Change the id of one device or rename one member.""";
 
 	/**
@@ -54,7 +56,11 @@ public final class AmbiguousEntityIdException extends ModelException {
 			.map(AmbiguousEntityIdException::describeEntity)
 			.collect(joining(", "));
 
-		return MESSAGE.formatted(objectId, described);
+		final var values = Map.of(
+			"objectId", objectId,
+			"described", described);
+
+		return substitute(MESSAGE, values);
 	}
 
 	/**
@@ -67,8 +73,14 @@ public final class AmbiguousEntityIdException extends ModelException {
 	private static String describeEntity(final Entry<EntityAddress, AnnotationTarget> entity) {
 
 		final var address = entity.getKey();
+		final var entityId = address.entity();
+		final var deviceId = address.device();
 		final var member = describe(entity.getValue());
+		final var values = Map.of(
+			"entityId", entityId,
+			"deviceId", deviceId,
+			"member", member);
 
-		return "entity %s of device %s (%s)".formatted(address.entity(), address.device(), member);
+		return substitute("entity ${entityId} of device ${deviceId} (${member})", values);
 	}
 }

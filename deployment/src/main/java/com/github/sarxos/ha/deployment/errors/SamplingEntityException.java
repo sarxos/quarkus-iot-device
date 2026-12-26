@@ -1,6 +1,9 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
+
 import java.util.List;
+import java.util.Map;
 
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.FieldInfo;
@@ -15,6 +18,11 @@ import org.jboss.jandex.FieldInfo;
 @SuppressWarnings("serial")
 public final class SamplingEntityException extends ModelException {
 
+	/**
+	 * Creates the exception.
+	 *
+	 * @param message full sentences saying what is wrong, where, and what to change
+	 */
 	private SamplingEntityException(final String message) {
 		super(message);
 	}
@@ -28,10 +36,16 @@ public final class SamplingEntityException extends ModelException {
 	 * @return New exception
 	 */
 	public static SamplingEntityException withoutSample(final FieldInfo field, final String every) {
-		return new SamplingEntityException("""
-			Field %s has @Sampling(every = "%s"), but its initial value is not Source.of(...). \
-			Give the source of the values, for example State<Boolean> leak = Source.of(Probe::isWet), \
-			or remove @Sampling.""".formatted(describe(field), every));
+
+		final var fieldName = describe(field);
+		final var values = Map.of(
+			"fieldName", fieldName,
+			"every", every);
+
+		return new SamplingEntityException(substitute("""
+			Field ${fieldName} has @Sampling(every = "${every}"), but its initial value is not \
+			Source.of(...). Give the source of the values, for example \
+			State<Boolean> leak = Source.of(Probe::isWet), or remove @Sampling.""", values));
 	}
 
 	/**
@@ -42,10 +56,14 @@ public final class SamplingEntityException extends ModelException {
 	 * @return New exception
 	 */
 	public static SamplingEntityException withoutSampling(final FieldInfo field) {
-		return new SamplingEntityException("""
-			Field %s has Source.of(...) as its initial value, but no @Sampling, so the framework \
-			does not know how often to read the source. Add @Sampling(every = "1s") to the field.\
-			""".formatted(describe(field)));
+
+		final var fieldName = describe(field);
+		final var values = Map.of("fieldName", fieldName);
+
+		return new SamplingEntityException(substitute("""
+			Field ${fieldName} has Source.of(...) as its initial value, but no @Sampling, so the \
+			framework does not know how often to read the source. Add @Sampling(every = "1s") to \
+			the field.""", values));
 	}
 
 	/**
@@ -56,9 +74,15 @@ public final class SamplingEntityException extends ModelException {
 	 * @return New exception
 	 */
 	public static SamplingEntityException invalidPeriod(final FieldInfo field, final String every) {
-		return new SamplingEntityException("""
-			Sampling entity %s has @Sampling(every = "%s"), which is not a positive period. \
-			Use a period such as 1s, 60s or 5m.""".formatted(describe(field), every));
+
+		final var entity = describe(field);
+		final var values = Map.of(
+			"entity", entity,
+			"every", every);
+
+		return new SamplingEntityException(substitute("""
+			Sampling entity ${entity} has @Sampling(every = "${every}"), which is not a positive \
+			period. Use a period such as 1s, 60s or 5m.""", values));
 	}
 
 	/**
@@ -69,11 +93,16 @@ public final class SamplingEntityException extends ModelException {
 	 * @return New exception
 	 */
 	public static SamplingEntityException writable(final FieldInfo field, final String annotation) {
-		return new SamplingEntityException("""
-			Field %s has @Sampling or Source.of(...), but it is a @%s, which takes commands from \
-			Home Assistant. The next sample would overwrite each command. \
-			Sample only @Sensor and @BinarySensor.\
-			""".formatted(describe(field), annotation));
+
+		final var fieldName = describe(field);
+		final var values = Map.of(
+			"fieldName", fieldName,
+			"annotation", annotation);
+
+		return new SamplingEntityException(substitute("""
+			Field ${fieldName} has @Sampling or Source.of(...), but it is a @${annotation}, which \
+			takes commands from Home Assistant. The next sample would overwrite each command. \
+			Sample only @Sensor and @BinarySensor.""", values));
 	}
 
 	/**
@@ -86,11 +115,15 @@ public final class SamplingEntityException extends ModelException {
 	 * @return New exception
 	 */
 	public static SamplingEntityException untypedSampler(final FieldInfo field) {
-		return new SamplingEntityException("""
-			Sampling entity %s does not tell which bean gives the values. \
+
+		final var entity = describe(field);
+		final var values = Map.of("entity", entity);
+
+		return new SamplingEntityException(substitute("""
+			Sampling entity ${entity} does not tell which bean gives the values. \
 			Write a method reference in Source.of, for example Source.of(Probe::isWet), \
 			or a lambda with a typed parameter, for example Source.of((Probe p) -> p.isWet()).\
-			""".formatted(describe(field)));
+			""", values));
 	}
 
 	/**
@@ -101,10 +134,18 @@ public final class SamplingEntityException extends ModelException {
 	 * @return New exception
 	 */
 	public static SamplingEntityException missingSource(final FieldInfo field, final DotName source) {
-		return new SamplingEntityException("""
-			Sampling entity %s reads values from %s, but no bean has this type. \
-			Add a bean that implements %s, for example a simulator with @Singleton.\
-			""".formatted(describe(field), source, source.withoutPackagePrefix()));
+
+		final var entity = describe(field);
+		final var sourceName = source.withoutPackagePrefix();
+		final var values = Map.of(
+			"entity", entity,
+			"source", source,
+			"sourceName", sourceName);
+
+		return new SamplingEntityException(substitute("""
+			Sampling entity ${entity} reads values from ${source}, but no bean has this type. \
+			Add a bean that implements ${sourceName}, for example a simulator with @Singleton.\
+			""", values));
 	}
 
 	/**
@@ -116,11 +157,16 @@ public final class SamplingEntityException extends ModelException {
 	 * @return New exception
 	 */
 	public static SamplingEntityException qualifiedSource(final FieldInfo field, final DotName source) {
-		return new SamplingEntityException("""
-			Sampling entity %s reads values from %s, but every bean of this type has a qualifier. \
-			The framework looks up the source without a qualifier. \
-			Remove the qualifier from one bean, or add @Default to it.\
-			""".formatted(describe(field), source));
+
+		final var entity = describe(field);
+		final var values = Map.of(
+			"entity", entity,
+			"source", source);
+
+		return new SamplingEntityException(substitute("""
+			Sampling entity ${entity} reads values from ${source}, but every bean of this type has \
+			a qualifier. The framework looks up the source without a qualifier. \
+			Remove the qualifier from one bean, or add @Default to it.""", values));
 	}
 
 	/**
@@ -135,10 +181,18 @@ public final class SamplingEntityException extends ModelException {
 		final FieldInfo field,
 		final DotName source,
 		final List<String> beans) {
-		return new SamplingEntityException("""
-			Sampling entity %s reads values from %s, but more than one bean has this type: %s. \
-			Mark the simulator with @Reserve, or give the real bean @Alternative and @Priority.\
-			""".formatted(describe(field), source, String.join(", ", beans)));
+
+		final var entity = describe(field);
+		final var beanNames = String.join(", ", beans);
+		final var values = Map.of(
+			"entity", entity,
+			"source", source,
+			"beanNames", beanNames);
+
+		return new SamplingEntityException(substitute("""
+			Sampling entity ${entity} reads values from ${source}, but more than one bean has this \
+			type: ${beanNames}. Mark the simulator with @Reserve, or give the real bean \
+			@Alternative and @Priority.""", values));
 	}
 
 	/**
@@ -156,10 +210,17 @@ public final class SamplingEntityException extends ModelException {
 		final DotName source,
 		final String bean,
 		final String scope) {
-		return new SamplingEntityException("""
-			Sampling entity %s reads values from %s, but its bean %s is @%s. \
-			The framework samples on ticks, outside any request or session. \
-			Use @Singleton or @ApplicationScoped.\
-			""".formatted(describe(field), source, bean, scope));
+
+		final var entity = describe(field);
+		final var values = Map.of(
+			"entity", entity,
+			"source", source,
+			"bean", bean,
+			"scope", scope);
+
+		return new SamplingEntityException(substitute("""
+			Sampling entity ${entity} reads values from ${source}, but its bean ${bean} is \
+			@${scope}. The framework samples on ticks, outside any request or session. \
+			Use @Singleton or @ApplicationScoped.""", values));
 	}
 }
