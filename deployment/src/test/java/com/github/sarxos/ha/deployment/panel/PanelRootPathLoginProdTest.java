@@ -10,6 +10,8 @@ import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.open;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
@@ -24,6 +26,7 @@ import com.github.sarxos.ha.deployment.testutils.TestUsers;
 
 import io.quarkus.builder.Version;
 import io.quarkus.maven.dependency.Dependency;
+import io.quarkus.test.LogFile;
 import io.quarkus.test.QuarkusProdModeTest;
 
 
@@ -64,9 +67,16 @@ class PanelRootPathLoginProdTest {
 			.addAsResource(new StringAsset(CONFIG), "application.properties"))
 		.setApplicationName("panel-root-path-login-prod")
 		.setApplicationVersion("1.0")
+		.setLogFileName("panel-root-path-login-prod.log")
 		.setForcedDependencies(List.of(SECURITY))
 		.setRuntimeProperties(NO_BROKER)
 		.setRun(true);
+
+	/**
+	 * Log of the started production application.
+	 */
+	@LogFile
+	Path log;
 
 	@ParameterizedTest
 	@ValueSource(strings = { "", "main.js", "asyncapi.json" })
@@ -86,6 +96,19 @@ class PanelRootPathLoginProdTest {
 		final var handshake = open(WEB_SOCKET, Map.of());
 
 		assertThat(handshake.status()).isEqualTo(401);
+	}
+
+	/**
+	 * The user copies the permission path from the warning, so it must work under the root path.
+	 */
+	@Test
+	void test_warningNamesPathUnderRootPath() throws Exception {
+
+		open(WEB_SOCKET, Map.of());
+
+		final var content = Files.readString(log);
+
+		assertThat(content).contains("quarkus.http.auth.permission.<name>.paths=/app/ and");
 	}
 
 	@Test

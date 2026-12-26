@@ -7,6 +7,7 @@ import com.github.sarxos.ha.runtime.HaConfig;
 
 import io.quarkus.logging.Log;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.quarkus.vertx.http.runtime.VertxHttpBuildTimeConfig;
 import io.quarkus.websockets.next.HttpUpgradeCheck;
 import io.smallrye.mutiny.Uni;
 import io.vertx.core.http.HttpHeaders;
@@ -53,6 +54,13 @@ public class DeviceWebSocketCheck implements HttpUpgradeCheck {
 	 */
 	@Inject
 	HaConfig config;
+
+	/**
+	 * Settings of the HTTP server. The warning about a missing login takes the HTTP root path from
+	 * here.
+	 */
+	@Inject
+	VertxHttpBuildTimeConfig httpConfig;
 
 	/**
 	 * Rule for the {@code Origin} header, made once from the configuration.
@@ -169,16 +177,24 @@ public class DeviceWebSocketCheck implements HttpUpgradeCheck {
 	 * Logs a handshake without a login. The first one is a warning, because the usual cause is a
 	 * page of the application without a login. The browser then has no credentials to send with
 	 * the handshake. Later ones go to the debug log.
+	 * <p>
+	 * The warning gives an example of a permission that protects the page. Its path must contain the
+	 * HTTP root path, for example {@code /app/}, because Quarkus does not add the root path to a
+	 * permission path that starts with a slash. The configured root path always has a slash at the
+	 * start and at the end.
 	 */
 	private void warnNoLogin() {
 
 		if (loginWarned.compareAndSet(false, true)) {
-			Log.warn("""
+
+			final var rootPath = httpConfig.rootPath();
+
+			Log.warnf("""
 				WebSocket handshake without a login rejected. The endpoint /ws/device needs a \
 				login in production, and a browser sends it only after a page of the same host \
 				asked for it. Protect the page that opens the endpoint, for example with \
-				quarkus.http.auth.permission.<name>.paths=/ and \
-				quarkus.http.auth.permission.<name>.policy=authenticated.""");
+				quarkus.http.auth.permission.<name>.paths=%s and \
+				quarkus.http.auth.permission.<name>.policy=authenticated.""", rootPath);
 		} else {
 			Log.debug("WebSocket handshake without a login rejected");
 		}
