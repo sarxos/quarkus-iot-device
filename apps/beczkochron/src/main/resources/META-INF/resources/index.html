@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Beczkochron</title>
   <style>
+    /* Registered as colors, because a browser animates a color but not a gradient */
+    @property --fill-top {
+      syntax: '<color>'; inherits: false; initial-value: #1a73e8;
+    }
+    @property --fill-bottom {
+      syntax: '<color>'; inherits: false; initial-value: #0d47a1;
+    }
+
     :root {
       --bg:          #0f0f1a;
       --surface:     #1a1a2e;
@@ -124,12 +132,21 @@
     }
 
     .tank-fill {
+      --fill-top: var(--water);
+      --fill-bottom: var(--water-dark);
       position: absolute; bottom: 0; left: 0; right: 0;
-      background: linear-gradient(to top, var(--water-dark), var(--water));
-      transition: height .7s ease;
+      background: linear-gradient(to top, var(--fill-bottom), var(--fill-top));
+      transition: height .7s ease, --fill-top .7s ease, --fill-bottom .7s ease;
     }
+    .tank-fill.low {
+      --fill-top: var(--success);
+      --fill-bottom: #1b5e20;
+    }
+
+    /* Declared after .low: a running pump wins over a low level */
     .tank-fill.pumping {
-      background: linear-gradient(to top, #b71c1c, var(--pump-on));
+      --fill-top: var(--pump-on);
+      --fill-bottom: #b71c1c;
     }
 
     /* threshold marker lines, positioned from bottom */
@@ -465,12 +482,14 @@
     const pumpOn = values.pump === true;
     const upper  = values.upper_level;
     const lower  = values.lower_level;
+    const low    = typeof level === 'number' && typeof lower === 'number' && level < lower;
 
     // Level gauge
     if (typeof level === 'number') {
       $('level-val').textContent  = level.toFixed(1);
       $('tank-fill').style.height = `${Math.min(100, Math.max(0, level))}%`;
     }
+    $('tank-fill').classList.toggle('low', low);
     $('tank-fill').classList.toggle('pumping', pumpOn);
 
     // Threshold lines (positioned from bottom as percentage)
