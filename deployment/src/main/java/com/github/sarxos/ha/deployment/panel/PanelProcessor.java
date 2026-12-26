@@ -218,14 +218,18 @@ class PanelProcessor {
 			.get()
 			.location();
 
-		final var endpoint = location.endpoint();
+		// The path must contain the HTTP root path, for example /app/q/ha. Quarkus adds the root
+		// path only to permission paths without the slash at the start. With /q/ha alone the
+		// permission would not match the panel, and the panel would open without a login.
+
+		final var panelPath = location.absolutePath();
 
 		// A permission takes a list of paths separated by commas. The first path, for example
 		// /q/ha, is the panel address without the slash at the end. The second path, /q/ha/*,
 		// is every address under it - the page /q/ha/ and its files, for example main.js. In
 		// Quarkus a path that ends with /* matches the path and everything below it.
 
-		final var paths = "%s,%s/*".formatted(endpoint, endpoint);
+		final var paths = "%s,%s/*".formatted(panelPath, panelPath);
 
 		final var roles = "quarkus.http.auth.policy.%s.roles-allowed".formatted(PERMISSION);
 

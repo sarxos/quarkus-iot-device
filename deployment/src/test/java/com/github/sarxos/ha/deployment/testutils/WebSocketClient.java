@@ -92,6 +92,20 @@ public final class WebSocketClient {
 	 * @throws Exception when the server does not answer
 	 */
 	public static Handshake open(final Map<String, String> headers) throws Exception {
+		return open(WEB_SOCKET, headers);
+	}
+
+	/**
+	 * Opens the endpoint at the given address, reads the first message and closes the connection. An
+	 * application with its own HTTP root path has the endpoint at another address than
+	 * {@link #WEB_SOCKET}.
+	 *
+	 * @param uri the address of the endpoint
+	 * @param headers the headers of the handshake, for example {@code Origin}
+	 * @return Status and first message
+	 * @throws Exception when the server does not answer
+	 */
+	public static Handshake open(final URI uri, final Map<String, String> headers) throws Exception {
 		try (final var client = newHttpClient()) {
 
 			final var first = new CompletableFuture<String>();
@@ -102,7 +116,7 @@ public final class WebSocketClient {
 			try {
 
 				final var ws = builder
-					.buildAsync(WEB_SOCKET, new FirstMessage(first))
+					.buildAsync(uri, new FirstMessage(first))
 					.get(TIMEOUT, SECONDS);
 
 				final var message = first.get(TIMEOUT, SECONDS);
