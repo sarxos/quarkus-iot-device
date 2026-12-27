@@ -25,7 +25,7 @@ final class ComputedSensorScanner {
 	static List<ComputedSensorBuildItem> scan(final List<EntityBuildItem> entities) {
 		return entities
 			.stream()
-			.filter(EntityBuildItem::isMethod)
+			.filter(EntityBuildItem::isMethodEntity)
 			.filter(EntityItemUtils::isReadOnlyEntity)
 			.filter(EntityItemUtils::isNoArgMethod)
 			.filter(EntityItemUtils::isAccessible) // not private

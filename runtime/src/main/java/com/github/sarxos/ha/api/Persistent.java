@@ -27,9 +27,9 @@ import java.lang.annotation.Target;
  * Use {@link Transient} for a value that must start again from its initial value after each
  * restart, for example a switch that drives a relay.
  * <p>
- * On a type, the annotation marks a state of a reducer that survives a restart, for example a
- * tripped pump. That part comes with the state of the reducer after a restart, which is not there
- * yet.
+ * On a record, the annotation marks a state of a {@link Reducer} that survives a restart, for
+ * example a tripped pump. This is the default for a state too. The state comes back with its
+ * components, so the time of the failure is still known.
  * <p>
  * The build fails when the annotation stands:
  * <ul>
@@ -38,7 +38,8 @@ import java.lang.annotation.Target;
  * and the framework or the device sets its value again after a restart,</li>
  * <li>on an entity with {@link Reducer.When}, because its value comes from the state of the
  * reducer, and that state decides about the restart,</li>
- * <li>on a field that is not an entity.</li>
+ * <li>on a field that is not an entity,</li>
+ * <li>on a type that is not a state of a reducer.</li>
  * </ul>
  *
  * @see Transient

@@ -11,8 +11,8 @@ import com.github.sarxos.ha.runtime.DeviceDescriptor;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityState;
 import com.github.sarxos.ha.runtime.HaConfig;
-import com.github.sarxos.ha.runtime.ReducerEvaluator;
 import com.github.sarxos.ha.runtime.Ticker;
+import com.github.sarxos.ha.utils.EntityUtils;
 
 
 /**
@@ -50,7 +50,6 @@ public final class DeviceProbe<D> {
 
 	private final DeviceDescriptor device;
 	private final DeviceRegistry registry;
-	private final ReducerEvaluator reducers;
 	private final TestTimeService time;
 	private final Ticker ticker;
 	private final HaConfig config;
@@ -58,14 +57,12 @@ public final class DeviceProbe<D> {
 	DeviceProbe(
 		final DeviceDescriptor device,
 		final DeviceRegistry registry,
-		final ReducerEvaluator reducers,
 		final TestTimeService time,
 		final Ticker ticker,
 		final HaConfig config) {
 
 		this.device = device;
 		this.registry = registry;
-		this.reducers = reducers;
 		this.time = time;
 		this.ticker = ticker;
 		this.config = config;
@@ -219,8 +216,12 @@ public final class DeviceProbe<D> {
 	 */
 	@SuppressWarnings("unchecked")
 	public <S> S state() {
-		return (S) reducers
-			.stateOf(device.id())
+		return (S) registry
+			.entities(device.id())
+			.stream()
+			.filter(EntityUtils::isReducerEntity)
+			.findFirst()
+			.map(EntityState::get)
 			.orElseThrow(() -> new AssertionError("Device " + device.id() + " has no @Reducer"));
 	}
 

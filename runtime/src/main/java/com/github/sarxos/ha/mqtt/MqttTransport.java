@@ -1,6 +1,7 @@
 package com.github.sarxos.ha.mqtt;
 
 import static com.github.sarxos.ha.runtime.DeviceRegistry.VALIDATION_PRIORITY;
+import static com.github.sarxos.ha.utils.EntityUtils.isReducerEntity;
 import static jakarta.enterprise.event.Reception.IF_EXISTS;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
@@ -19,9 +20,7 @@ import org.eclipse.microprofile.reactive.messaging.Incoming;
 
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
-import com.github.sarxos.ha.api.Reducer.When;
 import com.github.sarxos.ha.api.Tick;
-import com.github.sarxos.ha.api.Transient;
 import com.github.sarxos.ha.mqtt.OrphanDetector.DiscoveredEntity;
 import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.runtime.DeviceReadyEvent;
@@ -29,6 +28,7 @@ import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityDescriptor;
 import com.github.sarxos.ha.runtime.EntityState;
 import com.github.sarxos.ha.runtime.HaConfig;
+import com.github.sarxos.ha.runtime.ReducerStateCodec;
 import com.github.sarxos.ha.runtime.RestoreEndedEvent;
 import com.github.sarxos.ha.runtime.Values;
 import com.github.sarxos.ha.utils.EntityUtils;
@@ -51,8 +51,8 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Home Assistant over MQTT: discovery, retained states, availability with last will, commands,
  * announcing again when Home Assistant comes online or the connection to the broker comes back (see
- * {@link StatusSubscriptionWatcher}), and restoring the values of persistent entities (switches and
- * numbers without {@link Transient}) retained by the broker after a restart. The registry
+ * {@link StatusSubscriptionWatcher}), and restoring the values of persistent entities (switches,
+ * numbers and states of reducers) retained by the broker after a restart. The registry
  * restores the values, see {@link DeviceRegistry#startRestore}.
  * Entities that are no longer in the code are removed from Home Assistant, see
  * {@link OrphanDetector}. Rejected commands are shown in Home Assistant, see
@@ -121,10 +121,13 @@ public class MqttTransport {
 	@Inject
 	ObjectMapper mapper;
 
+	@Inject
+	ReducerStateCodec reducerStates;
+
 	/**
 	 * Starts the restore of persistent entities and announces all entities, after the devices are
-	 * validated. Persistent entities are switches and numbers without {@link Transient} and without
-	 * {@link When}, see {@link EntityDescriptor#isPersistent()}. They are not published yet. They
+	 * validated. Persistent entities are switches, numbers and states of reducers that come back
+	 * after a restart, see {@link EntityDescriptor#isPersistent()}. They are not published yet. They
 	 * wait for their retained state from the broker until their device is ready, so a value set in
 	 * Home Assistant before a restart is not overwritten with the initial value.
 	 *
@@ -611,10 +614,28 @@ public class MqttTransport {
 
 	private void publishState(final EntityState<?> state) {
 
-		final var value = Values.format(state.get());
+		final var value = format(state);
 
 		if (value != null) {
 			publisher.publish(topics.state(state.address()), value);
+		}
+	}
+
+	/**
+	 * Formats the current value of an entity for its state topic. The state of a reducer goes out
+	 * as JSON with its components, any other value as plain text.
+	 *
+	 * @param state the entity
+	 * @return Text of the value, {@code null} when the entity has no value yet
+	 */
+	private String format(final EntityState<?> state) {
+
+		final var value = state.get();
+
+		if (isReducerEntity(state)) {
+			return reducerStates.write(value);
+		} else {
+			return Values.format(value);
 		}
 	}
 

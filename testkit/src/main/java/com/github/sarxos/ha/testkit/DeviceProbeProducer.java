@@ -5,7 +5,6 @@ import java.lang.reflect.Type;
 
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.HaConfig;
-import com.github.sarxos.ha.runtime.ReducerEvaluator;
 import com.github.sarxos.ha.runtime.Ticker;
 
 import jakarta.enterprise.context.Dependent;
@@ -33,9 +32,6 @@ public class DeviceProbeProducer {
 	@Inject
 	HaConfig config;
 
-	@Inject
-	ReducerEvaluator reducers;
-
 	/**
 	 * Creates a probe of the device declared as the type argument of the injection point.
 	 *
@@ -56,7 +52,7 @@ public class DeviceProbeProducer {
 			.orElseThrow(() -> new IllegalStateException(deviceClass.getName()
 				+ " is not a registered @HaDevice. Is it annotated with @Startup?"));
 
-		return new DeviceProbe<>(device, registry, reducers, time, ticker, config);
+		return new DeviceProbe<>(device, registry, time, ticker, config);
 	}
 
 	private static Class<?> deviceClass(final Type type) {

@@ -26,10 +26,15 @@ import java.lang.annotation.Target;
  * State&lt;Boolean&gt; waterSupply;
  * </pre>
  *
- * On a type, the annotation marks a state of a reducer that does not survive a restart, for example
- * a running pump. That part comes with the state of the reducer after a restart, which is not
- * there yet.
- * <p>
+ * On a record, the annotation marks a state of a {@link Reducer} that does not survive a restart.
+ * When the application stops in this state, the reducer starts again from its initial state, and
+ * the logic decides anew:
+ *
+ * <pre>
+ * &#64;Transient(why = "The pump must never start by itself after a restart")
+ * record Running(Instant since) implements Pump {}
+ * </pre>
+ *
  * The build fails when the annotation stands:
  * <ul>
  * <li>together with {@link Persistent},</li>
@@ -37,7 +42,8 @@ import java.lang.annotation.Target;
  * and the framework or the device sets its value again after a restart,</li>
  * <li>on an entity with {@link Reducer.When}, because its value comes from the state of the
  * reducer, and that state decides about the restart,</li>
- * <li>on a field that is not an entity.</li>
+ * <li>on a field that is not an entity,</li>
+ * <li>on a type that is not a state of a reducer.</li>
  * </ul>
  * The Java keyword {@code transient} on an entity field fails the build too, with a hint to use
  * this annotation. One meaning gets one way to write it.

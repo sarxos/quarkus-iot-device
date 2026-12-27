@@ -57,9 +57,9 @@ public enum EntityKind {
 	/**
 	 * State of the logic of a device, declared with {@link Reducer} on a method. Its values are
 	 * the states of a sealed type, so the kind has no fixed value types and the build checks the
-	 * type of the method. The framework does not publish this entity to Home Assistant. Only its
-	 * {@code @When} entities show it. Commands come through these entities, so the state itself
-	 * is read-only.
+	 * type of the method. In Home Assistant it is a diagnostic sensor with the name of the state,
+	 * and the components of the state are its attributes. Commands come through the {@code @When}
+	 * entities, so the state itself is read-only.
 	 */
 	REDUCER(
 		"sensor",

@@ -1,8 +1,12 @@
 package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.HaDotNames.REDUCER;
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.getMethodReturnType;
+
+import java.util.List;
 
 import org.jboss.jandex.AnnotationInstance;
+import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.MethodInfo;
 
@@ -81,10 +85,28 @@ public final class ReducerBuildItem extends MultiBuildItem {
 	 * @return The name of the return type
 	 */
 	public DotName stateType() {
-		return entity
-			.method()
-			.returnType()
-			.name();
+		return getMethodReturnType(entity.method());
+	}
+
+	/**
+	 * Returns the states the reducer can be in.
+	 *
+	 * @return The states that can have instances, sorted by name
+	 */
+	public List<ClassInfo> states() {
+		return entity.states();
+	}
+
+	/**
+	 * Returns the names of the states the reducer can be in.
+	 *
+	 * @return The names, in the order of the states
+	 */
+	public List<DotName> stateNames() {
+		return states()
+			.stream()
+			.map(ClassInfo::name)
+			.toList();
 	}
 
 	/**

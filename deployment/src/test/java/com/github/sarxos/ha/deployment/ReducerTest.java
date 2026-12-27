@@ -19,12 +19,15 @@ import com.github.sarxos.ha.api.Reducer;
 import com.github.sarxos.ha.api.Reducer.When;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
+import com.github.sarxos.ha.projection.EntityView;
+import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.runtime.DeviceModel;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityKind;
 import com.github.sarxos.ha.runtime.ReducerArgument.Current;
 import com.github.sarxos.ha.runtime.ReducerArgument.Input;
 import com.github.sarxos.ha.runtime.ReducerEvaluator;
+import com.github.sarxos.ha.runtime.ReducerState;
 
 import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.enterprise.event.Observes;
@@ -44,17 +47,21 @@ class ReducerTest {
 	private static final EntityAddress PUMPING = new EntityAddress("tank", "pumping");
 	private static final EntityAddress STOPPED = new EntityAddress("tank", "stopped");
 	private static final EntityAddress BIN_LEVEL = new EntityAddress("bin", "level");
+	private static final EntityAddress STATE = new EntityAddress("tank", "pump_state");
+	private static final EntityAddress WELL_STATE = new EntityAddress("well", "pump_state");
+	private static final EntityAddress BIN_STATE = new EntityAddress("bin", "pump_state");
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root.addClasses(
-			Pump.class,
-			Pump.Off.class,
-			Pump.On.class,
+			PumpState.class,
+			PumpState.Off.class,
+			PumpState.On.class,
 			Tank.class,
 			Well.class,
 			Bin.class,
 			PumpWatcher.class))
+		.overrideConfigKey("ha.overrides.enabled", "true")
 		.setLogRecordPredicate(record -> ReducerEvaluator.class
 			.getName()
 			.equals(record.getLoggerName()))
@@ -76,9 +83,6 @@ class ReducerTest {
 	DeviceModel model;
 
 	@Inject
-	ReducerEvaluator reducers;
-
-	@Inject
 	PumpWatcher watcher;
 
 	@BeforeEach
@@ -96,8 +100,8 @@ class ReducerTest {
 
 		assertThat(reducer.kind()).isEqualTo(EntityKind.REDUCER);
 		assertThat(reducer.name()).isEqualTo("Pump state");
-		assertThat(reducer.valueType()).isEqualTo(Pump.class);
-		assertThat(reduction.initial()).isEqualTo(Pump.Off.class);
+		assertThat(reducer.valueType()).isEqualTo(PumpState.class);
+		assertThat(reduction.initial()).isEqualTo(PumpState.Off.class);
 		assertThat(reduction.arguments()).containsExactly(
 			new Current(),
 			new Input("level", true),
@@ -106,13 +110,56 @@ class ReducerTest {
 	}
 
 	@Test
+	void test_describesStates() {
+
+		final var reducer = model.entity(STATE);
+		final var states = reducer
+			.reduction()
+			.states();
+
+		assertThat(reducer.isPersistent()).isTrue();
+		assertThat(states).containsExactly(
+			new ReducerState("Off", PumpState.Off.class, true),
+			new ReducerState("On", PumpState.On.class, true));
+	}
+
+	@Test
+	void test_clientsSeeNameOfState() {
+
+		set(LEVEL, 85.0);
+
+		final var state = EntityView.of(registry
+			.findEntity(STATE)
+			.orElseThrow());
+
+		assertThat(state.homeAssistantId()).isEqualTo("sensor.tank_pump_state");
+		assertThat(state.kind()).isEqualTo("sensor");
+		assertThat(state.writable()).isFalse();
+		assertThat(state.states()).containsExactly("Off", "On");
+		assertThat(state.value()).isEqualTo("On");
+	}
+
+	@Test
+	void test_refusesCommandOnState() {
+
+		set(LEVEL, 0.0);
+
+		final var result = registry.command(STATE, "On", "test");
+		final var expected = CommandResult.rejected(
+			"Entity pump_state is the state of the device logic, so only the logic changes it");
+
+		assertThat(result).isEqualTo(expected);
+		assertThat(value(STATE)).isEqualTo(new PumpState.Off());
+	}
+
+	@Test
 	void test_describesWhenEntities() {
 
 		final var pumping = model.entity(new EntityAddress("tank", "pumping"));
 
-		assertThat(pumping.when()).isEqualTo(Pump.On.class);
-		assertThat(pumping.isOnIn(new Pump.On(null))).isTrue();
-		assertThat(pumping.isOnIn(new Pump.Off())).isFalse();
+		assertThat(pumping.when()).isEqualTo(PumpState.On.class);
+		assertThat(pumping.isOnIn(new PumpState.On(null))).isTrue();
+		assertThat(pumping.isOnIn(new PumpState.Off())).isFalse();
 	}
 
 	@Test
@@ -120,13 +167,13 @@ class ReducerTest {
 
 		set(LEVEL, 85.0);
 
-		assertThat(reducers.stateOf("tank")).contains(new Pump.On(null));
+		assertThat(value(STATE)).isEqualTo(new PumpState.On(null));
 		assertThat(value(PUMPING)).isEqualTo(true);
 		assertThat(value(STOPPED)).isEqualTo(false);
 
 		set(LEVEL, 30.0);
 
-		assertThat(reducers.stateOf("tank")).contains(new Pump.Off());
+		assertThat(value(STATE)).isEqualTo(new PumpState.Off());
 		assertThat(value(PUMPING)).isEqualTo(false);
 		assertThat(value(STOPPED)).isEqualTo(true);
 	}
@@ -136,11 +183,11 @@ class ReducerTest {
 
 		set(LEVEL, 85.0);
 
-		assertThat(reducers.stateOf("tank")).contains(new Pump.On(null));
+		assertThat(value(STATE)).isEqualTo(new PumpState.On(null));
 
 		set(LABEL, "main");
 
-		assertThat(reducers.stateOf("tank")).contains(new Pump.On("main"));
+		assertThat(value(STATE)).isEqualTo(new PumpState.On("main"));
 	}
 
 	@Test
@@ -148,7 +195,7 @@ class ReducerTest {
 
 		// The well has no level yet, so the reducer never ran and the state is the initial one.
 
-		assertThat(reducers.stateOf("well")).contains(new Pump.Off());
+		assertThat(value(WELL_STATE)).isEqualTo(new PumpState.Off());
 	}
 
 	@Test
@@ -159,7 +206,7 @@ class ReducerTest {
 
 		assertThat(watcher.changes())
 			.extracting(Changed::newValue)
-			.containsExactly(new Pump.On(null), new Pump.Off());
+			.containsExactly(new PumpState.On(null), new PumpState.Off());
 	}
 
 	@Test
@@ -167,7 +214,7 @@ class ReducerTest {
 
 		set(BIN_LEVEL, 85.0);
 
-		assertThat(reducers.stateOf("bin")).contains(new Pump.On(null));
+		assertThat(value(BIN_STATE)).isEqualTo(new PumpState.On(null));
 	}
 
 	private void set(final EntityAddress address, final Object value) {
@@ -187,19 +234,19 @@ class ReducerTest {
 	/**
 	 * The state of a pump. A pump that runs knows the label of its tank.
 	 */
-	sealed interface Pump {
+	sealed interface PumpState {
 
 		/**
 		 * The pump does not run.
 		 */
-		record Off() implements Pump {}
+		record Off() implements PumpState {}
 
 		/**
 		 * The pump runs.
 		 *
 		 * @param label the label of the tank, {@code null} when not known
 		 */
-		record On(String label) implements Pump {}
+		record On(String label) implements PumpState {}
 
 		/**
 		 * Starts the pump above the upper level, stops it below the lower level.
@@ -208,7 +255,7 @@ class ReducerTest {
 		 * @param label the label of the tank
 		 * @return The next state
 		 */
-		default Pump next(final double level, final String label) {
+		default PumpState next(final double level, final String label) {
 			return switch (this) {
 				case Off _ when level >= 80 -> new On(label);
 				case On _ when level < 50 -> new Off();
@@ -233,18 +280,18 @@ class ReducerTest {
 		State<String> label;
 
 		@BinarySensor(name = "Pumping")
-		@When(Pump.On.class)
+		@When(PumpState.On.class)
 		State<Boolean> pumping;
 
 		@BinarySensor(name = "Stopped")
-		@When(Pump.Off.class)
+		@When(PumpState.Off.class)
 		State<Boolean> stopped;
 
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Off.class)
-		Pump pumpState(
-				final Pump pump,
+			initial = PumpState.Off.class)
+		PumpState pumpState(
+				final PumpState pump,
 				@Entity("level") final double level,
 				@Entity("label") final String label) {
 
@@ -265,9 +312,9 @@ class ReducerTest {
 
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Off.class)
-		Pump pumpState(
-				final Pump pump,
+			initial = PumpState.Off.class)
+		PumpState pumpState(
+				final PumpState pump,
 				@Entity("level") final double level) {
 
 			return pump.next(level, null);
@@ -290,9 +337,9 @@ class ReducerTest {
 
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Off.class)
-		Pump pumpState(
-				final Pump pump,
+			initial = PumpState.Off.class)
+		PumpState pumpState(
+				final PumpState pump,
 				@Entity("level") final double level) {
 
 			limit.get();
@@ -307,15 +354,15 @@ class ReducerTest {
 	@Singleton
 	static class PumpWatcher {
 
-		private final List<Changed<Pump>> changes = new CopyOnWriteArrayList<>();
+		private final List<Changed<PumpState>> changes = new CopyOnWriteArrayList<>();
 
-		void onPump(@Observes @Entity("pump_state") final Changed<Pump> change) {
+		void onPump(@Observes @Entity("pump_state") final Changed<PumpState> change) {
 			if ("tank".equals(change.device())) {
 				changes.add(change);
 			}
 		}
 
-		List<Changed<Pump>> changes() {
+		List<Changed<PumpState>> changes() {
 			return List.copyOf(changes);
 		}
 

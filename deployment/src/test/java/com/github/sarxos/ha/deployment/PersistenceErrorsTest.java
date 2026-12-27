@@ -25,9 +25,9 @@ import jakarta.inject.Singleton;
 
 /**
  * A wrong declaration of what survives a restart fails the build - both annotations together,
- * an annotation on a sampling entity, on a sensor field, on an entity with {@code @When} or on a
- * field that is not an entity, and the Java keyword {@code transient} on an entity field. The
- * valid declarations in the same device give no error.
+ * an annotation on a sampling entity, on a sensor field, on an entity with {@code @When}, on a
+ * field that is not an entity or on a type that is not a state of a reducer, and the Java keyword
+ * {@code transient} on an entity field. The valid declarations in the same device give no error.
  */
 class PersistenceErrorsTest {
 
@@ -38,6 +38,7 @@ class PersistenceErrorsTest {
 			Mode.class,
 			Mode.Off.class,
 			Mode.On.class,
+			Mode.Boost.class,
 			Thermometer.class,
 			ThermometerSim.class))
 		.assertException(ModelErrors
@@ -50,7 +51,11 @@ class PersistenceErrorsTest {
 				"Boiler#running has @Persistent, but it also has @When",
 				"Boiler#plain has @Transient, but it is not an entity",
 				"Boiler#keyword has the Java keyword transient",
-				"add @Transient when the entity must start from its initial value")
+				"add @Transient when the entity must start from its initial value",
+				"State PersistenceErrorsTest.Mode.Boost has both @Transient and @Persistent",
+				"Type PersistenceErrorsTest.Mode has @Persistent, but it is not a state of a reducer",
+				"Type PersistenceErrorsTest.ThermometerSim has @Transient, but it is not a state of a reducer")
+			.andThen(ModelErrors.expectNone(InvalidPersistenceException.class, "Mode.On"))
 			.andThen(ModelErrors.expectNone(InvalidPersistenceException.class, "Boiler#relay"))
 			.andThen(ModelErrors.expectNone(InvalidPersistenceException.class, "Boiler#limit"))
 			.andThen(ModelErrors.expectNone(InvalidPersistenceException.class, "Boiler#ecoMode")));
@@ -152,8 +157,9 @@ class PersistenceErrorsTest {
 	}
 
 	/**
-	 * State of the reducer of the boiler.
+	 * State of the reducer of the boiler. Wrong - the annotation goes on the states.
 	 */
+	@Persistent
 	sealed interface Mode {
 
 		/**
@@ -162,9 +168,21 @@ class PersistenceErrorsTest {
 		record Off() implements Mode {}
 
 		/**
-		 * The boiler heats.
+		 * The boiler heats. Valid - it does not heat after a restart.
 		 */
+		@Transient
 		record On() implements Mode {}
+
+		/**
+		 * Quantum superposition is forbidden! Either transient or persistent, not both.
+		 * Although one could write {@code |state> = (|@Persistent> + |@Transient>) / sqrt(2)}, we
+		 * believe in imperative logic.
+		 * <p>
+		 * The boiler heats with full power! The power of thermodynamic! Ha ha ha XD
+		 */
+		@Transient
+		@Persistent
+		record Boost() implements Mode {}
 	}
 
 	/**
@@ -181,8 +199,10 @@ class PersistenceErrorsTest {
 	}
 
 	/**
-	 * Simulated thermometer, so the sampling entity has a bean to read.
+	 * Simulated thermometer, so the sampling entity has a bean to read. Wrong - it is a bean, not a
+	 * state of a reducer.
 	 */
+	@Transient
 	@Singleton
 	static class ThermometerSim implements Thermometer {
 

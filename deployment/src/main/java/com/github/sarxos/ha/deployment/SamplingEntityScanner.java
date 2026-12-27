@@ -88,7 +88,7 @@ final class SamplingEntityScanner {
 
 		final var byClass = entities
 			.stream()
-			.filter(EntityBuildItem::isField)
+			.filter(EntityBuildItem::isFieldEntity)
 			.collect(groupingBy(entity -> entity
 				.field()
 				.declaringClass()

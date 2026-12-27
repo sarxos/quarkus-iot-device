@@ -54,8 +54,17 @@ import java.lang.annotation.Target;
  * <p>
  * The state is a synthetic entity of the device. Its identifier comes from the method name in
  * snake case ({@code heaterState} gives {@code heater_state}), so an observer can watch it with
- * {@code @Observes @Entity(HEATER_STATE) Changed<Heater>}. The state itself is not visible in
- * Home Assistant yet - the entities with {@link When} make it visible there.
+ * {@code @Observes @Entity(HEATER_STATE) Changed<Heater>}. In Home Assistant it is a diagnostic
+ * sensor. Its value is the simple name of the record, for example {@code Heating}, and the
+ * components of the record are its attributes. Thus each state must be a record, and no two states
+ * can have the same simple name.
+ * <p>
+ * The state survives a restart of the application, together with its components, so a pump that
+ * tripped before the restart does not start after it. Mark a state that must not come back with
+ * {@link Transient}. The reducer then starts from the initial state. After a restart the framework
+ * does not call the method until the device has its values from before the restart. A component
+ * that the retained state does not have, because it was added to the record later, gets
+ * {@code null}, or zero when it is a primitive.
  * <p>
  * A device has at most one reducer. Effects, for example a relay that follows an entity, stay
  * in observers of {@link Changed}.
@@ -105,16 +114,16 @@ public @interface Reducer {
 	}
 
 	/**
-	 * Name of the state for people, for example in logs and later in Home Assistant.
+	 * Name of the state for people, visible in Home Assistant.
 	 *
 	 * @return Human readable name of the state
 	 */
 	String name();
 
 	/**
-	 * The state at start. It must be one of the permitted subtypes of the state type, with a
-	 * constructor without parameters or with one {@link java.time.Instant} parameter, which gets
-	 * the time of the start.
+	 * The state at the first start, and after a restart when the last state does not come back. It
+	 * must be one of the permitted subtypes of the state type, with a constructor without
+	 * parameters or with one {@link java.time.Instant} parameter, which gets the time of the start.
 	 *
 	 * @return Class of the initial state
 	 */

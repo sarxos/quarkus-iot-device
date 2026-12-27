@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -22,8 +23,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import com.github.sarxos.ha.api.BinarySensor;
 import com.github.sarxos.ha.api.Computing;
+import com.github.sarxos.ha.api.Entity;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Reducer;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
@@ -60,7 +63,14 @@ class AsyncApiDocumentTest {
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root
-			.addClasses(Station.class, Application.class, RetainedStates.class, JsonSchema.class)
+			.addClasses(
+				Station.class,
+				Phase.class,
+				Phase.Idle.class,
+				Phase.Working.class,
+				Application.class,
+				RetainedStates.class,
+				JsonSchema.class)
 			.addAsResource(new StringAsset(CONFIG), "application.properties"));
 
 	/**
@@ -145,6 +155,43 @@ class AsyncApiDocumentTest {
 		 */
 		@Sensor(name = "Pressure")
 		State<Double> pressure;
+
+		/**
+		 * Works while the power is ON.
+		 *
+		 * @param phase the current state
+		 * @param power the power
+		 * @param now the time of the step
+		 * @return The next state
+		 */
+		@Reducer(
+			name = "Phase",
+			initial = Phase.Idle.class)
+		Phase phase(final Phase phase, @Entity("power") final boolean power, final Instant now) {
+			return switch (phase) {
+				case Phase.Idle _ when power -> new Phase.Working(now);
+				case Phase.Working _ when !power -> new Phase.Idle();
+				default -> phase;
+			};
+		}
+	}
+
+	/**
+	 * State of the reducer of the station.
+	 */
+	sealed interface Phase {
+
+		/**
+		 * The station waits.
+		 */
+		record Idle() implements Phase {}
+
+		/**
+		 * The station works.
+		 *
+		 * @param since the time of the start
+		 */
+		record Working(Instant since) implements Phase {}
 	}
 
 	/**
@@ -247,6 +294,17 @@ class AsyncApiDocumentTest {
 	}
 
 	@Test
+	void test_describesStateOfReducer() throws Exception {
+
+		final var message = messageOf(document(), "station.phase.state");
+
+		assertThat(message.path("contentType").stringValue()).isEqualTo("application/json");
+		assertThat(errors(message, "{\"state\":\"Idle\",\"attributes\":{}}")).isEmpty();
+		assertThat(errors(message, "{\"state\":\"Broken\",\"attributes\":{}}")).isNotEmpty();
+		assertThat(errors(message, "{\"state\":\"Idle\"}")).isNotEmpty();
+	}
+
+	@Test
 	void test_describesEntityWithoutValue() throws Exception {
 
 		final var address = addressOf(document(), "station.pressure.state");
@@ -327,6 +385,7 @@ class AsyncApiDocumentTest {
 			.contains(
 				"yard/station/power/state",
 				"yard/station/mode/state",
+				"yard/station/phase/state",
 				"yard/station/rejected_command/event",
 				"yard/garden/availability",
 				"discovery/switch/station/power/config");

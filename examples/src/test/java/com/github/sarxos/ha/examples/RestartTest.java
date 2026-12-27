@@ -1,19 +1,31 @@
 package com.github.sarxos.ha.examples;
 
 import static com.github.sarxos.ha.examples.leak.LeakGuardMeta.Entities.WATER_SUPPLY;
+import static com.github.sarxos.ha.examples.pump.TankPumpMeta.Entities.LEVEL;
+import static com.github.sarxos.ha.examples.pump.TankPumpMeta.Entities.LOWER_LEVEL;
+import static com.github.sarxos.ha.examples.pump.TankPumpMeta.Entities.MAX_PUMP_TIME;
+import static com.github.sarxos.ha.examples.pump.TankPumpMeta.Entities.PUMP;
+import static com.github.sarxos.ha.examples.pump.TankPumpMeta.Entities.PUMP_STATE;
+import static com.github.sarxos.ha.examples.pump.TankPumpMeta.Entities.PUMP_TRIPPED;
+import static com.github.sarxos.ha.examples.pump.TankPumpMeta.Entities.UPPER_LEVEL;
 import static com.github.sarxos.ha.examples.thermostat.ThermostatMeta.Entities.COMFORT_TEMPERATURE;
 import static com.github.sarxos.ha.examples.thermostat.ThermostatMeta.Entities.ECO_MODE;
 import static com.github.sarxos.ha.examples.thermostat.ThermostatMeta.Entities.ECO_TEMPERATURE;
+import static com.github.sarxos.ha.examples.thermostat.ThermostatMeta.Entities.HEATER_STATE;
 import static com.github.sarxos.ha.examples.thermostat.ThermostatMeta.Entities.HYSTERESIS;
 import static java.time.Duration.ofSeconds;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import java.time.Instant;
 import java.util.Map;
 
 import org.eclipse.microprofile.reactive.messaging.spi.Connector;
 import org.junit.jupiter.api.Test;
 
 import com.github.sarxos.ha.examples.leak.LeakGuard;
+import com.github.sarxos.ha.examples.pump.Pump;
+import com.github.sarxos.ha.examples.pump.TankPump;
 import com.github.sarxos.ha.examples.thermostat.Thermostat;
 import com.github.sarxos.ha.testkit.DeviceProbe;
 
@@ -32,7 +44,8 @@ import jakarta.inject.Inject;
 /**
  * The application starts again, and the broker sends the states it retained before the restart.
  * The eco mode of the thermostat is a setting, so it gets back its value. The water supply of the
- * leak guard is {@code @Transient}, so it stays closed, although the broker says it was open.
+ * leak guard is {@code @Transient}, so it stays closed, although the broker says it was open. The
+ * pump of the tank tripped before the restart, so it stays tripped.
  */
 @QuarkusTest
 @TestProfile(RestartTest.Restore.class)
@@ -69,6 +82,34 @@ class RestartTest {
 	@Inject
 	DeviceProbe<LeakGuard> leakGuard;
 
+	@Inject
+	DeviceProbe<TankPump> tankPump;
+
+	@Test
+	void test_trippedPumpStaysTripped() {
+
+		deliver(tankPump, UPPER_LEVEL, "80");
+		deliver(tankPump, LOWER_LEVEL, "20");
+		deliver(tankPump, MAX_PUMP_TIME, "10");
+		deliver(tankPump, PUMP_STATE, """
+			{"state":"Tripped","attributes":{"at":"2026-12-24T18:00:00Z"}}""");
+
+		await()
+			.atMost(ofSeconds(5))
+			.until(() -> Boolean.TRUE.equals(tankPump.get(PUMP_TRIPPED)));
+
+		final var at = Instant.parse("2026-12-24T18:00:00Z");
+
+		// The tank is full, but a tripped pump does not start.
+
+		tankPump
+			.hold(LEVEL, 85.0)
+			.tick()
+			.expect(PUMP, false);
+
+		assertThat(tankPump.<Pump> state()).isEqualTo(new Pump.Tripped(at));
+	}
+
 	@Test
 	void test_settingComesBackAndValveStaysClosed() {
 
@@ -76,6 +117,7 @@ class RestartTest {
 		deliver(thermostat, COMFORT_TEMPERATURE, "22");
 		deliver(thermostat, ECO_TEMPERATURE, "18");
 		deliver(thermostat, HYSTERESIS, "0.5");
+		deliver(thermostat, HEATER_STATE, "{\"state\":\"Idle\"}");
 		deliver(thermostat, ECO_MODE, "ON");
 
 		// The application takes the retained values one after the other. When the thermostat is

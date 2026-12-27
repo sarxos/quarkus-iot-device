@@ -42,12 +42,19 @@ final class ObserverRules {
 
 		return observers
 			.stream()
-			.map(observer -> check(observer, byId))
+			.map(observer -> checkObserver(observer, byId))
 			.flatMap(Optional::stream)
 			.toList();
 	}
 
-	private static Optional<ModelException> check(
+	/**
+	 * Checks that the entity of one observer exists, and that the observer takes its type of value.
+	 *
+	 * @param observer the observer
+	 * @param byId the entities of all devices by identifier
+	 * @return Error, empty when the observer can be called
+	 */
+	private static Optional<ModelException> checkObserver(
 		final EntityObserverBuildItem observer,
 		final Map<String, List<EntityBuildItem>> byId) {
 

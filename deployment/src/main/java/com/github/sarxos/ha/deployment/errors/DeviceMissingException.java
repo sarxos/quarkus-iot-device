@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.getDeclaringClass;
 import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
 
 import java.util.Map;
@@ -32,7 +33,7 @@ public final class DeviceMissingException extends ModelException {
 	private static String message(final AnnotationTarget member) {
 
 		final var entity = describe(member);
-		final var owner = owner(member);
+		final var owner = getDeclaringClass(member);
 		final var ownerName = owner.name();
 		final var ownerSimpleName = owner.simpleName();
 		final var values = Map.of(

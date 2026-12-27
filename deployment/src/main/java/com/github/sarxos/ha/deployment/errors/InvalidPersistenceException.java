@@ -4,6 +4,7 @@ import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
 
 import java.util.Map;
 
+import org.jboss.jandex.DotName;
 import org.jboss.jandex.FieldInfo;
 
 import com.github.sarxos.ha.api.Persistent;
@@ -15,8 +16,8 @@ import com.github.sarxos.ha.api.Transient;
 /**
  * A wrong declaration of whether a value survives a restart: {@link Transient} together with
  * {@link Persistent}, one of them on an entity that a human does not set, on an entity with
- * {@link When} or on a field that is not an entity, or the Java keyword {@code transient} on an
- * entity field.
+ * {@link When}, on a field that is not an entity or on a type that is not a state of a reducer, or
+ * the Java keyword {@code transient} on an entity field.
  */
 @SuppressWarnings("serial")
 public final class InvalidPersistenceException extends ModelException {
@@ -45,6 +46,45 @@ public final class InvalidPersistenceException extends ModelException {
 			Entity ${entity} has both @Transient and @Persistent. Keep @Transient when the entity \
 			must start from its initial value after a restart, or keep @Persistent (or nothing, it \
 			is the default) when it must get back its value from before the restart.""", values));
+	}
+
+	/**
+	 * Creates the exception for a state of a reducer with both {@link Transient} and
+	 * {@link Persistent}.
+	 *
+	 * @param type the record of the state
+	 * @return The exception
+	 */
+	public static InvalidPersistenceException bothOnState(final DotName type) {
+
+		final var state = describe(type);
+		final var values = Map.of("state", state);
+
+		return new InvalidPersistenceException(substitute("""
+			State ${state} has both @Transient and @Persistent. Keep @Transient when the reducer \
+			must start from its initial state after a restart, or keep @Persistent (or nothing, \
+			it is the default) when it must come back to this state.""", values));
+	}
+
+	/**
+	 * Creates the exception for {@link Transient} or {@link Persistent} on a type that is not a
+	 * state of a reducer.
+	 *
+	 * @param type the annotated type
+	 * @param annotation the simple name of the annotation, for example {@link Transient}
+	 * @return The exception
+	 */
+	public static InvalidPersistenceException notState(final DotName type, final String annotation) {
+
+		final var typeName = describe(type);
+		final var values = Map.of(
+			"typeName", typeName,
+			"annotation", annotation);
+
+		return new InvalidPersistenceException(substitute("""
+			Type ${typeName} has @${annotation}, but it is not a state of a reducer, so the \
+			framework ignores the annotation. Put it on a record that is one of the states, or \
+			remove @${annotation}.""", values));
 	}
 
 	/**
@@ -111,7 +151,8 @@ public final class InvalidPersistenceException extends ModelException {
 		return new InvalidPersistenceException(substitute("""
 			Entity ${entity} has @${annotation}, but it also has @When. Its value comes from the \
 			state of the reducer, so the state type of the reducer decides what survives a \
-			restart. Remove @${annotation} from the entity, and put it on the state type instead.\
+			restart. Remove @${annotation} from the entity, and put it on the record of the state \
+			instead.\
 			""", values));
 	}
 

@@ -9,6 +9,7 @@ import java.util.Map;
 
 import com.github.sarxos.ha.runtime.DeviceDescriptor;
 import com.github.sarxos.ha.runtime.EntityDescriptor;
+import com.github.sarxos.ha.runtime.ReducerStateCodec;
 
 
 /**
@@ -23,6 +24,29 @@ final class Discovery {
 	 * Home Assistant component of event entities.
 	 */
 	private static final String EVENT = "event";
+
+	/**
+	 * Device class of a sensor with a fixed list of values.
+	 */
+	private static final String ENUM = "enum";
+
+	/**
+	 * Category of the entities that show how the device works. Home Assistant lists them apart from
+	 * the main ones.
+	 */
+	private static final String DIAGNOSTIC = "diagnostic";
+
+	/**
+	 * Takes the name of the state from the JSON of a reducer state, see {@link ReducerStateCodec}.
+	 */
+	private static final String STATE_TEMPLATE = "{{ value_json.%s }}"
+		.formatted(ReducerStateCodec.STATE);
+
+	/**
+	 * Takes the attributes from the same JSON. Home Assistant expects a JSON object as the result.
+	 */
+	private static final String ATTRIBUTES_TEMPLATE = "{{ value_json.%s | tojson }}"
+		.formatted(ReducerStateCodec.ATTRIBUTES);
 
 	private Discovery() {
 		// I am utility dude.
@@ -54,6 +78,7 @@ final class Discovery {
 			case BINARY_SENSOR -> binarySensor(payload, entity);
 			case SWITCH -> switchEntity(payload, topics.command(address));
 			case NUMERIC -> numeric(payload, entity, topics.command(address));
+			case REDUCER -> reducer(payload, entity, topics.state(address));
 		}
 
 		return payload;
@@ -87,7 +112,7 @@ final class Discovery {
 		payload.put("availability_topic", topics.availability());
 		payload.put("state_topic", topics.event(device.id(), eventId));
 		payload.put("event_types", eventTypes);
-		payload.put("entity_category", "diagnostic");
+		payload.put("entity_category", DIAGNOSTIC);
 
 		return payload;
 	}
@@ -123,6 +148,32 @@ final class Discovery {
 		payload.put("step", entity.step());
 		payload.put("mode", entity.mode());
 		putIfPresent(payload, "unit_of_measurement", entity.unit());
+	}
+
+	/**
+	 * Describes the state of a reducer - a diagnostic sensor with a fixed list of values. The state
+	 * and its attributes come from one topic, so Home Assistant never shows the attributes of
+	 * another state.
+	 *
+	 * @param payload the discovery payload to fill
+	 * @param entity the descriptor of the state
+	 * @param stateTopic the state topic
+	 */
+	private static void reducer(
+		final Map<String, Object> payload,
+		final EntityDescriptor entity,
+		final String stateTopic) {
+
+		final var stateNames = entity
+			.reduction()
+			.stateNames();
+
+		payload.put("value_template", STATE_TEMPLATE);
+		payload.put("json_attributes_topic", stateTopic);
+		payload.put("json_attributes_template", ATTRIBUTES_TEMPLATE);
+		payload.put("device_class", ENUM);
+		payload.put("options", stateNames);
+		payload.put("entity_category", DIAGNOSTIC);
 	}
 
 	private static Map<String, Object> device(final DeviceDescriptor device) {

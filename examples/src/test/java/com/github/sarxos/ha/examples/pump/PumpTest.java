@@ -59,7 +59,7 @@ class PumpTest {
 		return switch (name) {
 			case "Off" -> new Off();
 			case "Running" -> new Running(START);
-			case "Tripped" -> new Tripped();
+			case "Tripped" -> new Tripped(START);
 			default -> throw new IllegalArgumentException("Unknown state " + name);
 		};
 	}

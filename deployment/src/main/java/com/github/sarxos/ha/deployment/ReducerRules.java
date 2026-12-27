@@ -5,29 +5,30 @@ import static com.github.sarxos.ha.deployment.HaDotNames.INSTANT;
 import static com.github.sarxos.ha.deployment.HaDotNames.POLICY_ANNOTATIONS;
 import static com.github.sarxos.ha.deployment.HaDotNames.SAMPLING;
 import static com.github.sarxos.ha.deployment.HaDotNames.WHEN;
+import static com.github.sarxos.ha.deployment.ReducerStateScanner.findSubtypes;
+import static com.github.sarxos.ha.deployment.ReducerStateScanner.isSealed;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isReducer;
+import static com.github.sarxos.ha.deployment.utils.IndexUtils.findFieldsWith;
+import static com.github.sarxos.ha.deployment.utils.TypeUtils.boxed;
 import static com.github.sarxos.ha.runtime.EntityKind.BINARY_SENSOR;
 import static com.github.sarxos.ha.runtime.EntityKind.SWITCH;
-import static java.util.stream.Collectors.toCollection;
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.mapping;
+import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import java.lang.reflect.Modifier;
 import java.time.Instant;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Stream;
 
-import org.jboss.jandex.AnnotationTarget.Kind;
 import org.jboss.jandex.ClassInfo;
-import org.jboss.jandex.DotName;
 import org.jboss.jandex.FieldInfo;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
@@ -40,7 +41,6 @@ import com.github.sarxos.ha.deployment.errors.InvalidWhenException;
 import com.github.sarxos.ha.deployment.errors.ModelException;
 import com.github.sarxos.ha.deployment.errors.UnknownEntityException;
 import com.github.sarxos.ha.deployment.utils.EntityItemUtils;
-import com.github.sarxos.ha.deployment.utils.TypeUtils;
 
 
 /**
@@ -70,14 +70,6 @@ final class ReducerRules {
 		List<EntityBuildItem> whens,
 		Map<String, EntityBuildItem> entities) {}
 
-	/**
-	 * The states a reducer can be in, found from its sealed type.
-	 *
-	 * @param subtypes all permitted subtypes, also through sealed subtypes, for {@code @When}
-	 * @param concrete the subtypes that can have instances, for the initial state
-	 */
-	private record ReducerStates(Set<DotName> subtypes, Set<DotName> concrete) {}
-
 	private ReducerRules() {
 		// Pure checks, nothing to keep between them.
 	}
@@ -91,10 +83,10 @@ final class ReducerRules {
 	 */
 	static List<ModelException> check(final IndexView index, final List<EntityBuildItem> entities) {
 
-		final var orphans = orphanWhens(index, entities);
+		final var orphans = checkOrphanWhens(index, entities);
 		final var devices = devices(entities)
 			.stream()
-			.map(device -> check(index, device))
+			.map(device -> checkDevice(index, device))
 			.flatMap(List::stream);
 
 		return Stream
@@ -120,18 +112,6 @@ final class ReducerRules {
 	}
 
 	/**
-	 * Returns the concrete states of a sealed type, for example {@code Idle} and {@code Heating}
-	 * of {@code Heater}.
-	 *
-	 * @param index the index of the application
-	 * @param stateType the sealed state type
-	 * @return The classes that can have instances
-	 */
-	static Set<DotName> concreteStates(final IndexView index, final DotName stateType) {
-		return states(index, stateType).concrete();
-	}
-
-	/**
 	 * Checks whether a device passes all rules, so its reducer can be registered.
 	 *
 	 * @param index the index of the application
@@ -140,7 +120,7 @@ final class ReducerRules {
 	 */
 	private static boolean hasNoProblems(final IndexView index, final DeviceReducers device) {
 
-		final var problems = check(index, device);
+		final var problems = checkDevice(index, device);
 
 		return problems.isEmpty();
 	}
@@ -202,12 +182,12 @@ final class ReducerRules {
 	 * @param device the device
 	 * @return The problems of the device
 	 */
-	private static List<ModelException> check(final IndexView index, final DeviceReducers device) {
+	private static List<ModelException> checkDevice(final IndexView index, final DeviceReducers device) {
 
 		final var reducers = device.declaredReducers();
 
 		if (reducers.isEmpty()) {
-			return withoutReducer(device);
+			return checkWhensWithoutReducer(device);
 		}
 
 		if (reducers.size() > 1) {
@@ -215,18 +195,19 @@ final class ReducerRules {
 		}
 
 		final var reducer = reducers.getFirst();
-		final var shape = shape(index, reducer);
+		final var shape = checkShape(index, reducer);
 
 		if (!shape.isEmpty()) {
 			return shape;
 		}
 
-		final var states = states(index, reducer.stateType());
 		final var problems = new ArrayList<ModelException>();
 
-		problems.addAll(initial(index, reducer, states));
-		problems.addAll(inputs(reducer, device));
-		problems.addAll(whens(index, reducer, device, states));
+		problems.addAll(checkRecords(reducer));
+		problems.addAll(checkNames(reducer));
+		problems.addAll(checkInitial(index, reducer));
+		problems.addAll(checkInputs(reducer, device));
+		problems.addAll(checkWhens(index, reducer, device));
 
 		return List.copyOf(problems);
 	}
@@ -237,7 +218,7 @@ final class ReducerRules {
 	 * @param device the device
 	 * @return One problem per {@code @When} entity
 	 */
-	private static List<ModelException> withoutReducer(final DeviceReducers device) {
+	private static List<ModelException> checkWhensWithoutReducer(final DeviceReducers device) {
 		return device
 			.whens()
 			.stream()
@@ -270,7 +251,7 @@ final class ReducerRules {
 	 * @param reducer the reducer
 	 * @return The problems of the shape
 	 */
-	private static List<ModelException> shape(final IndexView index, final ReducerBuildItem reducer) {
+	private static List<ModelException> checkShape(final IndexView index, final ReducerBuildItem reducer) {
 
 		final var method = reducer.method();
 		final var flags = method.flags();
@@ -322,21 +303,6 @@ final class ReducerRules {
 	}
 
 	/**
-	 * Checks whether a type is sealed. A primitive type, {@code void} or a type outside the index
-	 * is not.
-	 *
-	 * @param index the index of the application
-	 * @param type the name of the type
-	 * @return True when the index has the type and the type is sealed
-	 */
-	private static boolean isSealed(final IndexView index, final DotName type) {
-
-		final var info = index.getClassByName(type);
-
-		return info != null && info.isSealed();
-	}
-
-	/**
 	 * Checks whether the first parameter of the reducer takes the current state.
 	 *
 	 * @param reducer the reducer
@@ -358,27 +324,62 @@ final class ReducerRules {
 	}
 
 	/**
+	 * Checks that each state is a record. The state goes to the broker and comes back after a
+	 * restart, so the framework must know its data, and a record declares them.
+	 *
+	 * @param reducer the reducer
+	 * @return One problem per state that is not a record
+	 */
+	private static List<ModelException> checkRecords(final ReducerBuildItem reducer) {
+		return reducer
+			.states()
+			.stream()
+			.filter(state -> !state.isRecord())
+			.<ModelException> map(state -> InvalidReducerException.notRecord(reducer.method(), state.name()))
+			.toList();
+	}
+
+	/**
+	 * Checks that no two states have the same simple name. The name is the value of the state in
+	 * Home Assistant, and the framework finds the state by it after a restart.
+	 *
+	 * @param reducer the reducer
+	 * @return One problem per repeated name
+	 */
+	private static List<ModelException> checkNames(final ReducerBuildItem reducer) {
+
+		final var statesByName = reducer
+			.states()
+			.stream()
+			.collect(groupingBy(ClassInfo::simpleName, LinkedHashMap::new, mapping(ClassInfo::name, toList())));
+
+		return statesByName
+			.entrySet()
+			.stream()
+			.filter(entry -> entry.getValue().size() > 1)
+			.<ModelException> map(entry -> InvalidReducerException
+				.sameName(reducer.method(), entry.getKey(), entry.getValue()))
+			.toList();
+	}
+
+	/**
 	 * Checks that the initial state is a concrete state of the reducer that the framework can
 	 * create.
 	 *
 	 * @param index the index of the application
 	 * @param reducer the reducer
-	 * @param states the states of the reducer
 	 * @return The problems of the initial state
 	 */
-	private static List<ModelException> initial(
-		final IndexView index,
-		final ReducerBuildItem reducer,
-		final ReducerStates states) {
+	private static List<ModelException> checkInitial(final IndexView index, final ReducerBuildItem reducer) {
 
 		final var method = reducer.method();
 		final var initial = reducer.initial();
-		final var concrete = states.concrete();
+		final var stateNames = reducer.stateNames();
 
 		// The initial state must be a state the sealed type permits, and a class with instances.
 
-		if (!concrete.contains(initial)) {
-			return List.of(InvalidReducerException.initialNotPermitted(method, initial, concrete));
+		if (!stateNames.contains(initial)) {
+			return List.of(InvalidReducerException.initialNotPermitted(method, initial, stateNames));
 		}
 
 		// The framework creates the initial state itself at start, so the class needs a constructor
@@ -438,13 +439,13 @@ final class ReducerRules {
 	 * @param device the device
 	 * @return The problems of the inputs
 	 */
-	private static List<ModelException> inputs(final ReducerBuildItem reducer, final DeviceReducers device) {
+	private static List<ModelException> checkInputs(final ReducerBuildItem reducer, final DeviceReducers device) {
 		return reducer
 			.method()
 			.parameters()
 			.stream()
 			.skip(1)
-			.map(parameter -> input(parameter, reducer, device))
+			.map(parameter -> checkInput(parameter, reducer, device))
 			.flatMap(Optional::stream)
 			.toList();
 	}
@@ -457,7 +458,7 @@ final class ReducerRules {
 	 * @param device the device
 	 * @return The problem of the parameter, empty when the parameter is correct
 	 */
-	private static Optional<ModelException> input(
+	private static Optional<ModelException> checkInput(
 		final MethodParameterInfo parameter,
 		final ReducerBuildItem reducer,
 		final DeviceReducers device) {
@@ -465,7 +466,7 @@ final class ReducerRules {
 		final var annotation = parameter.declaredAnnotation(ENTITY);
 
 		if (annotation == null) {
-			return time(parameter);
+			return checkTime(parameter);
 		}
 
 		final var entityId = annotation
@@ -499,7 +500,7 @@ final class ReducerRules {
 	 * @param parameter the parameter
 	 * @return The problem, empty when the parameter is an {@code Instant}
 	 */
-	private static Optional<ModelException> time(final MethodParameterInfo parameter) {
+	private static Optional<ModelException> checkTime(final MethodParameterInfo parameter) {
 
 		final var type = parameter
 			.type()
@@ -542,7 +543,7 @@ final class ReducerRules {
 	 */
 	private static boolean isSameType(final Type parameter, final Type actual) {
 
-		final var boxed = TypeUtils.boxed(parameter);
+		final var boxed = boxed(parameter);
 
 		return Objects.equals(boxed.name(), actual.name());
 	}
@@ -553,19 +554,17 @@ final class ReducerRules {
 	 * @param index the index of the application
 	 * @param reducer the reducer of the device
 	 * @param device the device
-	 * @param states the states of the reducer
 	 * @return The problems of the {@code @When} entities
 	 */
-	private static List<ModelException> whens(
+	private static List<ModelException> checkWhens(
 		final IndexView index,
 		final ReducerBuildItem reducer,
-		final DeviceReducers device,
-		final ReducerStates states) {
+		final DeviceReducers device) {
 
 		return device
 			.whens()
 			.stream()
-			.map(when -> when(index, when, reducer, states))
+			.map(when -> checkWhen(index, when, reducer))
 			.flatMap(Optional::stream)
 			.toList();
 	}
@@ -578,14 +577,12 @@ final class ReducerRules {
 	 * @param index the index of the application
 	 * @param when the entity with {@code @When}
 	 * @param reducer the reducer of the device
-	 * @param states the states of the reducer
 	 * @return The problem, empty when the entity is correct
 	 */
-	private static Optional<ModelException> when(
+	private static Optional<ModelException> checkWhen(
 		final IndexView index,
 		final EntityBuildItem when,
-		final ReducerBuildItem reducer,
-		final ReducerStates states) {
+		final ReducerBuildItem reducer) {
 
 		final var field = when.field();
 		final var kind = when.kind();
@@ -603,10 +600,12 @@ final class ReducerRules {
 		}
 
 		final var state = when.when();
-		final var subtypes = states.subtypes();
+		final var stateType = reducer.stateType();
+		final var stateNames = reducer.stateNames();
+		final var subtypes = findSubtypes(index, stateType);
 
 		if (!subtypes.contains(state)) {
-			return Optional.of(InvalidWhenException.notPermitted(field, state, reducer.stateType(), states.concrete()));
+			return Optional.of(InvalidWhenException.notPermitted(field, state, stateType, stateNames));
 		}
 
 		if (kind != SWITCH) {
@@ -617,11 +616,9 @@ final class ReducerRules {
 			return Optional.of(InvalidWhenException.initialSwitch(field, state));
 		}
 
-		final var concrete = states
-			.concrete()
-			.contains(state);
+		final var isConcrete = stateNames.contains(state);
 
-		if (!concrete || !isCreatable(index.getClassByName(state))) {
+		if (!isConcrete || !isCreatable(index.getClassByName(state))) {
 			return Optional.of(InvalidWhenException.notCreatable(field, state));
 		}
 
@@ -635,20 +632,16 @@ final class ReducerRules {
 	 * @param entities the entities of all devices
 	 * @return One problem per such field
 	 */
-	private static Stream<ModelException> orphanWhens(final IndexView index, final List<EntityBuildItem> entities) {
+	private static Stream<ModelException> checkOrphanWhens(final IndexView index, final List<EntityBuildItem> entities) {
 
 		final var entityFields = entities
 			.stream()
-			.filter(EntityBuildItem::isField)
+			.filter(EntityBuildItem::isFieldEntity)
 			.map(EntityBuildItem::field)
 			.map(ReducerRules::fieldKey)
 			.collect(toSet());
 
-		return index
-			.getAnnotations(WHEN)
-			.stream()
-			.filter(annotation -> annotation.target().kind() == Kind.FIELD)
-			.map(annotation -> annotation.target().asField())
+		return findFieldsWith(index, List.of(WHEN))
 			.filter(field -> !entityFields.contains(fieldKey(field)))
 			.map(InvalidWhenException::notEntity);
 	}
@@ -661,57 +654,6 @@ final class ReducerRules {
 	 */
 	private static String fieldKey(final FieldInfo field) {
 		return field.declaringClass().name() + "#" + field.name();
-	}
-
-	/**
-	 * Finds the states of a sealed type: its permitted subtypes, and their permitted subtypes when
-	 * they are sealed too.
-	 *
-	 * @param index the index of the application
-	 * @param stateType the sealed state type
-	 * @return All subtypes and the concrete ones
-	 */
-	private static ReducerStates states(final IndexView index, final DotName stateType) {
-
-		final var subtypes = new LinkedHashSet<DotName>();
-		final var pending = new ArrayDeque<DotName>();
-		final var root = index.getClassByName(stateType);
-
-		pending.addAll(root.permittedSubclasses());
-
-		while (!pending.isEmpty()) {
-
-			final var name = pending.poll();
-			final var first = subtypes.add(name);
-			final var info = index.getClassByName(name);
-
-			// A subtype outside the index cannot be checked. The compiler already checked it.
-
-			if (first && info != null && info.isSealed()) {
-				pending.addAll(info.permittedSubclasses());
-			}
-		}
-
-		// The order of permits stays, so messages list the states as the developer wrote them.
-
-		final var concrete = subtypes
-			.stream()
-			.map(index::getClassByName)
-			.filter(ReducerRules::isConcrete)
-			.map(ClassInfo::name)
-			.collect(toCollection(LinkedHashSet::new));
-
-		return new ReducerStates(subtypes, concrete);
-	}
-
-	/**
-	 * Checks whether a class can have instances.
-	 *
-	 * @param info the class, {@code null} when it is outside the index
-	 * @return True for a class that is neither an interface nor abstract
-	 */
-	private static boolean isConcrete(final ClassInfo info) {
-		return info != null && !info.isInterface() && !info.isAbstract();
 	}
 
 	/**

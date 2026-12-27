@@ -25,8 +25,8 @@ import jakarta.inject.Inject;
 /**
  * A setting switch gets back its value from before the restart, like a number. The broker also has
  * retained states for a switch with {@code @Transient} and a switch with {@code @When}, but both
- * keep their initial values. The restore of the heater waits for the setting switch, and does not
- * wait for the other two.
+ * keep their initial values. The restore of the heater waits for the setting switch and for the
+ * state of its reducer, and does not wait for the other two switches.
  */
 class RestoreSwitchTest {
 
@@ -75,6 +75,11 @@ class RestoreSwitchTest {
 		 * Identifier of the power level.
 		 */
 		static final String LEVEL = "level";
+
+		/**
+		 * Identifier of the reducer state.
+		 */
+		static final String MODE = "mode";
 
 		/**
 		 * A setting, persistent by default. It starts OFF.
@@ -160,11 +165,13 @@ class RestoreSwitchTest {
 			.atMost(ofSeconds(5))
 			.until(() -> lamp.<Double> get(TestLamp.BRIGHTNESS) == 80.0);
 
-		// The heater still waits for the eco mode, so it has not restored the level yet.
+		// The heater still waits for the eco mode and for its mode, so it has not restored the
+		// level yet.
 
 		heater.expect(Heater.LEVEL, 50.0);
 
 		RetainedStates.deliver(mqtt, Heater.ID, Heater.ECO_MODE, "ON");
+		RetainedStates.deliver(mqtt, Heater.ID, Heater.MODE, "{\"state\":\"Idle\"}");
 
 		await()
 			.atMost(ofSeconds(5))

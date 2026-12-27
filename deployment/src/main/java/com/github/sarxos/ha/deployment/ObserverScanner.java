@@ -3,7 +3,7 @@ package com.github.sarxos.ha.deployment;
 import static com.github.sarxos.ha.deployment.HaDotNames.ENTITY;
 import static com.github.sarxos.ha.deployment.HaDotNames.OBSERVES;
 import static com.github.sarxos.ha.deployment.HaDotNames.OBSERVES_ASYNC;
-import static org.jboss.jandex.AnnotationTarget.Kind.METHOD_PARAMETER;
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.isMethodParameter;
 
 import java.util.List;
 
@@ -40,9 +40,7 @@ final class ObserverScanner {
 	}
 
 	private static boolean isOnParameter(final AnnotationInstance annotation) {
-		return annotation
-			.target()
-			.kind() == METHOD_PARAMETER;
+		return isMethodParameter(annotation.target());
 	}
 
 	private static boolean isOnObservedEvent(final AnnotationInstance annotation) {

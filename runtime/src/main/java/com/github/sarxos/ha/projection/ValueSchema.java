@@ -1,5 +1,7 @@
 package com.github.sarxos.ha.projection;
 
+import static com.github.sarxos.ha.runtime.ReducerStateCodec.ATTRIBUTES;
+import static com.github.sarxos.ha.runtime.ReducerStateCodec.STATE;
 import static java.util.stream.Collectors.joining;
 
 import java.util.LinkedHashMap;
@@ -7,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import com.github.sarxos.ha.runtime.ReducerStateCodec;
 import com.github.sarxos.ha.runtime.Values;
 
 
@@ -19,6 +22,8 @@ import com.github.sarxos.ha.runtime.Values;
  * <li>A number is written with a dot and without grouping, for example {@code 42.5}. This is also a
  * number in JSON, so the schema has a number type and can have a range.</li>
  * <li>A text is any text.</li>
+ * <li>A state of a reducer is a JSON object with the name of the state and its attributes, see
+ * {@link ReducerStateCodec}.</li>
  * </ul>
  * A command of a number has its range and a state has none ({@link #ofCommand}, {@link #ofState}). The schema only
  * describes. The registry validates every command itself.
@@ -29,6 +34,11 @@ public final class ValueSchema {
 	 * Schema type of a text.
 	 */
 	public static final String STRING = "string";
+
+	/**
+	 * Schema type of a JSON object.
+	 */
+	private static final String OBJECT = "object";
 
 	/**
 	 * Hidden, because the class has static methods only.
@@ -116,6 +126,13 @@ public final class ValueSchema {
 	 */
 	private static Map<String, Object> type(final EntityView entity) {
 
+		final var states = entity.states();
+		final var isReducer = states != null;
+
+		if (isReducer) {
+			return stateType(states);
+		}
+
 		final var valueType = entity.valueType();
 
 		return switch (valueType) {
@@ -141,6 +158,34 @@ public final class ValueSchema {
 
 		type.put("type", STRING);
 		type.put("enum", List.of(on, off));
+
+		return type;
+	}
+
+	/**
+	 * Describes the state of a reducer. The attributes depend on the state, so the schema does not
+	 * list them.
+	 *
+	 * @param states names of the states
+	 * @return Part of the schema with the type
+	 */
+	private static Map<String, Object> stateType(final List<String> states) {
+
+		final var name = new LinkedHashMap<String, Object>();
+
+		name.put("type", STRING);
+		name.put("enum", states);
+
+		final var properties = new LinkedHashMap<String, Object>();
+
+		properties.put(STATE, name);
+		properties.put(ATTRIBUTES, Map.of("type", OBJECT));
+
+		final var type = new LinkedHashMap<String, Object>();
+
+		type.put("type", OBJECT);
+		type.put("properties", properties);
+		type.put("required", List.copyOf(properties.keySet()));
 
 		return type;
 	}

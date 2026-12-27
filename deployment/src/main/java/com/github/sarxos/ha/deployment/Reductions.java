@@ -1,18 +1,18 @@
 package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.HaDotNames.ENTITY;
+import static com.github.sarxos.ha.deployment.HaDotNames.TRANSIENT;
+import static com.github.sarxos.ha.deployment.utils.TypeUtils.isPrimitive;
 
-import java.util.List;
-
-import org.jboss.jandex.DotName;
-import org.jboss.jandex.IndexView;
+import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.MethodParameterInfo;
 
-import com.github.sarxos.ha.deployment.utils.TypeUtils;
+import com.github.sarxos.ha.api.Transient;
 import com.github.sarxos.ha.runtime.ReducerArgument;
 import com.github.sarxos.ha.runtime.ReducerArgument.Current;
 import com.github.sarxos.ha.runtime.ReducerArgument.Input;
 import com.github.sarxos.ha.runtime.ReducerArgument.Now;
+import com.github.sarxos.ha.runtime.ReducerState;
 import com.github.sarxos.ha.runtime.Reduction;
 
 
@@ -33,7 +33,7 @@ final class Reductions {
 	 * Describes how the framework calls a reducer method.
 	 *
 	 * @param reducer the state of a reducer, declared by a method with {@code @Reducer}
-	 * @return The initial state and the arguments of the method
+	 * @return The initial state, the arguments of the method and all states
 	 */
 	static Reduction of(final EntityBuildItem reducer) {
 
@@ -45,27 +45,42 @@ final class Reductions {
 			.map(Reductions::argument)
 			.toList();
 
-		return new Reduction(EntityDescriptors.load(view.initial()), arguments);
+		final var initial = EntityDescriptors.load(view.initial());
+		final var states = view
+			.states()
+			.stream()
+			.map(Reductions::state)
+			.toList();
+
+		return new Reduction(initial, arguments, states);
 	}
 
 	/**
-	 * Returns the classes the runtime creates with reflection: the concrete states of each state
-	 * type.
+	 * Describes one state of a reducer.
 	 *
-	 * @param index the index of the application
-	 * @param reducers the valid reducers
-	 * @return Binary names of the classes, each once
+	 * @param type the record of the state
+	 * @return The state with its name in Home Assistant
 	 */
-	static String[] reflectiveClasses(final IndexView index, final List<ReducerBuildItem> reducers) {
-		return reducers
-			.stream()
-			.map(ReducerBuildItem::stateType)
-			.distinct()
-			.map(stateType -> ReducerRules.concreteStates(index, stateType))
-			.flatMap(states -> states
-				.stream()
-				.map(DotName::toString))
-			.toArray(String[]::new);
+	private static ReducerState state(final ClassInfo type) {
+
+		final var name = type.simpleName();
+		final var stateClass = EntityDescriptors.load(type.name());
+		final var isPersistent = isPersistentState(type);
+
+		return new ReducerState(name, stateClass, isPersistent);
+	}
+
+	/**
+	 * Checks whether a state comes back after a restart. It does by default.
+	 *
+	 * @param state the record of the state
+	 * @return True for a state without {@link Transient}
+	 */
+	static boolean isPersistentState(final ClassInfo state) {
+
+		final var isTransient = state.hasDeclaredAnnotation(TRANSIENT);
+
+		return !isTransient;
 	}
 
 	/**
@@ -93,7 +108,7 @@ final class Reductions {
 
 		// A primitive parameter cannot take null, so the reducer waits for the first value.
 
-		final var required = TypeUtils.isPrimitive(parameter);
+		final var required = isPrimitive(parameter);
 
 		return new Input(entity, required);
 	}

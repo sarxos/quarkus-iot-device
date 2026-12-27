@@ -1,19 +1,21 @@
 package com.github.sarxos.ha.deployment;
 
+import static com.github.sarxos.ha.deployment.EntityScanner.isEntityCandidate;
 import static com.github.sarxos.ha.deployment.HaDotNames.ENTITY_ANNOTATIONS;
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.getDeclaringClass;
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.isMethod;
 import static com.github.sarxos.ha.deployment.utils.IdUtils.isValidId;
+import static com.github.sarxos.ha.deployment.utils.IndexUtils.findElementsWith;
 import static java.util.stream.Collectors.toSet;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import static org.jboss.jandex.AnnotationTarget.Kind.FIELD;
 import static org.jboss.jandex.AnnotationTarget.Kind.METHOD;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
@@ -48,7 +50,7 @@ final class DeviceRules {
 	 * @param devices the device classes
 	 * @return One error per device with an invalid identifier
 	 */
-	static List<ModelException> ids(final List<DeviceClassBuildItem> devices) {
+	static List<ModelException> checkIds(final List<DeviceClassBuildItem> devices) {
 		return devices
 			.stream()
 			.filter(DeviceRules::hasInvalidId)
@@ -108,9 +110,9 @@ final class DeviceRules {
 	}
 
 	/**
-	 * Finds orphans. An orphan is an entity field or an entity method in a class that is not a
-	 * device class and not a superclass of a device class. No device has the member, so it never
-	 * becomes an entity.
+	 * Checks that there are no orphans. An orphan is an entity field or an entity method in a class
+	 * that is not a device class and not a superclass of a device class. No device has the member,
+	 * so it never becomes an entity.
 	 * <p>
 	 * Methods of interfaces are not checked. An interface is a mixin. A mixin method becomes an
 	 * entity of each device that implements the interface. A library can offer a mixin that no
@@ -120,7 +122,7 @@ final class DeviceRules {
 	 * @param entities the entities owned by devices
 	 * @return Problems found, empty when every entity member belongs to a device
 	 */
-	static List<ModelException> check(final IndexView index, final List<EntityBuildItem> entities) {
+	static List<ModelException> checkOrphans(final IndexView index, final List<EntityBuildItem> entities) {
 
 		// Names of device classes and of all their superclasses. An entity member must be declared
 		// in one of them. We compare names and not ClassInfo objects. Jandex compares ClassInfo by
@@ -133,11 +135,7 @@ final class DeviceRules {
 			.flatMap(device -> classHierarchy(index, device.type()))
 			.collect(toSet());
 
-		return ENTITY_ANNOTATIONS
-			.stream()
-			.map(index::getAnnotations)
-			.flatMap(Collection::stream)
-			.map(AnnotationInstance::target)
+		return findElementsWith(index, ENTITY_ANNOTATIONS)
 			.filter(DeviceRules::isEntityMember)
 			.filter(DeviceRules::isNotMixinMethod)
 			.filter(member -> isOrphan(member, deviceClasses))
@@ -170,7 +168,7 @@ final class DeviceRules {
 	private static boolean isEntityMember(final AnnotationTarget target) {
 		return switch (target.kind()) {
 			case FIELD -> true;
-			case METHOD -> EntityScanner.isEntityCandidate(target.asMethod());
+			case METHOD -> isEntityCandidate(target.asMethod());
 			default -> false;
 		};
 	}
@@ -181,18 +179,13 @@ final class DeviceRules {
 	 */
 	private static boolean isNotMixinMethod(final AnnotationTarget member) {
 
-		final var method = member.kind() == METHOD;
-
-		if (!method) {
+		if (!isMethod(member)) {
 			return true;
 		}
 
-		final var mixin = member
-			.asMethod()
-			.declaringClass()
-			.isInterface();
+		final var isMixin = getDeclaringClass(member).isInterface();
 
-		return !mixin;
+		return !isMixin;
 	}
 
 	/**
@@ -210,30 +203,10 @@ final class DeviceRules {
 	 */
 	private static boolean isOrphan(final AnnotationTarget member, final Set<DotName> deviceClasses) {
 
-		final var declaringClass = declaringClass(member);
+		final var declaringClass = getDeclaringClass(member).name();
 		final var inDevice = deviceClasses.contains(declaringClass);
 
 		return !inDevice;
 	}
 
-	/**
-	 * Returns the name of the class that declares the member. The member is a field or a method,
-	 * because {@link #isEntityMember} lets only these through.
-	 */
-	private static DotName declaringClass(final AnnotationTarget member) {
-
-		final var field = member.kind() == FIELD;
-
-		if (field) {
-			return member
-				.asField()
-				.declaringClass()
-				.name();
-		}
-
-		return member
-			.asMethod()
-			.declaringClass()
-			.name();
-	}
 }

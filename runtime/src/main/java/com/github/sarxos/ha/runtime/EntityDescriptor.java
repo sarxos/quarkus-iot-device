@@ -38,8 +38,8 @@ import com.github.sarxos.ha.api.Transient;
  * @param reduction how the framework calls the reducer method, only for the state of a reducer
  * @param when the state of the reducer in which this entity is ON, only for an entity with
  *            {@link When}
- * @param persistent true for an entity that gets back its value from before a restart, a switch
- *            or a number without {@link Transient} and without {@link When}
+ * @param persistent true for an entity that gets back its value from before a restart, see
+ *            {@link #isPersistent()}
  */
 public record EntityDescriptor(
 	DeviceDescriptor device,
@@ -133,12 +133,12 @@ public record EntityDescriptor(
 
 	/**
 	 * Indicates whether this entity gets back its value from before a restart, for example from the
-	 * state that the MQTT broker retains. Only an entity that a human sets can be persistent, and
-	 * it is persistent by default. A switch that drives hardware opts out with {@link Transient}.
-	 * A switch with {@link When} is never persistent, because its value comes from the state of
-	 * the reducer.
+	 * state that the MQTT broker retains. An entity that a human sets is persistent by default. A
+	 * switch that drives hardware opts out with {@link Transient}. A switch with {@link When} is
+	 * never persistent, because its value comes from the state of the reducer. That state is
+	 * persistent, unless all its states have {@link Transient}.
 	 *
-	 * @return True for a switch or a number without {@link Transient} and without {@link When}
+	 * @return True when the entity gets back its value after a restart
 	 */
 	public boolean isPersistent() {
 		return persistent;

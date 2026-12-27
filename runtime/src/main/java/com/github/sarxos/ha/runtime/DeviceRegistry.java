@@ -1,10 +1,12 @@
 package com.github.sarxos.ha.runtime;
 
 import static com.github.sarxos.ha.utils.EntityUtils.isNumericEntity;
+import static com.github.sarxos.ha.utils.EntityUtils.isReducerEntity;
 import static com.github.sarxos.ha.utils.EntityUtils.isWritableEntity;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toSet;
 import static org.apache.commons.lang3.StringUtils.isBlank;
+import static org.apache.commons.lang3.exception.ExceptionUtils.throwableOfType;
 
 import java.time.Duration;
 import java.util.Collection;
@@ -21,7 +23,6 @@ import java.util.function.Supplier;
 import org.apache.commons.lang3.Range;
 import org.apache.commons.lang3.concurrent.locks.LockingVisitors;
 import org.apache.commons.lang3.concurrent.locks.LockingVisitors.ReentrantLockVisitor;
-import org.apache.commons.lang3.exception.ExceptionUtils;
 
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
@@ -32,6 +33,7 @@ import com.github.sarxos.ha.runtime.CommandGuard.Trial.Refused;
 import com.github.sarxos.ha.runtime.DeviceMessage.EndRestore;
 import com.github.sarxos.ha.runtime.DeviceMessage.RestoreValue;
 import com.github.sarxos.ha.runtime.DeviceMessage.SetValue;
+import com.github.sarxos.ha.utils.EntityUtils;
 
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ClientProxy;
@@ -108,6 +110,9 @@ public class DeviceRegistry {
 
 	@Inject
 	TimeService time;
+
+	@Inject
+	ReducerStateCodec reducerStates;
 
 	@Inject
 	Event<DeviceReadyEvent> deviceReady;
@@ -189,8 +194,9 @@ public class DeviceRegistry {
 
 	/**
 	 * Starts the restore of values from before the restart. Each device with entities to restore
-	 * queues its commands until all its values come, or until the restore window ends. When the
-	 * window ends, the registry fires {@link RestoreEndedEvent}.
+	 * queues its commands until all its values come, or until the restore window ends. Its reducer
+	 * waits too, see {@link #isRestoring}. The reducers of the other devices run their first step.
+	 * When the window ends, the registry fires {@link RestoreEndedEvent}.
 	 *
 	 * @param entities entities to restore, of any devices
 	 * @param window how long the values can come, zero turns the restore off
@@ -211,6 +217,7 @@ public class DeviceRegistry {
 			restore
 				.takeEarly()
 				.forEach(value -> restoreValue(model, value.address(), value.raw()));
+			touchReducers(model.allEntities());
 			return null;
 		});
 	}
@@ -221,10 +228,45 @@ public class DeviceRegistry {
 	 * {@link RestoreEndedEvent} is not fired.
 	 */
 	public void skipRestore() {
-		write(_ -> {
+		write(model -> {
 			restore.skip();
+			touchReducers(model.allEntities());
 			return null;
 		});
+	}
+
+	/**
+	 * Checks whether a device can still get values from before the restart. Until then its reducer
+	 * must not run. It would decide from the initial state and the initial numbers, for example
+	 * start a pump that tripped before the restart. Every device restores from the start of the
+	 * application until {@link #startRestore} or {@link #skipRestore}, and a device that awaits
+	 * values also until it is ready.
+	 *
+	 * @param deviceId device identifier
+	 * @return True when the reducer of the device must wait
+	 */
+	boolean isRestoring(final String deviceId) {
+		return lockedModel.applyReadLocked(model -> {
+
+			final var isBeforeStart = !restore.isStarted();
+			final var isAwaitingValues = model.behaviorOf(deviceId) instanceof Restoring;
+
+			return isBeforeStart || isAwaitingValues;
+		});
+	}
+
+	/**
+	 * Marks the reducers for a step, after they waited for the restore. Each of them runs once, at
+	 * the end of the transaction. A reducer of a device that still restores does nothing in its
+	 * step, and is marked again when the device is ready.
+	 *
+	 * @param entities the entities of one or more devices
+	 */
+	private void touchReducers(final List<EntityState<?>> entities) {
+		entities
+			.stream()
+			.filter(EntityUtils::isReducerEntity)
+			.forEach(graph::touch);
 	}
 
 	/**
@@ -268,7 +310,7 @@ public class DeviceRegistry {
 
 	/**
 	 * Checks whether the state of an entity must not be published yet, because the entity still
-	 * waits for its restored value.
+	 * waits for its restored value, or the reducer that sets it does.
 	 *
 	 * @param state the entity
 	 * @return True when the state must not be published yet
@@ -601,10 +643,30 @@ public class DeviceRegistry {
 		model.become(deviceId, next);
 
 		if (next != current && next instanceof Running) {
+			stepReducer(model, deviceId);
 			ready(deviceId);
 		}
 
 		return transition.result();
+	}
+
+	/**
+	 * Runs the first step of the reducer of a device that has just restored its values. It runs
+	 * before the transports publish the states, so they publish what the logic decided from the
+	 * restored values. A failure of an observer is logged, and does not go to the caller.
+	 *
+	 * @param model the model
+	 * @param deviceId device identifier
+	 */
+	private void stepReducer(final Model model, final String deviceId) {
+
+		touchReducers(model.entitiesOf(deviceId));
+
+		try {
+			settle();
+		} catch (final RuntimeException e) {
+			Log.errorf(e, "Observers could not handle the first step of the reducer of device %s", deviceId);
+		}
 	}
 
 	/**
@@ -731,6 +793,15 @@ public class DeviceRegistry {
 
 		final var state = found.get();
 
+		// The state has data that a text command cannot give, for example the time of a failure. So
+		// it has no override either, and the inputs of the reducer have one instead.
+
+		if (isReducerEntity(state)) {
+			return CommandResult.rejected("""
+				Entity %s is the state of the device logic, so only the logic changes it"""
+				.formatted(state.id()));
+		}
+
 		if (isWritableEntity(state)) {
 			return apply(state, raw, source);
 		}
@@ -741,6 +812,15 @@ public class DeviceRegistry {
 		return CommandResult.rejected("Entity " + state.id() + " is read-only");
 	}
 
+	/**
+	 * Restores values from before the restart, all of them or none. The state of a reducer does not
+	 * go through the trial of a command. It is what the logic decided before the restart, so the
+	 * logic does not have to accept it again. The entities with {@code @When} follow it at once,
+	 * so the commands that waited for the restore already see them.
+	 *
+	 * @param values the values, in wire format, by entity
+	 * @return Accepted, or rejected with a reason
+	 */
 	private CommandResult restoreValues(final Map<EntityState<?>, String> values) {
 
 		final var parsed = new LinkedHashMap<EntityState<?>, Object>();
@@ -750,18 +830,54 @@ public class DeviceRegistry {
 			final var state = entry.getKey();
 			final var raw = entry.getValue();
 
-			if (!isWritableEntity(state)) {
+			if (!isWritableEntity(state) && !isReducerEntity(state)) {
 				return CommandResult.rejected("Entity %s is read-only".formatted(state.id()));
 			}
 
 			try {
-				parsed.put(state, parse(state.descriptor(), raw));
+				parseRestored(state, raw).ifPresent(value -> parsed.put(state, value));
 			} catch (final IllegalArgumentException e) {
 				return CommandResult.rejected("%s - %s".formatted(state.id(), e.getMessage()));
 			}
 		}
 
-		return assignValidated(parsed, RESTORE);
+		final var result = assignValidated(parsed, RESTORE);
+
+		// When the values are rejected, no entity changed, so there is nothing to compute.
+
+		parsed
+			.keySet()
+			.stream()
+			.filter(EntityUtils::isReducerEntity)
+			.forEach(graph::recomputeSoleReaders);
+
+		return result;
+	}
+
+	/**
+	 * Parses a value from before the restart.
+	 *
+	 * @param state the entity
+	 * @param raw value in wire format
+	 * @return The value, empty for a state of a reducer that starts again from the initial one
+	 * @throws IllegalArgumentException when the value has a wrong format or is outside the range
+	 */
+	private Optional<Object> parseRestored(final EntityState<?> state, final String raw) {
+
+		final var descriptor = state.descriptor();
+
+		if (!isReducerEntity(state)) {
+			return Optional.of(parse(descriptor, raw));
+		}
+
+		final var restored = reducerStates.read(descriptor.reduction(), raw);
+
+		if (restored.isEmpty()) {
+			Log.infof("Reducer %s starts from its initial state, because %s has @Transient",
+				state.address(), raw);
+		}
+
+		return restored;
 	}
 
 	private CommandResult apply(final EntityState<?> state, final String raw, final String source) {
@@ -966,7 +1082,7 @@ public class DeviceRegistry {
 			return validator.validate(bean);
 		} catch (final ValidationException e) {
 
-			final var cause = ExceptionUtils.throwableOfType(e, ConstraintViolationException.class);
+			final var cause = throwableOfType(e, ConstraintViolationException.class);
 
 			if (cause == null) {
 				throw e;

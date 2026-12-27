@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.deployment.utils;
 
+import static io.quarkus.runtime.util.ClassPathUtils.consumeAsPaths;
 import static java.util.stream.Collectors.joining;
 
 import java.io.IOException;
@@ -8,8 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.BiConsumer;
 import java.util.stream.StreamSupport;
-
-import io.quarkus.runtime.util.ClassPathUtils;
 
 
 /**
@@ -31,7 +30,7 @@ public record ResourceFolder(String name) {
 		final var loader = ResourceFolder.class.getClassLoader();
 
 		try {
-			ClassPathUtils.consumeAsPaths(loader, name, folder -> walk(folder, action));
+			consumeAsPaths(loader, name, folder -> walk(folder, action));
 		} catch (final IOException e) {
 			throw new UncheckedIOException("Cannot read the files in " + name, e);
 		}

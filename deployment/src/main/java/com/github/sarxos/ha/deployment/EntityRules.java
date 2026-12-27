@@ -1,13 +1,14 @@
 package com.github.sarxos.ha.deployment;
 
-import static com.github.sarxos.ha.deployment.HaDotNames.ENTITY_ANNOTATIONS;
+import static com.github.sarxos.ha.deployment.EntityScanner.isEntity;
 import static com.github.sarxos.ha.deployment.HaDotNames.POLICY_ANNOTATIONS;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isNumericEntity;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isReadOnlyEntity;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isReducer;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isSensorEntity;
 import static com.github.sarxos.ha.deployment.utils.IdUtils.isValidId;
-import static java.util.function.Function.identity;
+import static com.github.sarxos.ha.deployment.utils.IndexUtils.findAnnotations;
+import static com.github.sarxos.ha.deployment.utils.StreamUtils.concat;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
@@ -63,19 +64,13 @@ final class EntityRules {
 
 		final var declarations = entities
 			.stream()
-			.flatMap(entity -> check(index, entity));
+			.flatMap(entity -> checkEntity(index, entity));
+		final var duplicates = checkDuplicates(entities).stream();
+		final var ids = checkIds(entities).stream();
+		final var ambiguous = checkAmbiguousIds(entities).stream();
+		final var orphans = checkOrphanPolicies(index).stream();
 
-		final var duplicates = duplicates(entities).stream();
-		final var ids = ids(entities).stream();
-		final var ambiguous = ambiguous(entities).stream();
-		final var orphans = orphanPolicies(index).stream();
-		final var identifiers = Stream
-			.of(duplicates, ids, ambiguous, orphans)
-			.flatMap(identity());
-
-		return Stream
-			.concat(declarations, identifiers)
-			.toList();
+		return concat(declarations, duplicates, ids, ambiguous, orphans).toList();
 	}
 
 	/**
@@ -87,7 +82,7 @@ final class EntityRules {
 	 * @param entities the entities of all devices
 	 * @return One error per field or method with an invalid identifier
 	 */
-	private static List<ModelException> ids(final List<EntityBuildItem> entities) {
+	private static List<ModelException> checkIds(final List<EntityBuildItem> entities) {
 		return entities
 			.stream()
 			.filter(EntityRules::hasInvalidId)
@@ -103,12 +98,12 @@ final class EntityRules {
 	 * Home Assistant joins the device identifier and the entity identifier with an underscore, so
 	 * device {@code tank} with entity {@code level_max} and device {@code tank_level} with entity
 	 * {@code max} both give {@code tank_level_max}. Two entities of one device with the same
-	 * identifier are duplicates, which {@link #duplicates(List)} reports.
+	 * identifier are duplicates, which {@link #checkDuplicates(List)} reports.
 	 *
 	 * @param entities the entities of all devices
 	 * @return One error per shared identifier
 	 */
-	private static List<ModelException> ambiguous(final List<EntityBuildItem> entities) {
+	private static List<ModelException> checkAmbiguousIds(final List<EntityBuildItem> entities) {
 		return entities
 			.stream()
 			.collect(groupingBy(EntityRules::objectId, LinkedHashMap::new, toList()))
@@ -231,7 +226,7 @@ final class EntityRules {
 	 * @param entity the entity
 	 * @return The problems of the declaration
 	 */
-	private static Stream<ModelException> check(final IndexView index, final EntityBuildItem entity) {
+	private static Stream<ModelException> checkEntity(final IndexView index, final EntityBuildItem entity) {
 
 		if (isReducer(entity)) {
 			return Stream.empty();
@@ -244,21 +239,21 @@ final class EntityRules {
 		// Only a read-only entity can be a method. Other checks of such a method would only add
 		// noise.
 
-		if (entity.isMethod() && !isReadOnlyEntity(entity)) {
+		if (entity.isMethodEntity() && !isReadOnlyEntity(entity)) {
 			return Stream.of(notReadOnly(entity));
 		}
-		if (entity.isMethod()) {
-			errors.addAll(method(entity.method()));
-			policy(entity.method()).ifPresent(errors::add);
+		if (entity.isMethodEntity()) {
+			errors.addAll(checkMethod(entity.method()));
+			checkPolicy(entity.method()).ifPresent(errors::add);
 		}
 
-		valueType(entity).ifPresent(errors::add);
+		checkValueType(entity).ifPresent(errors::add);
 
 		if (isNumericEntity(entity)) {
-			errors.addAll(range(entity, attributes));
+			errors.addAll(checkRange(entity, attributes));
 		}
 		if (isSensorEntity(entity)) {
-			unit(entity, attributes).ifPresent(errors::add);
+			checkUnit(entity, attributes).ifPresent(errors::add);
 		}
 
 		return errors.stream();
@@ -278,8 +273,11 @@ final class EntityRules {
 	/**
 	 * Checks that the framework can call a sensor method - without arguments, and not private, so
 	 * the generated invoker can reach it.
+	 *
+	 * @param method the sensor method
+	 * @return Errors, empty when the framework can call the method
 	 */
-	private static List<ModelException> method(final MethodInfo method) {
+	private static List<ModelException> checkMethod(final MethodInfo method) {
 
 		final var errors = new ArrayList<ModelException>();
 
@@ -305,7 +303,7 @@ final class EntityRules {
 	 * @param method the sensor method
 	 * @return Error, empty when the policy is valid
 	 */
-	private static Optional<ModelException> policy(final MethodInfo method) {
+	private static Optional<ModelException> checkPolicy(final MethodInfo method) {
 
 		final var isSampling = SensorPolicies.isSampling(method);
 		final var isComputing = SensorPolicies.isComputing(method);
@@ -340,12 +338,8 @@ final class EntityRules {
 	 * @param index the index of the application
 	 * @return One error per field or method with a policy and without an entity annotation
 	 */
-	private static List<ModelException> orphanPolicies(final IndexView index) {
-		return POLICY_ANNOTATIONS
-			.stream()
-			.flatMap(policy -> index
-				.getAnnotations(policy)
-				.stream())
+	private static List<ModelException> checkOrphanPolicies(final IndexView index) {
+		return findAnnotations(index, POLICY_ANNOTATIONS)
 			.filter(EntityRules::isOrphan)
 			.<ModelException> map(EntityRules::orphan)
 			.toList();
@@ -359,10 +353,7 @@ final class EntityRules {
 	 */
 	private static boolean isOrphan(final AnnotationInstance policy) {
 
-		final var target = policy.target();
-		final var isEntity = ENTITY_ANNOTATIONS
-			.stream()
-			.anyMatch(target::hasDeclaredAnnotation);
+		final var isEntity = isEntity(policy.target());
 
 		return !isEntity;
 	}
@@ -383,7 +374,13 @@ final class EntityRules {
 		return SensorPolicyException.withoutEntity(target, name);
 	}
 
-	private static Optional<ModelException> valueType(final EntityBuildItem entity) {
+	/**
+	 * Checks that the entity has a type of value that its annotation accepts.
+	 *
+	 * @param entity the entity
+	 * @return Error, empty when the type is correct
+	 */
+	private static Optional<ModelException> checkValueType(final EntityBuildItem entity) {
 
 		final var kind = entity.kind();
 		final var accepted = EntityTypes
@@ -402,7 +399,7 @@ final class EntityRules {
 
 		final var valueTypes = kind.valueTypes();
 
-		if (entity.isMethod()) {
+		if (entity.isMethodEntity()) {
 			return Optional.of(EntityTypeMismatchException.method(entity.method(), annotation, valueTypes));
 		}
 
@@ -417,7 +414,7 @@ final class EntityRules {
 	 * @param attributes the attributes of the number
 	 * @return Errors, empty when the number is correct
 	 */
-	private static List<ModelException> range(final EntityBuildItem entity, final EntityAttributes attributes) {
+	private static List<ModelException> checkRange(final EntityBuildItem entity, final EntityAttributes attributes) {
 
 		final var field = entity.field();
 		final var min = attributes.min();
@@ -465,7 +462,14 @@ final class EntityRules {
 		return !inside;
 	}
 
-	private static Optional<ModelException> unit(final EntityBuildItem entity, final EntityAttributes attributes) {
+	/**
+	 * Checks that the device class of a sensor accepts its unit.
+	 *
+	 * @param entity the sensor
+	 * @param attributes the attributes of the sensor
+	 * @return Error, empty when the unit is correct
+	 */
+	private static Optional<ModelException> checkUnit(final EntityBuildItem entity, final EntityAttributes attributes) {
 
 		final var sensor = entity.target();
 		final var deviceClass = attributes.sensorDeviceClass();
@@ -484,7 +488,13 @@ final class EntityRules {
 			.toString();
 	}
 
-	private static List<ModelException> duplicates(final List<EntityBuildItem> entities) {
+	/**
+	 * Checks that no two entities of one device have the same identifier.
+	 *
+	 * @param entities the entities of all devices
+	 * @return One error per repeated identifier
+	 */
+	private static List<ModelException> checkDuplicates(final List<EntityBuildItem> entities) {
 		return entities
 			.stream()
 			.collect(groupingBy(EntityRules::address, LinkedHashMap::new, toList()))

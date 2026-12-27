@@ -1,5 +1,8 @@
 package com.github.sarxos.ha.deployment.utils;
 
+import static com.github.sarxos.ha.deployment.utils.IdUtils.MAX_LENGTH;
+import static com.github.sarxos.ha.deployment.utils.IdUtils.isValidId;
+import static com.github.sarxos.ha.deployment.utils.IdUtils.suggestId;
 import static org.apache.commons.lang3.StringUtils.repeat;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,7 +25,7 @@ class IdUtilsTest {
 	@ParameterizedTest
 	@ValueSource(strings = { "tank", "tank_01", "liquid_level", "a1_b2_c3" })
 	void test_acceptsValidId(final String id) {
-		assertThat(IdUtils.isValidId(id)).isTrue();
+		assertThat(isValidId(id)).isTrue();
 	}
 
 	@ParameterizedTest
@@ -41,26 +44,26 @@ class IdUtilsTest {
 		"\u6c34\u6cf5"
 	})
 	void test_rejectsInvalidId(final String id) {
-		assertThat(IdUtils.isValidId(id)).isFalse();
+		assertThat(isValidId(id)).isFalse();
 	}
 
 	@Test
 	void test_acceptsIdOfMaxLength() {
 
-		final var longest = repeat('a', IdUtils.MAX_LENGTH);
+		final var longest = repeat('a', MAX_LENGTH);
 		final var tooLong = longest + "a";
 
-		assertThat(IdUtils.isValidId(longest)).isTrue();
-		assertThat(IdUtils.isValidId(tooLong)).isFalse();
-		assertThat(IdUtils.suggestId(tooLong)).isEqualTo(longest);
+		assertThat(isValidId(longest)).isTrue();
+		assertThat(isValidId(tooLong)).isFalse();
+		assertThat(suggestId(tooLong)).isEqualTo(longest);
 	}
 
 	@Test
 	void test_suggestionOfCutIdEndsWithLetter() {
 
-		final var cutAtUnderscore = repeat('a', IdUtils.MAX_LENGTH - 1) + "_b";
+		final var cutAtUnderscore = repeat('a', MAX_LENGTH - 1) + "_b";
 
-		assertThat(IdUtils.suggestId(cutAtUnderscore)).isEqualTo(repeat('a', IdUtils.MAX_LENGTH - 1));
+		assertThat(suggestId(cutAtUnderscore)).isEqualTo(repeat('a', MAX_LENGTH - 1));
 	}
 
 	@ParameterizedTest
@@ -82,9 +85,9 @@ class IdUtilsTest {
 	})
 	void test_suggestsValidId(final String id, final String expected) {
 
-		final var suggestion = IdUtils.suggestId(id);
+		final var suggestion = suggestId(id);
 
 		assertThat(suggestion).isEqualTo(expected);
-		assertThat(IdUtils.isValidId(suggestion)).isTrue();
+		assertThat(isValidId(suggestion)).isTrue();
 	}
 }

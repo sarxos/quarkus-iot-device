@@ -40,6 +40,10 @@ import jakarta.validation.constraints.AssertTrue;
  * in an empty tank is refused, because the pump would run dry. Stopping it in a full tank is
  * refused, because the tank would overflow. Between the two levels both commands pass.
  * <p>
+ * The {@code pump_state} entity shows the state in Home Assistant, for example {@code Tripped} with
+ * the time of the failure. The broker keeps it, so after a restart of the application a tripped
+ * pump is still tripped.
+ * <p>
  * The motor is an effect. It follows the {@code pump} entity in {@link PumpDriver}.
  *
  * @see Pump

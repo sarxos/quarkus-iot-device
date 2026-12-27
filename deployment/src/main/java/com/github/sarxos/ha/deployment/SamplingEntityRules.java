@@ -1,6 +1,7 @@
 package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.HaDotNames.OBJECT;
+import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isReadOnlyEntity;
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toMap;
 
@@ -18,7 +19,6 @@ import org.jboss.jandex.FieldInfo;
 
 import com.github.sarxos.ha.deployment.errors.ModelException;
 import com.github.sarxos.ha.deployment.errors.SamplingEntityException;
-import com.github.sarxos.ha.runtime.EntityKind;
 
 import io.quarkus.arc.processor.BeanDeploymentValidator.ValidationContext;
 import io.quarkus.arc.processor.BeanInfo;
@@ -89,14 +89,14 @@ final class SamplingEntityRules {
 
 		final var fields = entities
 			.stream()
-			.filter(EntityBuildItem::isField)
+			.filter(EntityBuildItem::isFieldEntity)
 			.collect(toMap(EntityBuildItem::field, identity(), SamplingEntityRules::first, LinkedHashMap::new));
 
 		final var errors = new ArrayList<ModelException>();
 
 		fields
 			.values()
-			.forEach(entity -> errors.addAll(check(entity, byField, context)));
+			.forEach(entity -> errors.addAll(checkField(entity, byField, context)));
 
 		return errors;
 	}
@@ -109,7 +109,7 @@ final class SamplingEntityRules {
 	 * @param context the validation context of ArC, which gives the beans
 	 * @return Problems found, empty when the field is valid
 	 */
-	private static List<ModelException> check(
+	private static List<ModelException> checkField(
 		final EntityBuildItem entity,
 		final Map<FieldInfo, SamplingEntityBuildItem> byField,
 		final ValidationContext context) {
@@ -126,7 +126,7 @@ final class SamplingEntityRules {
 		// A source or a period on an entity that takes commands is wrong in itself. The other
 		// checks of such a field would only add noise.
 
-		final var writable = writable(entity);
+		final var writable = checkReadOnly(entity);
 
 		if (writable.isPresent()) {
 			return List.of(writable.get());
@@ -145,7 +145,7 @@ final class SamplingEntityRules {
 			errors.add(SamplingEntityException.invalidPeriod(field, every.get()));
 		}
 
-		source(sample, context).ifPresent(errors::add);
+		checkSource(sample, context).ifPresent(errors::add);
 
 		return errors;
 	}
@@ -154,12 +154,16 @@ final class SamplingEntityRules {
 		return first;
 	}
 
-	private static Optional<ModelException> writable(final EntityBuildItem entity) {
+	/**
+	 * Checks that the entity takes no commands. A sample would overwrite the value that a command
+	 * has set.
+	 *
+	 * @param entity the entity with a source or a period
+	 * @return Error, empty when the entity is read-only
+	 */
+	private static Optional<ModelException> checkReadOnly(final EntityBuildItem entity) {
 
-		final var kind = entity.kind();
-		final var isReadOnly = kind == EntityKind.SENSOR || kind == EntityKind.BINARY_SENSOR;
-
-		if (isReadOnly) {
+		if (isReadOnlyEntity(entity)) {
 			return Optional.empty();
 		}
 
@@ -171,7 +175,14 @@ final class SamplingEntityRules {
 		return Optional.of(SamplingEntityException.writable(entity.field(), annotation));
 	}
 
-	private static Optional<ModelException> source(
+	/**
+	 * Checks that the application has exactly one bean that the sample can read.
+	 *
+	 * @param sample the sampling entity
+	 * @param context the validation context of ArC, which gives the beans
+	 * @return Error, empty when the source is correct
+	 */
+	private static Optional<ModelException> checkSource(
 		final SamplingEntityBuildItem sample,
 		final ValidationContext context) {
 
@@ -208,10 +219,18 @@ final class SamplingEntityRules {
 			return Optional.of(SamplingEntityException.ambiguousSource(field, source, names(beans)));
 		}
 
-		return scope(field, source, bean);
+		return checkScope(field, source, bean);
 	}
 
-	private static Optional<ModelException> scope(final FieldInfo field, final DotName source, final BeanInfo bean) {
+	/**
+	 * Checks that the source bean lives as long as the application.
+	 *
+	 * @param field the entity field
+	 * @param source the type of the source
+	 * @param bean the bean of this type
+	 * @return Error, empty when the scope is correct
+	 */
+	private static Optional<ModelException> checkScope(final FieldInfo field, final DotName source, final BeanInfo bean) {
 
 		// Ticks come outside any request or session, so a bean of such a scope has no active
 		// context and each sample would fail. The framework keeps a @Dependent instance for the

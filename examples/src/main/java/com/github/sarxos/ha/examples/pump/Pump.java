@@ -3,6 +3,8 @@ package com.github.sarxos.ha.examples.pump;
 import java.time.Duration;
 import java.time.Instant;
 
+import com.github.sarxos.ha.api.Transient;
+
 
 /**
  * The states of the pump that empties the tank. The logic is in {@link #next}, a pure function
@@ -12,6 +14,9 @@ import java.time.Instant;
  * levels are apart, so the pump does not start and stop all the time near one level. A pump that
  * runs too long without bringing the water down is broken, for example it runs dry or its pipe is
  * blocked, so it trips and waits for a human.
+ * <p>
+ * The state survives a restart of the application, so a tripped pump stays tripped. Only a pump
+ * that was running starts again from {@link Off}, and the logic decides anew.
  */
 public sealed interface Pump {
 
@@ -25,6 +30,7 @@ public sealed interface Pump {
 	 *
 	 * @param since when the pump started
 	 */
+	@Transient(why = "The pump must never start by itself after a power failure")
 	record Running(Instant since) implements Pump {
 
 		/**
@@ -45,8 +51,10 @@ public sealed interface Pump {
 	/**
 	 * The pump ran too long and stopped. It stays off until the water goes down to the lower level,
 	 * or until a human starts it again.
+	 *
+	 * @param at when the pump tripped, visible in Home Assistant
 	 */
-	record Tripped() implements Pump {}
+	record Tripped(Instant at) implements Pump {}
 
 	/**
 	 * Decides the next state from the water level, the settings and the time.
@@ -68,7 +76,7 @@ public sealed interface Pump {
 		return switch (this) {
 			case Off off -> level >= upper ? new Running(now) : off;
 			case Running _ when level <= lower -> new Off();
-			case Running running when running.hasRunFor(maxRuntime, now) -> new Tripped();
+			case Running running when running.hasRunFor(maxRuntime, now) -> new Tripped(now);
 			case Running running -> running;
 			case Tripped tripped -> level <= lower ? new Off() : tripped;
 		};

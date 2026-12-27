@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.getMethodReturnType;
 import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
 import static java.util.stream.Collectors.joining;
 import static org.apache.commons.lang3.StringUtils.capitalize;
@@ -15,8 +16,9 @@ import org.jboss.jandex.MethodParameterInfo;
 
 /**
  * A reducer method with a wrong shape: a second reducer of the same device, a wrong modifier, a
- * blank name, a state type that is not sealed, a wrong initial state, a parameter the framework
- * cannot fill, or a parameter that reads an output of the reducer.
+ * blank name, a state type that is not sealed, a state that is not a record, two states with the
+ * same name, a wrong initial state, a parameter the framework cannot fill, or a parameter that
+ * reads an output of the reducer.
  */
 @SuppressWarnings("serial")
 public final class InvalidReducerException extends ModelException {
@@ -121,7 +123,7 @@ public final class InvalidReducerException extends ModelException {
 	public static InvalidReducerException notSealed(final MethodInfo method) {
 
 		final var reducer = describe(method);
-		final var returnType = describe(method.returnType().name());
+		final var returnType = describe(getMethodReturnType(method));
 		final var values = Map.of(
 			"reducer", reducer,
 			"returnType", returnType);
@@ -141,7 +143,7 @@ public final class InvalidReducerException extends ModelException {
 	public static InvalidReducerException noCurrentState(final MethodInfo method) {
 
 		final var reducer = describe(method);
-		final var stateType = describe(method.returnType().name());
+		final var stateType = describe(getMethodReturnType(method));
 		final var methodName = method.name();
 		final var values = Map.of(
 			"reducer", reducer,
@@ -169,7 +171,7 @@ public final class InvalidReducerException extends ModelException {
 
 		final var initialState = describe(initial);
 		final var reducer = describe(method);
-		final var stateType = describe(method.returnType().name());
+		final var stateType = describe(getMethodReturnType(method));
 		final var permittedStates = describeClasses(permitted);
 		final var values = Map.of(
 			"initialState", initialState,
@@ -201,6 +203,53 @@ public final class InvalidReducerException extends ModelException {
 			State ${stateClass} of reducer ${reducer} has no constructor without parameters and \
 			no constructor with one Instant parameter, so the framework cannot create it. Add one \
 			of them, for example record ${stateClass}(Instant since).""", values));
+	}
+
+	/**
+	 * Creates the exception for a state that is not a record.
+	 *
+	 * @param method the reducer method
+	 * @param state the class of the state
+	 * @return The exception
+	 */
+	public static InvalidReducerException notRecord(final MethodInfo method, final DotName state) {
+
+		final var stateClass = describe(state);
+		final var reducer = describe(method);
+		final var values = Map.of(
+			"stateClass", stateClass,
+			"reducer", reducer);
+
+		return new InvalidReducerException(substitute("""
+			State ${stateClass} of reducer ${reducer} is not a record. The state is visible in \
+			Home Assistant with its data and comes back after a restart, so the framework must \
+			know the data. Change ${stateClass} to a record.""", values));
+	}
+
+	/**
+	 * Creates the exception for states with the same simple name.
+	 *
+	 * @param method the reducer method
+	 * @param name the simple name
+	 * @param states the classes of the states with this name
+	 * @return The exception
+	 */
+	public static InvalidReducerException sameName(
+		final MethodInfo method,
+		final String name,
+		final Collection<DotName> states) {
+
+		final var reducer = describe(method);
+		final var stateClasses = describeClasses(states);
+		final var values = Map.of(
+			"reducer", reducer,
+			"name", name,
+			"stateClasses", stateClasses);
+
+		return new InvalidReducerException(substitute("""
+			Reducer ${reducer} has more than one state with the name ${name}: ${stateClasses}. \
+			The name is the value of the state in Home Assistant, and the framework finds the \
+			state by it after a restart. Give each state its own name.""", values));
 	}
 
 	/**

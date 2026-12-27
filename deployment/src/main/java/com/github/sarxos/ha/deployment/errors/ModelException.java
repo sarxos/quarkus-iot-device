@@ -1,5 +1,8 @@
 package com.github.sarxos.ha.deployment.errors;
 
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.getDeclaringClass;
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.getMemberName;
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.isMethod;
 import static com.github.sarxos.ha.deployment.utils.MessageUtils.substitute;
 import static java.util.stream.Collectors.joining;
 
@@ -7,7 +10,6 @@ import java.util.Collection;
 import java.util.Map;
 
 import org.jboss.jandex.AnnotationTarget;
-import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.MethodInfo;
 import org.jboss.jandex.MethodParameterInfo;
@@ -42,7 +44,7 @@ public abstract class ModelException extends DefinitionException {
 	 */
 	protected static String describe(final AnnotationTarget member) {
 
-		final var owner = owner(member).name();
+		final var owner = getDeclaringClass(member).name();
 		final var name = memberName(member);
 
 		return owner + "#" + name;
@@ -119,24 +121,6 @@ public abstract class ModelException extends DefinitionException {
 	}
 
 	/**
-	 * Returns the class declaring a field or a method.
-	 *
-	 * @param member the field or method
-	 * @return Declaring class
-	 */
-	protected static ClassInfo owner(final AnnotationTarget member) {
-		return switch (member.kind()) {
-			case FIELD -> member
-				.asField()
-				.declaringClass();
-			case METHOD -> member
-				.asMethod()
-				.declaringClass();
-			default -> throw new IllegalArgumentException("Not a field nor a method: " + member);
-		};
-	}
-
-	/**
 	 * Returns the name of a field or a method for messages. A method name ends with {@code ()},
 	 * so the reader sees at once that it is a method.
 	 *
@@ -144,15 +128,14 @@ public abstract class ModelException extends DefinitionException {
 	 * @return Field name, or method name with parentheses
 	 */
 	private static String memberName(final AnnotationTarget member) {
-		return switch (member.kind()) {
-			case FIELD -> member
-				.asField()
-				.name();
-			case METHOD -> member
-				.asMethod()
-				.name() + "()";
-			default -> throw new IllegalArgumentException("Not a field nor a method: " + member);
-		};
+
+		final var name = getMemberName(member);
+
+		if (isMethod(member)) {
+			return name + "()";
+		} else {
+			return name;
+		}
 	}
 
 	/**

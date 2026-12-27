@@ -98,15 +98,23 @@ final class EntityDescriptors {
 	}
 
 	/**
-	 * Checks whether the entity gets back its value from before a restart. Only an entity that a
-	 * human sets, a switch or a number, can come back. It comes back by default, unless it has
-	 * {@link Transient}, or {@link When}, which makes its value a projection of the reducer
-	 * state. A wrong use of the annotations is reported by {@link PersistenceRules}.
+	 * Checks whether the entity gets back its value from before a restart. An entity that a human
+	 * sets, a switch or a number, comes back by default, unless it has {@link Transient}, or
+	 * {@link When}, which makes its value a projection of the reducer state. The state of a
+	 * reducer comes back when at least one of its states has no {@link Transient}. A wrong use of
+	 * the annotations is reported by {@link PersistenceRules}.
 	 *
 	 * @param entity the entity
-	 * @return True for a switch or a number without {@link Transient} and without {@link When}
+	 * @return True for a persistent switch or number, and for a reducer with a persistent state
 	 */
 	private static boolean isPersistent(final EntityBuildItem entity) {
+
+		if (isReducer(entity)) {
+			return entity
+				.states()
+				.stream()
+				.anyMatch(Reductions::isPersistentState);
+		}
 
 		final var isSetByHuman = entity
 			.kind()
@@ -122,7 +130,7 @@ final class EntityDescriptors {
 			return false;
 		}
 
-		final var isField = entity.isField();
+		final var isField = entity.isFieldEntity();
 
 		// Only a field can have @Transient, so an entity declared otherwise keeps the default.
 

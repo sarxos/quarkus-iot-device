@@ -93,6 +93,27 @@ class ValueSchemaTest {
 			"format", "int64"));
 	}
 
+	@Test
+	void test_describesStateOfReducerAsObject() {
+
+		final var pumpState = EntityView
+			.builder()
+			.name("Pump state")
+			.valueType("Pump")
+			.states(List.of("Off", "Tripped"))
+			.build();
+
+		assertThat(ValueSchema.ofState(pumpState)).isEqualTo(Map.of(
+			"title", "Pump state",
+			"type", "object",
+			"properties", Map.of(
+				"state", Map.of(
+					"type", "string",
+					"enum", List.of("Off", "Tripped")),
+				"attributes", Map.of("type", "object")),
+			"required", List.of("state", "attributes")));
+	}
+
 	@ParameterizedTest
 	@MethodSource("valueTypes")
 	void test_knowsEveryValueTypeOfEntities(final Class<?> valueType) {

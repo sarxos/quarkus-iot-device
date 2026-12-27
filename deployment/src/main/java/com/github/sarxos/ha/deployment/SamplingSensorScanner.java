@@ -25,7 +25,7 @@ final class SamplingSensorScanner {
 	static List<SamplingSensorBuildItem> scan(final List<EntityBuildItem> entities) {
 		return entities
 			.stream()
-			.filter(EntityBuildItem::isMethod)
+			.filter(EntityBuildItem::isMethodEntity)
 			.filter(EntityItemUtils::isReadOnlyEntity)
 			.filter(EntityItemUtils::isNoArgMethod)
 			.filter(EntityItemUtils::isAccessible) // not private

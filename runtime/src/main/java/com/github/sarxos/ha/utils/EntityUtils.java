@@ -1,8 +1,8 @@
 package com.github.sarxos.ha.utils;
 
 import com.github.sarxos.ha.api.Numeric;
+import com.github.sarxos.ha.api.Reducer;
 import com.github.sarxos.ha.api.Reducer.When;
-import com.github.sarxos.ha.api.Transient;
 import com.github.sarxos.ha.runtime.EntityDescriptor;
 import com.github.sarxos.ha.runtime.EntityKind;
 import com.github.sarxos.ha.runtime.EntityState;
@@ -41,13 +41,40 @@ public final class EntityUtils {
 	 * Checks whether the entity gets back its value from before a restart.
 	 *
 	 * @param state the entity
-	 * @return True for switches and numbers without {@link Transient} and without {@link When}
+	 * @return True for switches, numbers and reducer states that come back
 	 * @see EntityDescriptor#isPersistent()
 	 */
 	public static boolean isPersistentEntity(final EntityState<?> state) {
 		return state
 			.descriptor()
 			.isPersistent();
+	}
+
+	/**
+	 * Checks whether the entity is the state of a reducer.
+	 *
+	 * @param state the entity
+	 * @return True for the entity of a method with {@link Reducer}
+	 */
+	public static boolean isReducerEntity(final EntityState<?> state) {
+		return state
+			.descriptor()
+			.isReducer();
+	}
+
+	/**
+	 * Checks whether the reducer of the device decides about the value of the entity.
+	 *
+	 * @param state the entity
+	 * @return True for the state of the reducer and for the entities with {@link When}
+	 */
+	public static boolean isSetByReducer(final EntityState<?> state) {
+
+		final var hasWhen = state
+			.descriptor()
+			.hasWhen();
+
+		return hasWhen || isReducerEntity(state);
 	}
 
 	/**

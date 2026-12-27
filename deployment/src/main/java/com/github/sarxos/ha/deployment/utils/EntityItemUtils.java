@@ -40,14 +40,24 @@ public final class EntityItemUtils {
 	}
 
 	/**
-	 * Checks whether the entity is the state of a reducer. The state is an entity of the device,
-	 * but it has its own rules, and Home Assistant does not see it.
+	 * Checks whether the entity is the state of a reducer. It is an entity of the device like any
+	 * other, but it also has rules of its own.
 	 *
 	 * @param entity the entity
 	 * @return True for the entity of a method declared with {@link Reducer}
 	 */
 	public static boolean isReducer(final EntityBuildItem entity) {
-		return entity.kind() == EntityKind.REDUCER;
+		return isReducerKind(entity.kind());
+	}
+
+	/**
+	 * Checks whether entities of this kind are states of reducers.
+	 *
+	 * @param kind the kind of an entity
+	 * @return True for the kind declared with {@link Reducer}
+	 */
+	public static boolean isReducerKind(final EntityKind kind) {
+		return kind == EntityKind.REDUCER;
 	}
 
 	/**

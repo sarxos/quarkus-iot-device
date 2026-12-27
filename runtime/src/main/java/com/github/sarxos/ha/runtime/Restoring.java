@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.runtime;
 
+import static com.github.sarxos.ha.utils.EntityUtils.isSetByReducer;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
 
@@ -39,14 +40,19 @@ import io.quarkus.logging.Log;
  * </ol>
  * The values restore together, because one value alone can break a rule that all values together
  * keep. When the device rejects them, a device with numbers only keeps its initial values. A device
- * that also has switches restores its values in parts, so one bad switch does not cost the numbers
- * and the other switches their values:
+ * that also has switches or a reducer restores its values in parts, so one bad value does not cost
+ * the other entities their values:
  * <ol>
  * <li>all numbers together, because they can depend on each other (eco below comfort),</li>
- * <li>then each switch alone, in the order the values came.</li>
+ * <li>then each switch and the state of the reducer alone, in the order the values came.</li>
  * </ol>
  * Each part goes through the same validation as a command, so the rules of the device hold after
  * each part. A part that the device rejects keeps its initial values.
+ * <p>
+ * The reducer of the device does not run during the restore, see
+ * {@link DeviceRegistry#isRestoring}. So the entities it sets do not show the truth yet, and they
+ * are not published either. Otherwise Home Assistant would see for a moment that a failure is
+ * gone, although the state with this failure is about to come back.
  * <p>
  * Each queued order gets its final result with {@link DeviceContext#complete}. A failure of the
  * restore or of a queued order is logged, and the device still becomes {@link Running}. Otherwise
@@ -95,7 +101,7 @@ final class Restoring implements DeviceBehavior {
 
 	@Override
 	public boolean isHolding(final EntityState<?> state) {
-		return awaiting.contains(state) || received.containsKey(state);
+		return awaiting.contains(state) || received.containsKey(state) || isSetByReducer(state);
 	}
 
 	private Transition enqueue(final SetValue order) {
@@ -147,7 +153,7 @@ final class Restoring implements DeviceBehavior {
 
 	/**
 	 * Restores the received values. First all values together. When the device rejects them, and
-	 * a switch is among them, the values are restored in parts.
+	 * they have more than one part, the values are restored in parts.
 	 *
 	 * @param context access to the registry
 	 */
@@ -163,12 +169,12 @@ final class Restoring implements DeviceBehavior {
 		}
 
 		final var reason = rejection.get();
-		final var hasSwitches = hasSwitches();
+		final var hasSmallerParts = hasSmallerParts();
 
 		// Numbers can depend on each other, so a device with numbers only has no smaller part
 		// to try. It keeps its initial values.
 
-		if (!hasSwitches) {
+		if (!hasSmallerParts) {
 			Log.warnf("""
 				Values of device %s retained by the broker were rejected, so the device keeps \
 				its initial values. Values - %s. Reason - %s""",
@@ -177,8 +183,8 @@ final class Restoring implements DeviceBehavior {
 		}
 
 		Log.warnf("""
-			Values of device %s retained by the broker were rejected together, so the numbers \
-			and each switch are restored separately. Values - %s. Reason - %s""",
+			Values of device %s retained by the broker were rejected together, so they \
+			are restored in parts. Values - %s. Reason - %s""",
 			deviceId, values, reason);
 
 		restoreInParts(context);
@@ -187,16 +193,16 @@ final class Restoring implements DeviceBehavior {
 	/**
 	 * Restores the received values in parts, after the device rejected them together. First all
 	 * numbers in one part, because a rule can need several of them (eco below comfort). Then each
-	 * switch alone, so a switch that breaks a rule, or has a value in a wrong format, keeps only
-	 * its own initial value. Each part is validated against the values that are committed at that
-	 * moment, so the rules of the device hold after each part.
+	 * switch and the state of the reducer alone, so a switch that breaks a rule, or a state that no
+	 * longer exists in the code, keeps only its own initial value. Each part is validated against
+	 * the values that are committed at that moment, so the rules of the device hold after each part.
 	 *
 	 * @param context access to the registry
 	 */
 	private void restoreInParts(final DeviceContext context) {
 
 		final var numbers = receivedWhere(EntityUtils::isNumericEntity);
-		final var switches = receivedWhere(not(EntityUtils::isNumericEntity));
+		final var others = receivedWhere(not(EntityUtils::isNumericEntity));
 
 		final var hasNumbers = !numbers.isEmpty();
 
@@ -204,7 +210,7 @@ final class Restoring implements DeviceBehavior {
 			restorePart(numbers, context);
 		}
 
-		for (final var entry : switches.entrySet()) {
+		for (final var entry : others.entrySet()) {
 
 			final var state = entry.getKey();
 			final var raw = entry.getValue();
@@ -277,16 +283,19 @@ final class Restoring implements DeviceBehavior {
 	}
 
 	/**
-	 * Checks whether a switch is among the received values. Only numbers and switches are
-	 * restored, so every entity that is not a number is a switch.
+	 * Checks whether the received values can be restored in smaller parts. All numbers are one
+	 * part, and every other value is a part of its own.
 	 *
-	 * @return True when at least one received value belongs to a switch
+	 * @return True when there is more than one value, and at least one is not a number
 	 */
-	private boolean hasSwitches() {
-		return received
+	private boolean hasSmallerParts() {
+
+		final var hasOthers = received
 			.keySet()
 			.stream()
 			.anyMatch(not(EntityUtils::isNumericEntity));
+
+		return hasOthers && received.size() > 1;
 	}
 
 	/**

@@ -34,10 +34,10 @@ class ReducerErrorsTest {
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root.addClasses(
-			Pump.class,
-			Pump.Off.class,
-			Pump.On.class,
-			Pump.Running.class,
+			PumpState.class,
+			PumpState.Off.class,
+			PumpState.On.class,
+			PumpState.Running.class,
 			TwoReducers.class,
 			PrivateReducer.class,
 			StaticReducer.class,
@@ -51,7 +51,14 @@ class ReducerErrorsTest {
 			Inputs.class,
 			Outputs.class,
 			NoReducer.class,
-			Duplicate.class))
+			Duplicate.class,
+			Valve.class,
+			Valve.Closed.class,
+			Valve.Manual.class,
+			Valve.Manual.Open.class,
+			Valve.Automatic.class,
+			Valve.Automatic.Open.class,
+			WrongStates.class))
 		.assertException(failure -> {
 			ModelErrors
 				.expectAll(InvalidReducerException.class,
@@ -64,12 +71,14 @@ class ReducerErrorsTest {
 					"ReducerErrorsTest$NotSealed#pumpState() returns String, which is not a sealed type",
 					"The first parameter of reducer com.github.sarxos.ha.deployment.ReducerErrorsTest$NoCurrentState#pumpState()",
 					"Initial state String of reducer",
-					"Use one of: ReducerErrorsTest.Pump.Off, ReducerErrorsTest.Pump.On, ReducerErrorsTest.Pump.Running",
-					"State ReducerErrorsTest.Pump.Running of reducer",
+					"Use one of: ReducerErrorsTest.PumpState.Off, ReducerErrorsTest.PumpState.On, ReducerErrorsTest.PumpState.Running",
+					"State ReducerErrorsTest.PumpState.Running of reducer",
 					"has no constructor without parameters and no constructor with one Instant parameter",
 					"The framework cannot fill parameter count of",
 					"Parameter own of com.github.sarxos.ha.deployment.ReducerErrorsTest$Inputs#pumpState() reads entity 'pumping', which the reducer itself sets",
-					"Parameter state of com.github.sarxos.ha.deployment.ReducerErrorsTest$Inputs#pumpState() reads entity 'pump_state'")
+					"Parameter state of com.github.sarxos.ha.deployment.ReducerErrorsTest$Inputs#pumpState() reads entity 'pump_state'",
+					"State ReducerErrorsTest.Valve.Closed of reducer com.github.sarxos.ha.deployment.ReducerErrorsTest$WrongStates#valveState() is not a record",
+					"has more than one state with the name Open: ReducerErrorsTest.Valve.Automatic.Open, ReducerErrorsTest.Valve.Manual.Open")
 				.accept(failure);
 			ModelErrors
 				.expectAll(UnknownEntityException.class,
@@ -82,9 +91,9 @@ class ReducerErrorsTest {
 			ModelErrors
 				.expectAll(InvalidWhenException.class,
 					"ReducerErrorsTest$Outputs#limit is a @Numeric, but @When goes only on a @BinarySensor or a @Switch",
-					"ReducerErrorsTest$Outputs#manual has @When(ReducerErrorsTest.Pump.Running.class), but the framework cannot create",
-					"ReducerErrorsTest$Outputs#stopped has @When(ReducerErrorsTest.Pump.Off.class), the initial state of the reducer",
-					"ReducerErrorsTest$Outputs#wrong has @When(String.class), but String is not a state of ReducerErrorsTest.Pump",
+					"ReducerErrorsTest$Outputs#manual has @When(ReducerErrorsTest.PumpState.Running.class), but the framework cannot create",
+					"ReducerErrorsTest$Outputs#stopped has @When(ReducerErrorsTest.PumpState.Off.class), the initial state of the reducer",
+					"ReducerErrorsTest$Outputs#wrong has @When(String.class), but String is not a state of ReducerErrorsTest.PumpState",
 					"ReducerErrorsTest$NoReducer#pumping has @When, but device no_reducer has no @Reducer method",
 					"ReducerErrorsTest$Outputs#plain has @When, but it is not an entity")
 				.accept(failure);
@@ -102,13 +111,13 @@ class ReducerErrorsTest {
 	/**
 	 * The states of a pump. {@code Running} has no constructor the framework can call.
 	 */
-	sealed interface Pump {
+	sealed interface PumpState {
 
-		record Off() implements Pump {}
+		record Off() implements PumpState {}
 
-		record On() implements Pump {}
+		record On() implements PumpState {}
 
-		record Running(String label) implements Pump {}
+		record Running(String label) implements PumpState {}
 	}
 
 	@HaDevice(
@@ -118,15 +127,15 @@ class ReducerErrorsTest {
 
 		@Reducer(
 			name = "First",
-			initial = Pump.Off.class)
-		Pump first(final Pump pump) {
+			initial = PumpState.Off.class)
+		PumpState first(final PumpState pump) {
 			return pump;
 		}
 
 		@Reducer(
 			name = "Second",
-			initial = Pump.Off.class)
-		Pump second(final Pump pump) {
+			initial = PumpState.Off.class)
+		PumpState second(final PumpState pump) {
 			return pump;
 		}
 	}
@@ -138,8 +147,8 @@ class ReducerErrorsTest {
 
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Off.class)
-		private Pump pumpState(final Pump pump) {
+			initial = PumpState.Off.class)
+		private PumpState pumpState(final PumpState pump) {
 			return pump;
 		}
 	}
@@ -151,8 +160,8 @@ class ReducerErrorsTest {
 
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Off.class)
-		static Pump pumpState(final Pump pump) {
+			initial = PumpState.Off.class)
+		static PumpState pumpState(final PumpState pump) {
 			return pump;
 		}
 	}
@@ -164,8 +173,8 @@ class ReducerErrorsTest {
 
 		@Reducer(
 			name = " ",
-			initial = Pump.Off.class)
-		Pump pumpState(final Pump pump) {
+			initial = PumpState.Off.class)
+		PumpState pumpState(final PumpState pump) {
 			return pump;
 		}
 	}
@@ -178,8 +187,8 @@ class ReducerErrorsTest {
 		@Sampling(every = "5s")
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Off.class)
-		Pump pumpState(final Pump pump) {
+			initial = PumpState.Off.class)
+		PumpState pumpState(final PumpState pump) {
 			return pump;
 		}
 	}
@@ -192,8 +201,8 @@ class ReducerErrorsTest {
 		@Computing
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Off.class)
-		Pump pumpState(final Pump pump) {
+			initial = PumpState.Off.class)
+		PumpState pumpState(final PumpState pump) {
 			return pump;
 		}
 	}
@@ -205,7 +214,7 @@ class ReducerErrorsTest {
 
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Off.class)
+			initial = PumpState.Off.class)
 		String pumpState(final String pump) {
 			return pump;
 		}
@@ -221,9 +230,9 @@ class ReducerErrorsTest {
 
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Off.class)
-		Pump pumpState(@Entity("level") final double level) {
-			return new Pump.Off();
+			initial = PumpState.Off.class)
+		PumpState pumpState(@Entity("level") final double level) {
+			return new PumpState.Off();
 		}
 	}
 
@@ -235,7 +244,7 @@ class ReducerErrorsTest {
 		@Reducer(
 			name = "Pump state",
 			initial = String.class)
-		Pump pumpState(final Pump pump) {
+		PumpState pumpState(final PumpState pump) {
 			return pump;
 		}
 	}
@@ -247,8 +256,8 @@ class ReducerErrorsTest {
 
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Running.class)
-		Pump pumpState(final Pump pump) {
+			initial = PumpState.Running.class)
+		PumpState pumpState(final PumpState pump) {
 			return pump;
 		}
 	}
@@ -262,18 +271,18 @@ class ReducerErrorsTest {
 		State<Double> level;
 
 		@BinarySensor(name = "Pumping")
-		@When(Pump.On.class)
+		@When(PumpState.On.class)
 		State<Boolean> pumping;
 
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Off.class)
-		Pump pumpState(
-				final Pump pump,
+			initial = PumpState.Off.class)
+		PumpState pumpState(
+				final PumpState pump,
 				final int count,
 				@Entity("nope") final Double missing,
 				@Entity("pumping") final boolean own,
-				@Entity("pump_state") final Pump state,
+				@Entity("pump_state") final PumpState state,
 				@Entity("level") final int level) {
 
 			return pump;
@@ -286,28 +295,28 @@ class ReducerErrorsTest {
 	static class Outputs {
 
 		@Numeric(name = "Limit")
-		@When(Pump.On.class)
+		@When(PumpState.On.class)
 		State<Double> limit;
 
 		@Switch(name = "Manual")
-		@When(Pump.Running.class)
+		@When(PumpState.Running.class)
 		State<Boolean> manual;
 
 		@Switch(name = "Stopped")
-		@When(Pump.Off.class)
+		@When(PumpState.Off.class)
 		State<Boolean> stopped;
 
 		@BinarySensor(name = "Wrong")
 		@When(String.class)
 		State<Boolean> wrong;
 
-		@When(Pump.On.class)
+		@When(PumpState.On.class)
 		State<Boolean> plain;
 
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Off.class)
-		Pump pumpState(final Pump pump) {
+			initial = PumpState.Off.class)
+		PumpState pumpState(final PumpState pump) {
 			return pump;
 		}
 	}
@@ -318,7 +327,7 @@ class ReducerErrorsTest {
 	static class NoReducer {
 
 		@BinarySensor(name = "Pumping")
-		@When(Pump.On.class)
+		@When(PumpState.On.class)
 		State<Boolean> pumping;
 	}
 
@@ -332,9 +341,40 @@ class ReducerErrorsTest {
 
 		@Reducer(
 			name = "Pump state",
-			initial = Pump.Off.class)
-		Pump pumpState(final Pump pump) {
+			initial = PumpState.Off.class)
+		PumpState pumpState(final PumpState pump) {
 			return pump;
+		}
+	}
+
+	/**
+	 * The states of a valve. {@code Closed} is a class, and two states have the name {@code Open}.
+	 */
+	sealed interface Valve {
+
+		final class Closed implements Valve {}
+
+		sealed interface Manual extends Valve {
+
+			record Open() implements Manual {}
+		}
+
+		sealed interface Automatic extends Valve {
+
+			record Open() implements Automatic {}
+		}
+	}
+
+	@HaDevice(
+		id = "wrong_states",
+		name = "Wrong states")
+	static class WrongStates {
+
+		@Reducer(
+			name = "Valve state",
+			initial = Valve.Closed.class)
+		Valve valveState(final Valve valve) {
+			return valve;
 		}
 	}
 }

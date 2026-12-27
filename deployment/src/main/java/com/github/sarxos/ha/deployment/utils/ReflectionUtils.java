@@ -3,6 +3,7 @@ package com.github.sarxos.ha.deployment.utils;
 import org.jboss.jandex.DotName;
 
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.ReflectiveHierarchyBuildItem;
 
 
 /**
@@ -31,6 +32,20 @@ public final class ReflectionUtils {
 			.builder(className)
 			.constructors(false)
 			.reason(reason)
+			.build();
+	}
+
+	/**
+	 * Creates the registration of a state of a reducer, together with the types of its components.
+	 * The framework creates such a state at runtime, writes it as JSON and reads it back.
+	 *
+	 * @param state name of the record
+	 * @return Reflection registration
+	 */
+	public static ReflectiveHierarchyBuildItem toReflectiveReducerStateBuildItem(final DotName state) {
+		return ReflectiveHierarchyBuildItem
+			.builder(state)
+			.source("Reducer state " + state)
 			.build();
 	}
 }

@@ -1,8 +1,11 @@
 package com.github.sarxos.ha.projection;
 
 import java.time.Duration;
+import java.util.List;
 
+import com.github.sarxos.ha.runtime.EntityDescriptor;
 import com.github.sarxos.ha.runtime.EntityState;
+import com.github.sarxos.ha.runtime.Values;
 
 
 /**
@@ -21,6 +24,7 @@ import com.github.sarxos.ha.runtime.EntityState;
  * @param kind Home Assistant component, for example {@code switch}
  * @param writable whether Home Assistant may change the value
  * @param valueType simple name of the value type, for example {@code Double}
+ * @param states names of the states of a reducer, {@code null} for any other entity
  * @param unit unit of measurement, {@code null} when absent
  * @param deviceClass Home Assistant device class, {@code null} when absent
  * @param stateClass Home Assistant state class, {@code null} when absent
@@ -40,6 +44,7 @@ public record EntityView(
 	String kind,
 	boolean writable,
 	String valueType,
+	List<String> states,
 	String unit,
 	String deviceClass,
 	String stateClass,
@@ -94,6 +99,7 @@ public record EntityView(
 		final var valueType = descriptor
 			.valueType()
 			.getSimpleName();
+		final var states = states(descriptor);
 		final var unit = descriptor.unit();
 		final var deviceClass = descriptor.deviceClass();
 		final var stateClass = descriptor.stateClass();
@@ -102,7 +108,7 @@ public record EntityView(
 		final var step = descriptor.step();
 		final var every = every(descriptor.every());
 		final var computed = descriptor.isComputed();
-		final var value = state.get();
+		final var value = Values.visible(state.get());
 		final var overridden = state.overridden();
 
 		return builder()
@@ -112,6 +118,7 @@ public record EntityView(
 			.kind(component)
 			.writable(writable)
 			.valueType(valueType)
+			.states(states)
 			.unit(unit)
 			.deviceClass(deviceClass)
 			.stateClass(stateClass)
@@ -123,6 +130,22 @@ public record EntityView(
 			.value(value)
 			.overridden(overridden)
 			.build();
+	}
+
+	/**
+	 * Lists the values that the state of a reducer can have.
+	 *
+	 * @param descriptor the entity descriptor
+	 * @return Names of the states, {@code null} for an entity that is not the state of a reducer
+	 */
+	private static List<String> states(final EntityDescriptor descriptor) {
+		if (descriptor.isReducer()) {
+			return descriptor
+				.reduction()
+				.stateNames();
+		} else {
+			return null;
+		}
 	}
 
 	/**
@@ -175,6 +198,7 @@ public record EntityView(
 		private String kind;
 		private boolean writable;
 		private String valueType;
+		private List<String> states;
 		private String unit;
 		private String deviceClass;
 		private String stateClass;
@@ -253,6 +277,17 @@ public record EntityView(
 		 */
 		public Builder valueType(final String valueType) {
 			this.valueType = valueType;
+			return this;
+		}
+
+		/**
+		 * Sets the names of the states of a reducer.
+		 *
+		 * @param states the names, {@code null} for an entity that is not the state of a reducer
+		 * @return This builder
+		 */
+		public Builder states(final List<String> states) {
+			this.states = states;
 			return this;
 		}
 
@@ -375,7 +410,7 @@ public record EntityView(
 			return new EntityView(
 				id, homeAssistantId,
 				name, kind, writable,
-				valueType, unit,
+				valueType, states, unit,
 				deviceClass, stateClass,
 				min, max, step,
 				every, computed,

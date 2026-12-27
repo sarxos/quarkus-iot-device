@@ -1,12 +1,13 @@
 package com.github.sarxos.ha.mqtt;
 
+import static org.apache.commons.lang3.exception.ExceptionUtils.getRootCauseMessage;
+
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.eclipse.microprofile.reactive.messaging.Channel;
 import org.eclipse.microprofile.reactive.messaging.Emitter;
 import org.eclipse.microprofile.reactive.messaging.Message;
@@ -138,7 +139,7 @@ class MqttPublisher {
 	private CompletionStage<Void> onFailed(final String topic, final Throwable e) {
 
 		final var count = undelivered.incrementAndGet();
-		final var reason = ExceptionUtils.getRootCauseMessage(e);
+		final var reason = getRootCauseMessage(e);
 		final var now = System.nanoTime();
 		final var last = lastWarnAt.get();
 		final var isWarnTime = now - last >= WARN_INTERVAL_NANOS;

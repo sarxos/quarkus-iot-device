@@ -17,6 +17,7 @@ import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityState;
 import com.github.sarxos.ha.runtime.OverrideChangedEvent;
 import com.github.sarxos.ha.runtime.QueuedCommandCompletedEvent;
+import com.github.sarxos.ha.runtime.Values;
 import com.github.sarxos.ha.ws.Messages.AcceptedDto;
 import com.github.sarxos.ha.ws.Messages.DeviceDto;
 import com.github.sarxos.ha.ws.Messages.MqttDto;
@@ -161,7 +162,8 @@ public class DeviceWebSocket {
 
 			final var address = change.address();
 			final var current = currentValue(address);
-			final var isLatest = Objects.equals(change.newValue(), current);
+			final var changed = Values.visible(change.newValue());
+			final var isLatest = Objects.equals(changed, current);
 
 			if (isLatest) {
 				broadcast(update(address, change.source()));
@@ -344,7 +346,7 @@ public class DeviceWebSocket {
 	}
 
 	/**
-	 * Returns the current value of an entity.
+	 * Returns the current value of an entity, as the clients see it.
 	 *
 	 * @param address the entity address
 	 * @return Current value, {@code null} when the entity has no value or does not exist
@@ -353,6 +355,7 @@ public class DeviceWebSocket {
 		return registry
 			.findEntity(address)
 			.map(EntityState::get)
+			.map(Values::visible)
 			.orElse(null);
 	}
 

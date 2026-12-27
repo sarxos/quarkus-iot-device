@@ -3,6 +3,9 @@ package com.github.sarxos.ha.deployment;
 import static com.github.sarxos.ha.deployment.HaDotNames.ENTITY_ANNOTATIONS;
 import static com.github.sarxos.ha.deployment.HaDotNames.ENTITY_KINDS;
 import static com.github.sarxos.ha.deployment.HaDotNames.PRODUCES;
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.getMemberName;
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.getMethodReturnType;
+import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isReducerKind;
 
 import java.util.HashSet;
 import java.util.List;
@@ -17,6 +20,7 @@ import org.jboss.jandex.FieldInfo;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
 
+import com.github.sarxos.ha.runtime.EntityKind;
 import com.github.sarxos.ha.runtime.Names;
 
 
@@ -54,12 +58,22 @@ final class EntityScanner {
 	 * @param target the field or method
 	 * @return The entity annotation, empty when the target is not an entity
 	 */
-	static Optional<AnnotationInstance> entityAnnotation(final AnnotationTarget target) {
+	static Optional<AnnotationInstance> findEntityAnnotation(final AnnotationTarget target) {
 		return ENTITY_ANNOTATIONS
 			.stream()
 			.map(target::declaredAnnotation)
 			.filter(Objects::nonNull)
 			.findFirst();
+	}
+
+	/**
+	 * Checks whether a field or a method declares an entity.
+	 *
+	 * @param target the field or method
+	 * @return True when it has an entity annotation
+	 */
+	static boolean isEntity(final AnnotationTarget target) {
+		return findEntityAnnotation(target).isPresent();
 	}
 
 	/**
@@ -93,7 +107,7 @@ final class EntityScanner {
 
 		return Stream
 			.<AnnotationTarget> concat(fields, methods)
-			.map(target -> entity(device, target))
+			.map(target -> entity(index, device, target))
 			.flatMap(Optional::stream);
 	}
 
@@ -120,7 +134,7 @@ final class EntityScanner {
 			.map(ClassInfo::methods)
 			.flatMap(List::stream)
 			.filter(EntityScanner::isEntityCandidate)
-			.filter(method -> entityAnnotation(method).isPresent())
+			.filter(EntityScanner::isEntity)
 			.filter(method -> taken.add(signature(method)));
 	}
 
@@ -133,39 +147,49 @@ final class EntityScanner {
 		return method.name() + parameters;
 	}
 
-	private static Optional<EntityBuildItem> entity(final DeviceClassBuildItem device, final AnnotationTarget target) {
-		return entityAnnotation(target).map(annotation -> entity(device, target, annotation));
+	private static Optional<EntityBuildItem> entity(
+		final IndexView index,
+		final DeviceClassBuildItem device,
+		final AnnotationTarget target) {
+
+		return findEntityAnnotation(target)
+			.map(annotation -> entity(index, device, target, annotation));
 	}
 
 	private static EntityBuildItem entity(
+		final IndexView index,
 		final DeviceClassBuildItem device,
 		final AnnotationTarget target,
 		final AnnotationInstance annotation) {
 
-		final var name = memberName(target);
+		final var name = getMemberName(target);
 		final var id = Names.snake(name);
 		final var kind = ENTITY_KINDS.get(annotation.name());
 
-		return new EntityBuildItem(device, id, kind, target, annotation);
+		final var states = findStates(index, target, kind);
+
+		return new EntityBuildItem(device, id, kind, target, annotation, states);
 	}
 
-	private static String memberName(final AnnotationTarget target) {
-		return switch (target.kind()) {
-			case FIELD -> fieldName(target);
-			case METHOD -> methodName(target);
-			default -> throw new IllegalArgumentException("Entity must be a field or a method: " + target);
-		};
-	}
+	/**
+	 * Finds the states of a reducer. They come from the sealed type that the method returns.
+	 *
+	 * @param index the index of the application
+	 * @param target the field or method declaring the entity
+	 * @param kind the kind of the entity
+	 * @return The states sorted by name, empty for any other entity
+	 */
+	private static List<ClassInfo> findStates(
+		final IndexView index,
+		final AnnotationTarget target,
+		final EntityKind kind) {
 
-	private static String fieldName(final AnnotationTarget target) {
-		return target
-			.asField()
-			.name();
-	}
+		if (!isReducerKind(kind)) {
+			return List.of();
+		}
 
-	private static String methodName(final AnnotationTarget target) {
-		return target
-			.asMethod()
-			.name();
+		final var stateType = getMethodReturnType(target);
+
+		return ReducerStateScanner.scan(index, stateType);
 	}
 }

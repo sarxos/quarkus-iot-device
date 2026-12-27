@@ -17,7 +17,6 @@ import com.github.sarxos.ha.api.Reducer;
 import com.github.sarxos.ha.api.Reducer.When;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
-import com.github.sarxos.ha.runtime.ReducerEvaluator;
 import com.github.sarxos.ha.runtime.Ticker;
 import com.github.sarxos.ha.testkit.TestTimeService;
 
@@ -33,6 +32,7 @@ class ReducerTimeTest {
 
 	private static final EntityAddress MOTION = new EntityAddress("porch", "motion");
 	private static final EntityAddress LIT = new EntityAddress("porch", "lit");
+	private static final EntityAddress STATE = new EntityAddress("porch", "light_state");
 	private static final EntityAddress COUNTER_MOTION = new EntityAddress("counter", "motion");
 
 	@RegisterExtension
@@ -47,9 +47,6 @@ class ReducerTimeTest {
 
 	@Inject
 	DeviceRegistry registry;
-
-	@Inject
-	ReducerEvaluator reducers;
 
 	@Inject
 	TestTimeService time;
@@ -71,7 +68,7 @@ class ReducerTimeTest {
 
 		set(MOTION, true);
 
-		assertThat(reducers.stateOf("porch")).contains(new Light.On(start));
+		assertThat(value(STATE)).isEqualTo(new Light.On(start));
 		assertThat(value(LIT)).isEqualTo(true);
 	}
 
@@ -89,7 +86,7 @@ class ReducerTimeTest {
 		time.advance(Duration.ofSeconds(1));
 		ticker.fire();
 
-		assertThat(reducers.stateOf("porch")).contains(new Light.Off());
+		assertThat(value(STATE)).isEqualTo(new Light.Off());
 		assertThat(value(LIT)).isEqualTo(false);
 	}
 

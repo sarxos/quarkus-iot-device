@@ -1,11 +1,14 @@
 package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.HaDotNames.WHEN;
-import static org.jboss.jandex.AnnotationTarget.Kind.FIELD;
-import static org.jboss.jandex.AnnotationTarget.Kind.METHOD;
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.isField;
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.isMethod;
+
+import java.util.List;
 
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
+import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.FieldInfo;
 import org.jboss.jandex.MethodInfo;
@@ -31,6 +34,7 @@ public final class EntityBuildItem extends MultiBuildItem {
 	private final EntityKind kind;
 	private final AnnotationTarget target;
 	private final AnnotationInstance annotation;
+	private final List<ClassInfo> states;
 
 	/**
 	 * Creates the build item.
@@ -40,19 +44,22 @@ public final class EntityBuildItem extends MultiBuildItem {
 	 * @param kind kind of the entity, given by the annotation
 	 * @param target the field or method declaring the entity
 	 * @param annotation the entity annotation of the field or method
+	 * @param states the states of a reducer, empty for any other entity
 	 */
 	public EntityBuildItem(
 		final DeviceClassBuildItem device,
 		final String id,
 		final EntityKind kind,
 		final AnnotationTarget target,
-		final AnnotationInstance annotation) {
+		final AnnotationInstance annotation,
+		final List<ClassInfo> states) {
 
 		this.device = device;
 		this.id = id;
 		this.kind = kind;
 		this.target = target;
 		this.annotation = annotation;
+		this.states = List.copyOf(states);
 	}
 
 	/**
@@ -96,8 +103,8 @@ public final class EntityBuildItem extends MultiBuildItem {
 	 *
 	 * @return True for a field, false for a method
 	 */
-	public boolean isField() {
-		return target.kind() == FIELD;
+	public boolean isFieldEntity() {
+		return isField(target);
 	}
 
 	/**
@@ -105,8 +112,8 @@ public final class EntityBuildItem extends MultiBuildItem {
 	 *
 	 * @return True for a method, false for a field
 	 */
-	public boolean isMethod() {
-		return target.kind() == METHOD;
+	public boolean isMethodEntity() {
+		return isMethod(target);
 	}
 
 	/**
@@ -139,12 +146,22 @@ public final class EntityBuildItem extends MultiBuildItem {
 	}
 
 	/**
+	 * Returns the states the reducer can be in, for example {@code Idle} and {@code Heating}. The
+	 * validation steps report a reducer without a sealed state type, and such a reducer has none.
+	 *
+	 * @return The states sorted by name, empty for an entity that is not a reducer
+	 */
+	public List<ClassInfo> states() {
+		return states;
+	}
+
+	/**
 	 * Indicates whether this entity shows a state of the reducer of its device.
 	 *
 	 * @return True for an entity field with {@code @When}
 	 */
 	public boolean hasWhen() {
-		return isField() && field().hasDeclaredAnnotation(WHEN);
+		return isFieldEntity() && field().hasDeclaredAnnotation(WHEN);
 	}
 
 	/**

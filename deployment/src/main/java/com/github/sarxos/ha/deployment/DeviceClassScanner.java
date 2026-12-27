@@ -1,7 +1,7 @@
 package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.HaDotNames.HA_DEVICE;
-import static org.jboss.jandex.AnnotationTarget.Kind.CLASS;
+import static com.github.sarxos.ha.deployment.utils.AnnotationTargetUtils.isType;
 
 import java.util.List;
 
@@ -39,9 +39,7 @@ final class DeviceClassScanner {
 	}
 
 	private static boolean isOnClass(final AnnotationInstance annotation) {
-		return annotation
-			.target()
-			.kind() == CLASS;
+		return isType(annotation.target());
 	}
 
 	private static DeviceClassBuildItem device(final IndexView index, final AnnotationInstance annotation) {

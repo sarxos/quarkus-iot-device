@@ -42,9 +42,8 @@ import jakarta.inject.Singleton;
  * Runs the reducers of devices - methods with {@code @Reducer}. A reducer is not a new engine. It
  * is one more node in the dependency graph of the registry, next to the computed sensors:
  * <ul>
- * <li>The state of the reducer is an entity of kind {@link EntityKind#REDUCER}, which the registry
- * does not publish. Its node calls the reducer method and depends on the entities the method
- * takes as parameters.</li>
+ * <li>The state of the reducer is a registered entity of kind {@link EntityKind#REDUCER}. Its node
+ * calls the reducer method and depends on the entities the method takes as parameters.</li>
  * <li>Each {@code @When} entity is a node that depends only on the state, and is ON while the
  * state is an instance of its class.</li>
  * </ul>
@@ -55,6 +54,10 @@ import jakarta.inject.Singleton;
  * Time is not an entity, so its change marks nothing in the graph. A reducer that takes the time
  * is touched on each tick instead, and runs once at the end of the tick transaction. Thus the
  * time does not flood the bus with a change every second.
+ * <p>
+ * After a restart the state comes back from the broker, like the value of a switch. Until then the
+ * steps change nothing, see {@link DeviceRegistry#isRestoring}. The registry runs the first real
+ * step when the device has its values from before the restart.
  * <p>
  * The dependencies of a reducer are static. They come from the signature, which the extension
  * checked at build time, and not from what the method reads. A read of another entity in the body
@@ -185,8 +188,8 @@ public class ReducerEvaluator {
 	TimeService time;
 
 	/**
-	 * Registers all reducers in one transaction. The registry runs the first step of each reducer
-	 * when the transaction ends, so the {@code @When} entities have their values before the
+	 * Registers all reducers in one transaction. When it ends, the registry computes the
+	 * {@code @When} entities from the initial states, so they have their values before the
 	 * transports announce them. Then the reducers start to guard the commands.
 	 *
 	 * @param event the startup event
@@ -217,24 +220,8 @@ public class ReducerEvaluator {
 	}
 
 	/**
-	 * Returns the current state of the reducer of a device.
-	 *
-	 * @param deviceId the device identifier
-	 * @return The state, empty when the device has no reducer
-	 */
-	public Optional<Object> stateOf(final String deviceId) {
-
-		final var reducer = reducers.get(deviceId);
-
-		return Optional
-			.ofNullable(reducer)
-			.map(RegisteredReducer::state)
-			.map(EntityState::peek);
-	}
-
-	/**
-	 * Creates the state of one reducer with its initial value, and adds the reducer and its
-	 * {@code @When} entities to the graph.
+	 * Creates the state of one reducer with its initial value, registers it as an entity, and adds
+	 * the reducer and its {@code @When} entities to the graph.
 	 *
 	 * @param method the reducer method with its invoker
 	 */
@@ -247,6 +234,7 @@ public class ReducerEvaluator {
 		final var reducer = new RegisteredReducer(descriptor, state, inputs, method.invoker());
 
 		reducers.put(descriptor.device().id(), reducer);
+		registry.register(state);
 		registry.compute(state, () -> step(reducer));
 
 		projectionsOf(descriptor).forEach(projection -> project(reducer, projection));
@@ -565,8 +553,9 @@ public class ReducerEvaluator {
 
 	/**
 	 * Runs one step of a reducer: the next state from the current state and the inputs. The step
-	 * does not set the state, the graph does it. The step keeps the current state when a required
-	 * input has no value yet, or when the method fails or returns {@code null}.
+	 * does not set the state, the graph does it. The step keeps the current state when the device
+	 * still restores its values, when a required input has no value yet, or when the method fails
+	 * or returns {@code null}.
 	 *
 	 * @param reducer the registered reducer
 	 * @return The next state or the failure, with the static dependencies of the reducer
@@ -578,6 +567,17 @@ public class ReducerEvaluator {
 			.peek();
 
 		final var reads = reducer.reads();
+		final var deviceId = reducer
+			.descriptor()
+			.device()
+			.id();
+
+		// The state from before the restart may still come. A step from the initial state could
+		// start a pump that tripped before the restart.
+
+		if (registry.isRestoring(deviceId)) {
+			return new Success<>(current, reads);
+		}
 
 		return call(reducer, current)
 			.map(tracked -> accept(reducer, tracked, reads))

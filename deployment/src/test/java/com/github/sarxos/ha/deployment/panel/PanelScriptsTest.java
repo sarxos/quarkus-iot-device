@@ -1,6 +1,7 @@
 package com.github.sarxos.ha.deployment.panel;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.apache.commons.io.FileUtils.copyDirectory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assumptions.assumeThat;
 
@@ -8,7 +9,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -59,7 +59,7 @@ class PanelScriptsTest {
 		write("node_modules/vue/package.json", "{\"type\":\"module\",\"main\":\"vue.js\"}".getBytes());
 		write("node_modules/vue/vue.js", Files.readAllBytes(vue));
 
-		FileUtils.copyDirectory(tests.toFile(), folder.resolve("test").toFile());
+		copyDirectory(tests.toFile(), folder.resolve("test").toFile());
 	}
 
 	@Test

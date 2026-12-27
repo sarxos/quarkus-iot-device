@@ -2,16 +2,17 @@ package com.github.sarxos.ha.deployment;
 
 import static com.github.sarxos.ha.deployment.HaDotNames.HA_DEVICE;
 import static com.github.sarxos.ha.deployment.utils.ReflectionUtils.toClassLoadedByName;
+import static com.github.sarxos.ha.deployment.utils.StreamUtils.concat;
 import static io.quarkus.core.Phase.STATIC_INIT;
-import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toSet;
 
 import java.util.List;
-import java.util.stream.Stream;
+
 
 import com.github.sarxos.ha.api.Persistent;
 import com.github.sarxos.ha.api.Transient;
 import com.github.sarxos.ha.deployment.errors.ModelException;
+import com.github.sarxos.ha.deployment.utils.ReflectionUtils;
 import com.github.sarxos.ha.runtime.DeviceMethods;
 import com.github.sarxos.ha.runtime.DeviceModel;
 import com.github.sarxos.ha.runtime.SamplingEntities;
@@ -35,6 +36,7 @@ import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.GeneratedClassBuildItem;
 import io.quarkus.deployment.builditem.GeneratedResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.ReflectiveHierarchyBuildItem;
 import jakarta.inject.Singleton;
 
 
@@ -246,32 +248,22 @@ class HaProcessor {
 	}
 
 	/**
-	 * Registers the constructors of the states for reflection, so a native image can create them
-	 * at runtime.
+	 * Registers the states of the reducers for reflection, together with the types of their
+	 * components. A native image can then create the states at runtime, write them as JSON and read
+	 * them back after a restart.
 	 *
-	 * @param combined the index of the application
 	 * @param reducers the valid reducers of all devices
 	 * @return The reflective classes, empty without reducers
 	 */
 	@BuildStep
-	List<ReflectiveClassBuildItem> doRegisterReducerStatesForReflection(
-		final CombinedIndexBuildItem combined,
-		final List<ReducerBuildItem> reducers) {
-
-		final var index = combined.getIndex();
-		final var classes = Reductions.reflectiveClasses(index, reducers);
-
-		if (classes.length == 0) {
-			return List.of();
-		}
-
-		final var item = ReflectiveClassBuildItem
-			.builder(classes)
-			.constructors()
-			.reason("The framework creates reducer states at start")
-			.build();
-
-		return List.of(item);
+	List<ReflectiveHierarchyBuildItem> doRegisterReducerStatesForReflection(final List<ReducerBuildItem> reducers) {
+		return reducers
+			.stream()
+			.map(ReducerBuildItem::stateNames)
+			.flatMap(List::stream)
+			.distinct()
+			.map(ReflectionUtils::toReflectiveReducerStateBuildItem)
+			.toList();
 	}
 
 	/**
@@ -374,10 +366,7 @@ class HaProcessor {
 			.stream()
 			.map(ReducerBuildItem::entity);
 
-		final var methods = Stream
-			.of(samplingMethods, computedMethods, reducerMethods)
-			.flatMap(identity())
-			.toList();
+		final var methods = concat(samplingMethods, computedMethods, reducerMethods).toList();
 
 		final var index = beanIndex.getIndex();
 
@@ -627,7 +616,7 @@ class HaProcessor {
 		final ValidationPhaseBuildItem phase,
 		final List<DeviceClassBuildItem> devices) {
 
-		final var problems = DeviceRules.ids(devices);
+		final var problems = DeviceRules.checkIds(devices);
 
 		return errors(problems);
 	}
@@ -647,7 +636,7 @@ class HaProcessor {
 		final List<EntityBuildItem> entities) {
 
 		final var index = combined.getIndex();
-		final var problems = DeviceRules.check(index, entities);
+		final var problems = DeviceRules.checkOrphans(index, entities);
 
 		return errors(problems);
 	}

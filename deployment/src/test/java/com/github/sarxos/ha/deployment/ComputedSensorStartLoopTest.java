@@ -1,9 +1,9 @@
 package com.github.sarxos.ha.deployment;
 
+import static org.apache.commons.lang3.exception.ExceptionUtils.getThrowableList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -45,7 +45,7 @@ class ComputedSensorStartLoopTest {
 	 */
 	private static void assertLoopError(final Throwable failure) {
 
-		final var causes = ExceptionUtils.getThrowableList(failure);
+		final var causes = getThrowableList(failure);
 
 		assertThat(causes).anySatisfy(cause -> {
 			assertThat(cause).isInstanceOf(IllegalStateException.class);

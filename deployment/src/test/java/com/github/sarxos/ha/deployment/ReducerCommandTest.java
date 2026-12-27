@@ -23,7 +23,6 @@ import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
 import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
-import com.github.sarxos.ha.runtime.ReducerEvaluator;
 import com.github.sarxos.ha.testkit.TestTimeService;
 
 import io.quarkus.test.QuarkusExtensionTest;
@@ -44,6 +43,8 @@ class ReducerCommandTest {
 	private static final EntityAddress OPEN = new EntityAddress("garden", "open");
 	private static final EntityAddress SPARE_OPEN = new EntityAddress("spare", "open");
 	private static final EntityAddress SPARE_RAIN = new EntityAddress("spare", "rain");
+	private static final EntityAddress STATE = new EntityAddress("garden", "flow_state");
+	private static final EntityAddress SPARE_STATE = new EntityAddress("spare", "flow_state");
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
@@ -59,9 +60,6 @@ class ReducerCommandTest {
 
 	@Inject
 	DeviceRegistry registry;
-
-	@Inject
-	ReducerEvaluator reducers;
 
 	@Inject
 	TestTimeService time;
@@ -86,7 +84,7 @@ class ReducerCommandTest {
 		final var result = command(OPEN, "ON");
 
 		assertThat(result).isInstanceOf(CommandResult.Accepted.class);
-		assertThat(reducers.stateOf("garden")).contains(new Flow.Open(start));
+		assertThat(value(STATE)).isEqualTo(new Flow.Open(start));
 		assertThat(value(OPEN)).isEqualTo(true);
 		assertThat(watcher.changes).containsExactly(true);
 	}
@@ -102,7 +100,7 @@ class ReducerCommandTest {
 			.isInstanceOfSatisfying(CommandResult.Rejected.class, rejected -> assertThat(rejected.reason())
 				.isEqualTo("The device logic would change the state at once from Open to Closed."));
 
-		assertThat(reducers.stateOf("garden")).contains(new Flow.Closed());
+		assertThat(value(STATE)).isEqualTo(new Flow.Closed());
 		assertThat(value(OPEN)).isEqualTo(false);
 		assertThat(watcher.changes).isEmpty();
 	}
@@ -116,7 +114,7 @@ class ReducerCommandTest {
 		time.advance(Duration.ofMinutes(5));
 		command(OPEN, "ON");
 
-		assertThat(reducers.stateOf("garden")).contains(new Flow.Open(start));
+		assertThat(value(STATE)).isEqualTo(new Flow.Open(start));
 	}
 
 	@Test
@@ -127,7 +125,7 @@ class ReducerCommandTest {
 		final var result = command(OPEN, "OFF");
 
 		assertThat(result).isInstanceOf(CommandResult.Accepted.class);
-		assertThat(reducers.stateOf("garden")).contains(new Flow.Closed());
+		assertThat(value(STATE)).isEqualTo(new Flow.Closed());
 		assertThat(value(OPEN)).isEqualTo(false);
 		assertThat(watcher.changes).containsExactly(true, false);
 	}
@@ -142,7 +140,7 @@ class ReducerCommandTest {
 
 		set(SPARE_RAIN, true);
 
-		assertThat(reducers.stateOf("spare")).contains(new Flow.Closed());
+		assertThat(value(SPARE_STATE)).isEqualTo(new Flow.Closed());
 		assertThat(value(SPARE_OPEN)).isEqualTo(false);
 	}
 
@@ -181,7 +179,7 @@ class ReducerCommandTest {
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("Entity garden.open shows the state of the reducer (@When)");
 
-		assertThat(reducers.stateOf("garden")).contains(new Flow.Closed());
+		assertThat(value(STATE)).isEqualTo(new Flow.Closed());
 		assertThat(value(OPEN)).isEqualTo(false);
 		assertThat(watcher.changes).isEmpty();
 	}
@@ -305,7 +303,7 @@ class ReducerCommandTest {
 		Garden garden;
 
 		@Inject
-		ReducerEvaluator reducers;
+		DeviceRegistry registry;
 
 		void onOpen(@Observes @Entity("open") final Changed<Boolean> change) {
 
@@ -314,7 +312,7 @@ class ReducerCommandTest {
 			}
 
 			changes.add(change.newValue());
-			states.add(reducers.stateOf("garden").orElseThrow());
+			states.add(registry.findEntity(STATE).orElseThrow().get());
 			closed.add(garden.closed.get());
 		}
 
