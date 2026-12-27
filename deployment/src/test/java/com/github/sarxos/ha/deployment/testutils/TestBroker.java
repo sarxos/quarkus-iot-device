@@ -1,12 +1,13 @@
 package com.github.sarxos.ha.deployment.testutils;
 
+import static java.util.Collections.synchronizedMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import io.netty.handler.codec.mqtt.MqttQoS;
@@ -53,9 +54,10 @@ public final class TestBroker implements AutoCloseable {
 	private final Vertx vertx = Vertx.vertx();
 
 	/**
-	 * Payloads of the retained messages, by topic.
+	 * Payloads of the retained messages, by topic, in the order they were added. The broker sends
+	 * them in this order, so a test can decide which message comes last.
 	 */
-	private final Map<String, String> retained = new ConcurrentHashMap<>();
+	private final Map<String, String> retained = synchronizedMap(new LinkedHashMap<>());
 
 	/**
 	 * Messages of all clients, oldest first.
@@ -110,7 +112,7 @@ public final class TestBroker implements AutoCloseable {
 
 	/**
 	 * Keeps a retained message, as if a client published it earlier. An empty payload removes the
-	 * message of the topic.
+	 * message of the topic. A new payload of a known topic keeps the place of the topic in the order.
 	 *
 	 * @param topic the topic
 	 * @param payload the payload

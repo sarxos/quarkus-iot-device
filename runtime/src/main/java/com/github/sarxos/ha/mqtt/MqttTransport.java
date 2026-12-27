@@ -416,7 +416,11 @@ public class MqttTransport {
 	 * is late, for example the broker starts at the same time, the orphans stay until the next
 	 * start. The restore of values has the same limit.
 	 * <p>
-	 * Blocking, because the payload is parsed. All configs on the broker come here at start.
+	 * Not blocking, because the configs of all applications on the broker come here at start, and
+	 * there can be thousands of them. A config that waits in the queue when the restore window ends
+	 * is not checked, so all of them must be read before. That is why a config of another application
+	 * is ignored at once, without a worker thread and without parsing. Only own configs are parsed,
+	 * about one for each entity.
 	 * <p>
 	 * Public, because SmallRye Reactive Messaging calls it from a generated class. In dev mode that
 	 * class has a different class loader, and it cannot call a package-private method.
@@ -424,7 +428,6 @@ public class MqttTransport {
 	 * @param payload the discovery config, JSON
 	 * @param metadata MQTT metadata with the discovery topic
 	 */
-	@Blocking
 	@Incoming("ha-discovery")
 	public void onRetainedDiscovery(
 		final String payload,
@@ -434,6 +437,12 @@ public class MqttTransport {
 		final var isRemoveOrphans = mqttConfig.removeOrphans();
 
 		if (!isRemoveOrphans || !orphanDetector.isCollecting() || isBlank(payload)) {
+			return;
+		}
+
+		// Most configs belong to other applications, so skip them before the parsing.
+
+		if (!isForApplication(payload)) {
 			return;
 		}
 
@@ -460,6 +469,43 @@ public class MqttTransport {
 		if (entity.isOwnedBy(topics.availability())) {
 			orphanDetector.collect(entity);
 		}
+	}
+
+	/**
+	 * Checks whether a discovery config contains the availability topic of the application. A config
+	 * without it cannot be an own one. A config with it can still belong to another application,
+	 * for example when the topic is only a part of a longer one, so the owner is checked again after
+	 * the parsing, see {@link DiscoveredEntity#isOwnedBy(String)}.
+	 * <p>
+	 * For example, this is a config of the application {@code beczkochron}. Its availability topic is
+	 * {@code home/beczkochron/availability}.
+	 *
+	 * <pre>
+	 * {
+	 *   "name": "Pompa",
+	 *   "unique_id": "beczkochron_01_pump",
+	 *   "default_entity_id": "switch.beczkochron_01_pump",
+	 *   "device": {
+	 *     "identifiers": ["beczkochron_01"],
+	 *     "name": "Beczkochron",
+	 *     "manufacturer": "DIY",
+	 *     "model": "BeczkoChron v1"
+	 *   },
+	 *   "availability_topic": "home/beczkochron/availability",
+	 *   "state_topic": "home/beczkochron_01/pump/state",
+	 *   "command_topic": "home/beczkochron_01/pump/set",
+	 *   "payload_on": "ON",
+	 *   "payload_off": "OFF",
+	 *   "state_on": "ON",
+	 *   "state_off": "OFF"
+	 * }
+	 * </pre>
+	 *
+	 * @param payload the discovery config, not parsed
+	 * @return True when the config can be an own one
+	 */
+	private boolean isForApplication(final String payload) {
+		return Strings.CS.contains(payload, topics.availability());
 	}
 
 	/**
