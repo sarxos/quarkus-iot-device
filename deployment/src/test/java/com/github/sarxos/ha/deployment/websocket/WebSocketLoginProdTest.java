@@ -8,6 +8,7 @@ import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.NO_BROKE
 import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.PANEL;
 import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.SWITCHING_PROTOCOLS;
 import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.basic;
+import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.challengeOf;
 import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.get;
 import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.getStatus;
 import static com.github.sarxos.ha.deployment.testutils.WebSocketClient.open;
@@ -44,6 +45,7 @@ class WebSocketLoginProdTest {
 		ha.panel.always-include = true
 		ha.access.roles-allowed = operator
 		quarkus.http.auth.basic = true
+		quarkus.http.auth.realm = barrel
 		""";
 
 	@RegisterExtension
@@ -106,6 +108,34 @@ class WebSocketLoginProdTest {
 		final var handshake = open(Map.of());
 
 		assertThat(handshake.status()).isEqualTo(401);
+	}
+
+	/**
+	 * A browser keeps one login for each realm. It repeats the handshake with the login of the panel
+	 * page only when the endpoint asks for a login of the same realm as the page.
+	 */
+	@Test
+	void test_endpointAsksForLoginOfPanelPage() throws Exception {
+
+		final var page = get(PANEL, Map.of());
+		final var expected = challengeOf(page);
+		final var handshake = open(Map.of());
+
+		assertThat(handshake.challenge())
+			.contains("realm=\"barrel\"")
+			.isEqualToIgnoringCase(expected);
+	}
+
+	/**
+	 * A page of another origin must not make the browser ask the user for a password.
+	 */
+	@Test
+	void test_endpointDoesNotAskOtherOriginForLogin() throws Exception {
+
+		final var handshake = open(Map.of("Origin", EVIL));
+
+		assertThat(handshake.status()).isEqualTo(403);
+		assertThat(handshake.challenge()).isNull();
 	}
 
 	@Test

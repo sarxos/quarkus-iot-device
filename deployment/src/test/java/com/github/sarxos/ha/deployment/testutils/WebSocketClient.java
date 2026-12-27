@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.deployment.testutils;
 
+import static io.netty.handler.codec.http.HttpHeaderNames.WWW_AUTHENTICATE;
 import static java.net.http.HttpClient.newHttpClient;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
@@ -55,6 +56,22 @@ public final class WebSocketClient {
 	public static final String EVIL = "https://evil.example.com";
 
 	/**
+	 * First message of a rejected handshake. The server sends messages only after it accepts one.
+	 */
+	private static final String NO_MESSAGE = null;
+
+	/**
+	 * Challenge of an answer that does not ask for a login.
+	 */
+	private static final String NO_CHALLENGE = null;
+
+	/**
+	 * Name of the header with which a server asks a browser for a login. It is in lower case, and
+	 * HTTP header names do not depend on the case.
+	 */
+	private static final String CHALLENGE_HEADER = WWW_AUTHENTICATE.toString();
+
+	/**
 	 * Seconds to wait for the handshake and the first message.
 	 */
 	private static final long TIMEOUT = 10;
@@ -74,8 +91,9 @@ public final class WebSocketClient {
 	 *
 	 * @param status the HTTP status, 101 when the server accepted the handshake
 	 * @param message the first message from the server, null when the handshake was rejected
+	 * @param challenge the {@code WWW-Authenticate} header, null when the server did not send it
 	 */
-	public record Handshake(int status, String message) {
+	public record Handshake(int status, String message, String challenge) {
 	}
 
 	/**
@@ -123,22 +141,35 @@ public final class WebSocketClient {
 
 				ws.abort();
 
-				return new Handshake(SWITCHING_PROTOCOLS, message);
+				return new Handshake(SWITCHING_PROTOCOLS, message, NO_CHALLENGE);
 
 			} catch (final ExecutionException e) {
 
 				if (e.getCause() instanceof WebSocketHandshakeException rejected) {
 
-					final var status = rejected
-						.getResponse()
-						.statusCode();
+					final var response = rejected.getResponse();
+					final var status = response.statusCode();
+					final var challenge = challengeOf(response);
 
-					return new Handshake(status, null);
+					return new Handshake(status, NO_MESSAGE, challenge);
 				}
 
 				throw e;
 			}
 		}
+	}
+
+	/**
+	 * Returns the header with which a server asks a browser for a login.
+	 *
+	 * @param response the response of the server
+	 * @return Header {@code WWW-Authenticate}, null when the response does not have it
+	 */
+	public static String challengeOf(final HttpResponse<?> response) {
+		return response
+			.headers()
+			.firstValue(CHALLENGE_HEADER)
+			.orElse(NO_CHALLENGE);
 	}
 
 	/**

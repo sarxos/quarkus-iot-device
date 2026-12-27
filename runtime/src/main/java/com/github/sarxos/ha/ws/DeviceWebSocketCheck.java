@@ -1,5 +1,10 @@
 package com.github.sarxos.ha.ws;
 
+import static io.quarkus.websockets.next.HttpUpgradeCheck.CheckResult.permitUpgrade;
+import static io.quarkus.websockets.next.HttpUpgradeCheck.CheckResult.permitUpgradeSync;
+import static io.quarkus.websockets.next.HttpUpgradeCheck.CheckResult.rejectUpgrade;
+import static io.quarkus.websockets.next.HttpUpgradeCheck.CheckResult.rejectUpgradeSync;
+
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -24,7 +29,8 @@ import jakarta.inject.Singleton;
  * DNS rebinding.
  * <p>
  * The login itself is done by the login extension of the application, for example Basic with
- * {@code quarkus-elytron-security-properties-file}. This check only reads its result.
+ * {@code quarkus-elytron-security-properties-file}. This check only reads its result, and asks the
+ * browser for the Basic login when the handshake came without it ({@link LoginChallenge}).
  * <p>
  * The build removes this check together with the endpoint, when the application does not need the
  * endpoint. It also stops a production build that needs a login but has no login extension.
@@ -50,6 +56,12 @@ public class DeviceWebSocketCheck implements HttpUpgradeCheck {
 	AnonymousAccess anonymousAccess;
 
 	/**
+	 * Headers that ask a browser for its login.
+	 */
+	@Inject
+	LoginChallenge loginChallenge;
+
+	/**
 	 * Runtime settings - allowed origins and roles ({@code ha.access}).
 	 */
 	@Inject
@@ -71,6 +83,12 @@ public class DeviceWebSocketCheck implements HttpUpgradeCheck {
 	 * Roles of which a user needs one, empty when any user who logged in is allowed.
 	 */
 	private List<String> roles;
+
+	/**
+	 * True from a handshake that was asked for a login until a handshake with a login. When another
+	 * handshake without a login comes in this time, the browser has no login to send.
+	 */
+	private final AtomicBoolean loginAsked = new AtomicBoolean();
 
 	/**
 	 * True after the first warning about a handshake without a login. Later refusals go to the
@@ -122,7 +140,7 @@ public class DeviceWebSocketCheck implements HttpUpgradeCheck {
 
 		if (!origins.allows(origin, host)) {
 			Log.debugf("WebSocket handshake from origin %s rejected, host is %s", origin, host);
-			return CheckResult.rejectUpgrade(FORBIDDEN);
+			return rejectUpgrade(FORBIDDEN);
 		}
 
 		if (anonymousAccess.isLoginRequired()) {
@@ -134,10 +152,10 @@ public class DeviceWebSocketCheck implements HttpUpgradeCheck {
 		// A client without an Origin header is not a browser, so DNS rebinding does not apply to it.
 
 		if (origin == null || anonymousAccess.isHostAllowed(request)) {
-			return CheckResult.permitUpgrade();
+			return permitUpgrade();
 		}
 
-		return CheckResult.rejectUpgrade(FORBIDDEN);
+		return rejectUpgrade(FORBIDDEN);
 	}
 
 	/**
@@ -151,9 +169,10 @@ public class DeviceWebSocketCheck implements HttpUpgradeCheck {
 		final var anonymous = identity == null || identity.isAnonymous();
 
 		if (anonymous) {
-			warnNoLogin();
-			return CheckResult.rejectUpgradeSync(UNAUTHORIZED);
+			return askForLogin();
 		}
+
+		loginAsked.set(false);
 
 		final var allowed = roles.isEmpty() || roles
 			.stream()
@@ -167,10 +186,48 @@ public class DeviceWebSocketCheck implements HttpUpgradeCheck {
 
 			Log.debugf("WebSocket handshake of %s rejected, no role of %s", user, roles);
 
-			return CheckResult.rejectUpgradeSync(FORBIDDEN);
+			return rejectUpgradeSync(FORBIDDEN);
 		}
 
-		return CheckResult.permitUpgradeSync();
+		return permitUpgradeSync();
+	}
+
+	/**
+	 * Rejects a handshake without a login, and asks the browser for the login when it can send one.
+	 * <p>
+	 * The first handshake of the service panel always comes without the Basic login, and the browser
+	 * repeats it with the login at once. This is normal, so it goes only to the debug log. The
+	 * warning comes when the login does not follow.
+	 *
+	 * @return Rejected with 401
+	 */
+	private CheckResult askForLogin() {
+
+		final var headers = loginChallenge.headers();
+
+		// Without a Basic login there is nothing to ask for. A browser would have sent the cookie of
+		// a form login or OIDC already, so this user has not logged in.
+
+		if (headers.isEmpty()) {
+			warnNoLogin();
+			return rejectUpgradeSync(UNAUTHORIZED);
+		}
+
+		// The answer 401 with the headers asks the browser to repeat the handshake with its login. The
+		// flag remembers that we asked, and a handshake with a login clears it. The compareAndSet()
+		// checks and sets the flag in one step, because handshakes come on many threads. It returns
+		// true when we ask for the first time, and then the login can still come, so a warning would
+		// be false. It returns false when we asked before and no login came, so the page probably
+		// does not need a login and the browser has nothing to send. Then the warning says how to
+		// fix it.
+
+		if (loginAsked.compareAndSet(false, true)) {
+			Log.debugf("WebSocket handshake without a login rejected, the browser was asked for the login");
+		} else {
+			warnNoLogin();
+		}
+
+		return rejectUpgradeSync(UNAUTHORIZED, headers);
 	}
 
 	/**

@@ -99,11 +99,14 @@ class PanelRootPathLoginProdTest {
 	}
 
 	/**
-	 * The user copies the permission path from the warning, so it must work under the root path.
+	 * The user copies the permission path from the warning, so it must work under the root path. The
+	 * warning comes with the second handshake, because after the first one the browser can still
+	 * repeat it with a login.
 	 */
 	@Test
 	void test_warningNamesPathUnderRootPath() throws Exception {
 
+		open(WEB_SOCKET, Map.of());
 		open(WEB_SOCKET, Map.of());
 
 		final var content = Files.readString(log);
