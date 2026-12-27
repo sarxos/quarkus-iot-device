@@ -407,9 +407,9 @@ public class DeviceRegistry {
 
 	/**
 	 * Warns when the method of a node took longer than {@code ha.computed.slow-threshold}. The
-	 * method runs under the registry lock, so all other changes and reads of the registry wait
-	 * for it. The warning comes for each slow call, because a slow call is a real problem each
-	 * time it happens.
+	 * method runs under the registry lock, so all other changes and reads of the registry wait for
+	 * it. The warning comes for each slow call, because a slow call is a real problem each time it
+	 * happens.
 	 *
 	 * @param node the state of the node
 	 * @param elapsed how long the method took
@@ -453,10 +453,10 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Computes at once the nodes of the graph that read only this node, and leaves the other
-	 * dirty nodes to the end of the outermost transaction. The reducers call it when a command
-	 * sets their state, so the entities with {@code @When} show the new state before the command
-	 * fires its changes.
+	 * Computes at once the nodes of the graph that read only this node, and leaves the other dirty
+	 * nodes to the end of the outermost transaction. The reducers call it when a command sets their
+	 * state, so the entities with {@code @When} show the new state before the command fires its
+	 * changes.
 	 *
 	 * @param node the node that changed, for example the state of a reducer
 	 */
@@ -815,8 +815,8 @@ public class DeviceRegistry {
 	/**
 	 * Restores values from before the restart, all of them or none. The state of a reducer does not
 	 * go through the trial of a command. It is what the logic decided before the restart, so the
-	 * logic does not have to accept it again. The entities with {@code @When} follow it at once,
-	 * so the commands that waited for the restore already see them.
+	 * logic does not have to accept it again. The entities with {@code @When} follow it at once, so
+	 * the commands that waited for the restore already see them.
 	 *
 	 * @param values the values, in wire format, by entity
 	 * @return Accepted, or rejected with a reason
@@ -927,9 +927,9 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Runs a check of a command while the new values are assigned without a commit. When the
-	 * check itself fails, the old values go back before the error goes up. The new values must
-	 * not stay in the entities without a commit and without a Changed event.
+	 * Runs a check of a command while the new values are assigned without a commit. When the check
+	 * itself fails, the old values go back before the error goes up. The new values must not stay
+	 * in the entities without a commit and without a Changed event.
 	 *
 	 * @param <T> the type of the result of the check
 	 * @param oldValues the entities and their values before the command
@@ -946,8 +946,8 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Gives the old values back to the entities after a refused command. The new values never
-	 * had an event, so nobody saw them.
+	 * Gives the old values back to the entities after a refused command. The new values never had
+	 * an event, so nobody saw them.
 	 *
 	 * @param oldValues the entities and their values before the command
 	 * @param reason why the command is refused
@@ -963,15 +963,15 @@ public class DeviceRegistry {
 	/**
 	 * Runs the action of the guard, and then commits the new values in the order of the command.
 	 * The order keeps the observers free of glitches: the action sets the reducer state and
-	 * computes its entities with {@code @When}, so when the command fires its changes, they
-	 * already show the result of the command. For example, an observer of a pump switch that a
-	 * command turns ON already sees the state {@code Running} and the failure sensor OFF. The
-	 * other dependent sensors are computed at the end of the outermost transaction, as usual.
+	 * computes its entities with {@code @When}, so when the command fires its changes, they already
+	 * show the result of the command. For example, an observer of a pump switch that a command
+	 * turns ON already sees the state {@code Running} and the failure sensor OFF. The other
+	 * dependent sensors are computed at the end of the outermost transaction, as usual.
 	 * <p>
 	 * The values are committed also when the action fails, for example when an observer of the
-	 * reducer state throws. The action changes the state before its observers run, so the
-	 * values of the command must follow it, and the transports must hear about them. The
-	 * failure then goes to the caller.
+	 * reducer state throws. The action changes the state before its observers run, so the values of
+	 * the command must follow it, and the transports must hear about them. The failure then goes to
+	 * the caller.
 	 *
 	 * @param oldValues the entities and their values before the command
 	 * @param source the source of the command
