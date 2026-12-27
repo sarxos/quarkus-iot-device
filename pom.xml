@@ -1,13 +1,42 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"
+         child.project.url.inherit.append.path="false">
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.github.sarxos</groupId>
     <artifactId>quarkus-home-assistant-parent</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
+
+    <name>quarkus-home-assistant-parent</name>
+    <description>Declarative IoT devices as plain Java classes, a Quarkus extension for Home Assistant.</description>
+    <url>https://github.com/sarxos/quarkus-iot-device</url>
+
+    <licenses>
+        <license>
+            <name>Apache-2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>sarxos</id>
+            <name>Bartosz Firyn</name>
+            <url>https://github.com/sarxos</url>
+        </developer>
+    </developers>
+
+    <scm child.scm.connection.inherit.append.path="false"
+         child.scm.developerConnection.inherit.append.path="false"
+         child.scm.url.inherit.append.path="false">
+        <connection>scm:git:https://github.com/sarxos/quarkus-iot-device.git</connection>
+        <developerConnection>scm:git:git@github.com:sarxos/quarkus-iot-device.git</developerConnection>
+        <url>https://github.com/sarxos/quarkus-iot-device</url>
+    </scm>
 
     <modules>
         <module>runtime</module>
