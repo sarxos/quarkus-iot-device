@@ -45,51 +45,71 @@ This extension takes that pain away. You write the interesting part, the device,
 plumbing to the framework. Write a device in an afternoon and see it in Home Assistant in the
 evening.
 
-## Example
+## Hello World
 
-One class, one device. A motion sensor is connected to pin GPIO17 of a Raspberry Pi, and
-[Pi4J](https://www.pi4j.com) reads the pin:
+One class, one device, one sensor. It reads the load of the computer it runs on, so you can try it
+without any hardware:
 
 ```java
-@HaDevice(name = "Motion Alarm")
-public class MotionAlarm {
+@HaDevice(
+	name = "Hello world!",
+	manufacturer = "sarxos",
+	model = "HW-1")
+public class HelloWorld {
 
-	private final DigitalInput pin = Pi4J
-		.newAutoContext()
-		.digitalInput()
-		.create(17);
+	private final OperatingSystemMXBean system = getPlatformMXBean(OperatingSystemMXBean.class);
 
-	@Switch(name = "Armed")
-	State<Boolean> armed;
-
-	@Sampling(every = "1s")
-	@BinarySensor(name = "Motion")
-	boolean motion() {
-		return pin.isHigh();
-	}
-
-	@Computing
-	@BinarySensor(name = "Alarm")
-	boolean alarm() {
-		return armed.get() && motion();
+	@Sampling(every = "5s")
+	@Sensor(
+		name = "System load",
+		unit = "%",
+		icon = "mdi:cpu-64-bit")
+	long systemLoad() {
+		return round(100 * system.getCpuLoad());
 	}
 }
 ```
 
-That is all. Home Assistant finds the device by itself and shows its entities:
+That is all. The framework calls the method every 5 seconds and publishes the result. Home Assistant
+finds the device by itself and shows its sensor:
 
-![Motion Alarm in Home Assistant](docs/pictures/motion-alarm-home-assistant.png)
+![Hello world! in Home Assistant](docs/pictures/hello-world-home-assistant.png)
 
-- **Armed** is a switch that you can flip in Home Assistant. It keeps its value after a restart.
-- **Motion** is a sensor, read from the pin every second.
-- **Alarm** turns on when the device is armed and there is motion. It is computed again when one of
-  them changes, and nobody has to call it.
+The device also reports its availability. When the application stops, Home Assistant shows its
+entities as **Unavailable**, and they come back when it starts again.
+
+The sensor has a unit, so Home Assistant draws its history:
+
+![History of the system load](docs/pictures/hello-world-history.png)
+
+To read a real sensor, change the body of the method. The complete application is in
+[examples/hello-world](examples/hello-world).
 
 Every device also gets a **Rejected command** event. It says which command the device refused, and
 why.
 
 There is no MQTT code, no JSON and no configuration of the entities in Home Assistant. More devices
 are in [examples](examples/README.md).
+
+## Dev UI
+
+In dev mode the extension adds a **Home Assistant** card to the Quarkus Dev UI. You can see and test
+your devices there, also without Home Assistant. Quarkus starts an MQTT broker in Docker for you.
+
+![Home Assistant card in the Dev UI](docs/pictures/dev-ui.png)
+
+**Devices** opens a panel with the live values of all entities. You can also flip switches and set
+numbers there:
+
+![Devices in the Dev UI](docs/pictures/dev-ui-devices.png)
+
+**Lovelace** gives you a ready dashboard card for every device. Copy it and paste it in Home
+Assistant:
+
+![Dashboard card in the Dev UI](docs/pictures/dev-ui-lovelace.png)
+
+**AsyncAPI** documents the MQTT topics and messages of your devices, and **AsyncAPI Spec** is the
+same document as JSON.
 
 ## Copyright
 
