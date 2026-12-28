@@ -34,6 +34,13 @@ import jakarta.inject.Singleton;
 @Singleton
 public class EntitySampler {
 
+	/**
+	 * Value of every sampling entity before the first successful read. Only the source knows the
+	 * value, so OFF for a binary sensor would be made up. The transports do not publish an entity
+	 * without a value, and Home Assistant displays it as unknown.
+	 */
+	private static final Object NOT_READ_YET = null;
+
 	@Inject
 	SamplingEntities entities;
 
@@ -89,8 +96,7 @@ public class EntitySampler {
 		final var source = bean(entity.sourceClass());
 		final var member = member(entity);
 		final var sample = (Source<Object, Object>) read(member, device, entity);
-		final var initial = initialValue(descriptor);
-		final var state = new EntityState<Object>(descriptor, initial, registry, bus, time);
+		final var state = new EntityState<Object>(descriptor, NOT_READ_YET, registry, bus, time);
 		final var every = descriptor.every();
 		final var boundEntity = new BoundEntity(state, sample, source, every);
 
@@ -99,13 +105,6 @@ public class EntitySampler {
 		registry.register(state);
 
 		return boundEntity;
-	}
-
-	private static Object initialValue(final EntityDescriptor descriptor) {
-		return switch (descriptor.kind()) {
-			case BINARY_SENSOR -> Boolean.FALSE;
-			default -> null;
-		};
 	}
 
 	private static Object bean(final String className) {

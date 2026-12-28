@@ -36,7 +36,7 @@ public class LeakController {
 		final var leaking = change.newValue();
 
 		if (!leaking) {
-			Log.info("Leak is gone, the water supply may be opened again");
+			Log.info("No leak, the water supply may be opened");
 			return;
 		}
 

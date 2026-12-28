@@ -2,6 +2,7 @@ package com.github.sarxos.ha.examples.leak;
 
 import com.github.sarxos.ha.api.BinarySensor;
 import static com.github.sarxos.ha.api.BinarySensorDeviceClass.MOISTURE;
+import static org.apache.commons.lang3.BooleanUtils.isTrue;
 import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Source;
@@ -63,7 +64,10 @@ public class LeakGuard {
 			Remove the water and dry the leak probe, then open the water supply again.""")
 	boolean isClosedDuringLeak() {
 
-		final var leaking = leak.get();
+		// The framework also checks this rule at start, before the first read of the probe. The leak
+		// has no value then.
+
+		final var leaking = isTrue(leak.get());
 
 		if (!leaking) {
 			return true;

@@ -94,14 +94,13 @@ class SamplingEntityTest {
 		// so a second such test would depend on the order of the tests.
 
 		// The device reads its own field, like a rule or an observer does. The value is the last
-		// sample, not a new reading of the probe.
-
-		assertThat(tank.isLeaking()).isFalse();
+		// sample, not a new reading of the probe. There is no sample before the first tick.
 
 		probe.wet = true;
 		gauge.distance = 30;
 
-		assertThat(tank.isLeaking()).isFalse();
+		assertThat(tank.leak.get()).isNull();
+		assertThat(tank.level.get()).isNull();
 
 		ticker.fire();
 

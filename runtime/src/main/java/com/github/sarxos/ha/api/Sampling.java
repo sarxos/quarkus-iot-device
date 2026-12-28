@@ -37,6 +37,11 @@ import java.lang.annotation.Target;
  * }
  * </pre>
  *
+ * The entity has no value until the first successful read, and Home Assistant displays it as
+ * unknown. {@link State#get()} returns {@code null} then, also for a {@link BinarySensor}. The
+ * rules of the device ({@code @AssertTrue}) run at start, before that read, so a rule that reads a
+ * sampled entity must expect it.
+ * <p>
  * A sensor method has either this annotation or {@link Computing}. A method without both, or with
  * both, fails the build.
  *
