@@ -14,6 +14,18 @@ mvn -pl examples -am install -DskipTests
 mvn -pl examples quarkus:dev
 ```
 
+The [laptop](laptop) is a separate application too. It is a device with the battery, uptime, load
+and free memory of the computer it runs on, with a battery icon in Home Assistant. It reads the
+files of Linux, so it works only there. Build all modules first, then run it:
+
+```bash
+mvn install -DskipTests
+```
+
+```bash
+mvn -pl examples/laptop quarkus:dev
+```
+
 In dev mode Dev Services starts Mosquitto in Docker, so no broker is needed.
 
 ```bash
