@@ -18,7 +18,8 @@ public class UnsecuredWebSocketException extends DefinitionException {
 		The production build has the WebSocket endpoint /ws/device (ha.ws.enabled or \
 		ha.panel.always-include), which controls devices, but the application has no login. Add a \
 		login extension, for example quarkus-elytron-security-properties-file with \
-		quarkus.http.auth.basic=true, or quarkus-oidc. In a trusted network set \
+		quarkus.http.auth.basic=true, or quarkus-oidc with \
+		quarkus.oidc.application-type=web-app. In a trusted network set \
 		ha.ws.allow-anonymous=true to open the endpoint without a login.""";
 
 	/**

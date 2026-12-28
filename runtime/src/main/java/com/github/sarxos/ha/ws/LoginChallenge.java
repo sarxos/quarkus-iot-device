@@ -24,8 +24,8 @@ import jakarta.inject.Inject;
  * with the realm of the page, the browser repeats the handshake with the login it already knows.
  * Without the header it gives up, and the panel never connects.
  * <p>
- * Other kinds of login need no such header. A form login and OIDC keep the user in a cookie, and a
- * browser sends the cookie with every handshake.
+ * Other kinds of login need no such header. A form login and OIDC of the type {@code web-app}
+ * keep the user in a cookie, and a browser sends the cookie with every handshake.
  * <p>
  * The bean is application scoped, so it is created at the first refused handshake. Quarkus creates
  * {@link DeviceWebSocketCheck} early in the start, when the login mechanisms are not ready yet, and

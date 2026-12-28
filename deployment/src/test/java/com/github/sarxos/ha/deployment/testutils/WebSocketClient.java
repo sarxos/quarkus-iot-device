@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
 
 
 /**
@@ -124,12 +125,37 @@ public final class WebSocketClient {
 	 * @throws Exception when the server does not answer
 	 */
 	public static Handshake open(final URI uri, final Map<String, String> headers) throws Exception {
+		return open(uri, builder -> headers.forEach(builder::header));
+	}
+
+	/**
+	 * Opens the endpoint with a list of subprotocols, the only part of a handshake that JavaScript
+	 * on a page can set.
+	 *
+	 * @param preferred the first subprotocol
+	 * @param others the other subprotocols
+	 * @return Status and first message
+	 * @throws Exception when the server does not answer
+	 */
+	public static Handshake openWithSubprotocols(final String preferred, final String... others) throws Exception {
+		return open(WEB_SOCKET, builder -> builder.subprotocols(preferred, others));
+	}
+
+	/**
+	 * Opens the endpoint, reads the first message and closes the connection.
+	 *
+	 * @param uri the address of the endpoint
+	 * @param customizer the change of the handshake, for example its headers
+	 * @return Status and first message
+	 * @throws Exception when the server does not answer
+	 */
+	private static Handshake open(final URI uri, final Consumer<WebSocket.Builder> customizer) throws Exception {
 		try (final var client = newHttpClient()) {
 
 			final var first = new CompletableFuture<String>();
 			final var builder = client.newWebSocketBuilder();
 
-			headers.forEach(builder::header);
+			customizer.accept(builder);
 
 			try {
 

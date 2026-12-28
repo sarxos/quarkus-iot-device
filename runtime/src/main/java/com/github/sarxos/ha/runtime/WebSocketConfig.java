@@ -45,7 +45,8 @@ public interface WebSocketConfig {
 	 * Whether the endpoint and the service panel in production work without a login, for example
 	 * in a trusted home network. The endpoint still checks the {@code Origin} of a browser. When
 	 * false, a production build with the endpoint needs a login extension, for example
-	 * {@code quarkus-elytron-security-properties-file} or {@code quarkus-oidc}, or the build stops.
+	 * {@code quarkus-elytron-security-properties-file}, or {@code quarkus-oidc} with
+	 * {@code quarkus.oidc.application-type=web-app}, or the build stops.
 	 *
 	 * @return True to allow anonymous users in production
 	 */

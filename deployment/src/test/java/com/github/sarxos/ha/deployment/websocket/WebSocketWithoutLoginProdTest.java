@@ -47,6 +47,7 @@ class WebSocketWithoutLoginProdTest {
 		assertThat(error)
 			.hasStackTraceContaining(UnsecuredWebSocketException.class.getName())
 			.hasStackTraceContaining("ha.ws.allow-anonymous=true")
-			.hasStackTraceContaining("quarkus-elytron-security-properties-file");
+			.hasStackTraceContaining("quarkus-elytron-security-properties-file")
+			.hasStackTraceContaining("quarkus.oidc.application-type=web-app");
 	}
 }
