@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.apache.commons.lang3.Range;
@@ -35,6 +36,7 @@ import com.github.sarxos.ha.deployment.errors.EntityTypeMismatchException;
 import com.github.sarxos.ha.deployment.errors.IncompatibleUnitException;
 import com.github.sarxos.ha.deployment.errors.InvalidEntityIdException;
 import com.github.sarxos.ha.deployment.errors.InvalidEntityMethodException;
+import com.github.sarxos.ha.deployment.errors.InvalidIconException;
 import com.github.sarxos.ha.deployment.errors.InvalidSamplingPeriodException;
 import com.github.sarxos.ha.deployment.errors.InvalidRangeException;
 import com.github.sarxos.ha.deployment.errors.ModelException;
@@ -48,6 +50,13 @@ import com.github.sarxos.ha.runtime.Names;
  * Assistant.
  */
 final class EntityRules {
+
+	/**
+	 * Icon as {@code prefix:name}, without white space, for example {@code mdi:memory}. The prefix
+	 * is the set of icons. Home Assistant has {@code mdi}, and a user can install other sets, so
+	 * any prefix is valid. A name alone, for example {@code memory}, is not.
+	 */
+	private static final Pattern VALID_ICON_PATTERN = Pattern.compile("[^\\s:]+:[^\\s:]+");
 
 	private EntityRules() {
 		// Utility.
@@ -248,6 +257,7 @@ final class EntityRules {
 		}
 
 		checkValueType(entity).ifPresent(errors::add);
+		checkIcon(entity, attributes).ifPresent(errors::add);
 
 		if (isNumericEntity(entity)) {
 			errors.addAll(checkRange(entity, attributes));
@@ -460,6 +470,42 @@ final class EntityRules {
 		final var inside = range.contains(initial);
 
 		return !inside;
+	}
+
+	/**
+	 * Checks that the icon has the form that Home Assistant accepts. The build does not know which
+	 * icons exist, so it does not find a typo in the name.
+	 *
+	 * @param entity the entity
+	 * @param attributes the attributes of the entity
+	 * @return Error, empty when the icon is correct or not set
+	 */
+	private static Optional<ModelException> checkIcon(final EntityBuildItem entity, final EntityAttributes attributes) {
+
+		final var icon = attributes.icon();
+
+		// An entity without an icon is fine, Home Assistant picks one.
+
+		if (icon.isEmpty()) {
+			return Optional.empty();
+		}
+
+		final var matcher = VALID_ICON_PATTERN.matcher(icon);
+		final var isIconValid = matcher.matches();
+
+		// Home Assistant refuses the whole entity when its icon has a wrong form, so the entity
+		// would be missing there.
+
+		if (isIconValid) {
+			return Optional.empty();
+		}
+
+		// The field or method with the entity annotation. The message names it, so the author of the
+		// device knows where to look.
+
+		final var member = entity.target();
+
+		return Optional.of(new InvalidIconException(member, icon));
 	}
 
 	/**

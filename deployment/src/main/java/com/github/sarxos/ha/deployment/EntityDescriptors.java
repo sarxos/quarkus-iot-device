@@ -74,11 +74,9 @@ final class EntityDescriptors {
 		switch (kind) {
 			case SENSOR -> sensor(builder, attributes);
 			case BINARY_SENSOR -> binarySensor(builder, attributes);
-			case SWITCH -> {
-				// A switch has no attributes besides the name.
-			}
+			case SWITCH -> switchEntity(builder, attributes);
 			case NUMERIC -> numeric(builder, attributes);
-			case REDUCER -> builder.reduction(Reductions.of(entity));
+			case REDUCER -> reducer(builder, entity);
 		}
 
 		if (entity.hasWhen()) {
@@ -163,7 +161,8 @@ final class EntityDescriptors {
 		builder
 			.unit(attributes.unit())
 			.deviceClass(attributes.sensorDeviceClass())
-			.stateClass(attributes.stateClass());
+			.stateClass(attributes.stateClass())
+			.icon(attributes.icon());
 	}
 
 	/**
@@ -187,7 +186,19 @@ final class EntityDescriptors {
 	}
 
 	private static void binarySensor(final EntityDescriptor.Builder builder, final EntityAttributes attributes) {
-		builder.deviceClass(attributes.binarySensorDeviceClass());
+		builder
+			.deviceClass(attributes.binarySensorDeviceClass())
+			.icon(attributes.icon());
+	}
+
+	/**
+	 * Describes a switch. The name has a suffix, because {@code switch} is a Java keyword.
+	 *
+	 * @param builder the descriptor being built
+	 * @param attributes the attributes of the entity annotation
+	 */
+	private static void switchEntity(final EntityDescriptor.Builder builder, final EntityAttributes attributes) {
+		builder.icon(attributes.icon());
 	}
 
 	private static void numeric(final EntityDescriptor.Builder builder, final EntityAttributes attributes) {
@@ -196,7 +207,22 @@ final class EntityDescriptors {
 			.range(attributes.min(), attributes.max())
 			.step(attributes.step())
 			.mode(attributes.mode())
-			.initial(attributes.initial());
+			.initial(attributes.initial())
+			.icon(attributes.icon());
+	}
+
+	/**
+	 * Describes a reducer. The runtime computes its next state from the reduction, which holds the
+	 * initial state, the arguments of the method and all states.
+	 *
+	 * @param builder the descriptor being built
+	 * @param entity the entity
+	 */
+	private static void reducer(final EntityDescriptor.Builder builder, final EntityBuildItem entity) {
+
+		final var reduction = Reductions.of(entity);
+
+		builder.reduction(reduction);
 	}
 
 	/**

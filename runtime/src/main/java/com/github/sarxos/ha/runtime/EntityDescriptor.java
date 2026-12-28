@@ -26,6 +26,7 @@ import com.github.sarxos.ha.api.Transient;
  * @param unit unit of measurement, for sensors and numbers
  * @param deviceClass Home Assistant device class, for sensors and binary sensors
  * @param stateClass Home Assistant state class, for sensors
+ * @param icon icon in Home Assistant, for example {@code mdi:memory}, {@code null} for the default
  * @param min lowest accepted value, for numbers
  * @param max highest accepted value, for numbers
  * @param step step of the Home Assistant editor, for numbers
@@ -50,6 +51,7 @@ public record EntityDescriptor(
 	String unit,
 	String deviceClass,
 	String stateClass,
+	String icon,
 	Double min,
 	Double max,
 	Double step,
@@ -168,6 +170,7 @@ public record EntityDescriptor(
 		private String unit;
 		private String deviceClass;
 		private String stateClass;
+		private String icon;
 		private Double min;
 		private Double max;
 		private Double step;
@@ -283,6 +286,17 @@ public record EntityDescriptor(
 		}
 
 		/**
+		 * Sets the icon in Home Assistant.
+		 *
+		 * @param icon the icon, for example {@code mdi:memory}, blank means the default icon
+		 * @return This builder
+		 */
+		public Builder icon(final String icon) {
+			this.icon = trimToNull(icon);
+			return this;
+		}
+
+		/**
 		 * Sets the accepted range of a number.
 		 *
 		 * @param min lowest accepted value
@@ -394,6 +408,7 @@ public record EntityDescriptor(
 				device, id, name, kind,
 				valueType, unit,
 				deviceClass, stateClass,
+				icon,
 				min, max,
 				step,
 				mode,

@@ -66,4 +66,28 @@ public @interface Sensor {
 	 */
 	@Nonbinding
 	StateClass stateClass() default StateClass.NONE;
+
+	/**
+	 * Icon of the entity in Home Assistant. The names are at
+	 * https://pictogrammers.com/library/mdi/. Examples:
+	 * <ul>
+	 * <li>{@code mdi:cpu-64-bit} - a processor, for the system load</li>
+	 * <li>{@code mdi:memory} - a memory chip, for the free memory</li>
+	 * <li>{@code mdi:clock-outline} - a clock, for the uptime</li>
+	 * </ul>
+	 * Home Assistant takes the first icon it finds, in this order:
+	 * <ol>
+	 * <li>the icon that the user set for the entity in Home Assistant</li>
+	 * <li>this icon</li>
+	 * <li>the icon that Home Assistant selects by the device class and the current value</li>
+	 * <li>the default icon of a sensor, when it has no device class</li>
+	 * </ol>
+	 * So this icon replaces the one that Home Assistant selects on its own, and it stays the same
+	 * for every value. For example, a battery sensor with its own icon no longer displays the
+	 * charge level in the icon.
+	 *
+	 * @return Icon as {@code prefix:name}, empty for the icon of the device class
+	 */
+	@Nonbinding
+	String icon() default "";
 }

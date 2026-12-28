@@ -72,6 +72,7 @@ final class Discovery {
 		payload.put("device", device(device));
 		payload.put("availability_topic", topics.availability());
 		payload.put("state_topic", topics.state(address));
+		putIfPresent(payload, "icon", entity.icon());
 
 		switch (entity.kind()) {
 			case SENSOR -> sensor(payload, entity);

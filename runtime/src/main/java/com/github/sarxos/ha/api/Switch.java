@@ -29,4 +29,25 @@ public @interface Switch {
 	 */
 	@Nonbinding
 	String name();
+
+	/**
+	 * Icon of the entity in Home Assistant. The names are at
+	 * https://pictogrammers.com/library/mdi/. Examples:
+	 * <ul>
+	 * <li>{@code mdi:water-pump} - a pump</li>
+	 * <li>{@code mdi:lightbulb} - a lamp</li>
+	 * <li>{@code mdi:fan} - a fan</li>
+	 * </ul>
+	 * Home Assistant takes the first icon it finds, in this order:
+	 * <ol>
+	 * <li>the icon that the user set for the entity in Home Assistant</li>
+	 * <li>this icon</li>
+	 * <li>the default icon of a switch, different for ON and OFF</li>
+	 * </ol>
+	 * So this icon replaces the default one, and it stays the same for ON and OFF.
+	 *
+	 * @return Icon as {@code prefix:name}, empty for the default icon of Home Assistant
+	 */
+	@Nonbinding
+	String icon() default "";
 }

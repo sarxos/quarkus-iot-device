@@ -80,4 +80,25 @@ public @interface Numeric {
 	 */
 	@Nonbinding
 	NumericMode mode() default NumericMode.BOX;
+
+	/**
+	 * Icon of the entity in Home Assistant. The names are at
+	 * https://pictogrammers.com/library/mdi/. Examples:
+	 * <ul>
+	 * <li>{@code mdi:timer-outline} - a timer, for the longest time of work</li>
+	 * <li>{@code mdi:thermometer} - a thermometer, for a temperature limit</li>
+	 * <li>{@code mdi:brightness-6} - a sun, for the brightness of a lamp</li>
+	 * </ul>
+	 * Home Assistant takes the first icon it finds, in this order:
+	 * <ol>
+	 * <li>the icon that the user set for the entity in Home Assistant</li>
+	 * <li>this icon</li>
+	 * <li>the default icon of a number</li>
+	 * </ol>
+	 * So this icon replaces the default one, and it stays the same for every value.
+	 *
+	 * @return Icon as {@code prefix:name}, empty for the default icon of Home Assistant
+	 */
+	@Nonbinding
+	String icon() default "";
 }

@@ -5,6 +5,7 @@ import org.jboss.jandex.IndexView;
 
 import com.github.sarxos.ha.api.BinarySensorDeviceClass;
 import com.github.sarxos.ha.api.NumericMode;
+import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.SensorDeviceClass;
 import com.github.sarxos.ha.api.StateClass;
 
@@ -23,6 +24,7 @@ final class EntityAttributes {
 	private static final String DEVICE_CLASS = "deviceClass";
 	private static final String STATE_CLASS = "stateClass";
 	private static final String MODE = "mode";
+	private static final String ICON = "icon";
 
 	private final AnnotationInstance annotation;
 	private final IndexView index;
@@ -50,6 +52,16 @@ final class EntityAttributes {
 	 */
 	String name() {
 		return stringValue(NAME);
+	}
+
+	/**
+	 * Returns the icon of a sensor, a binary sensor, a switch or a number. The annotations describe
+	 * how Home Assistant selects an icon, see for example {@link Sensor#icon()}.
+	 *
+	 * @return Icon as {@code prefix:name}, empty when none
+	 */
+	String icon() {
+		return stringValue(ICON);
 	}
 
 	/**

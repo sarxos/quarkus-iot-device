@@ -42,4 +42,28 @@ public @interface BinarySensor {
 	 */
 	@Nonbinding
 	BinarySensorDeviceClass deviceClass() default BinarySensorDeviceClass.NONE;
+
+	/**
+	 * Icon of the entity in Home Assistant. The names are at
+	 * https://pictogrammers.com/library/mdi/. Examples:
+	 * <ul>
+	 * <li>{@code mdi:laptop} - a laptop, for a computer that is in use</li>
+	 * <li>{@code mdi:doorbell} - a doorbell, for somebody at the door</li>
+	 * <li>{@code mdi:mailbox} - a mailbox, for new mail</li>
+	 * </ul>
+	 * Home Assistant takes the first icon it finds, in this order:
+	 * <ol>
+	 * <li>the icon that the user set for the entity in Home Assistant</li>
+	 * <li>this icon</li>
+	 * <li>the icon that Home Assistant selects by the device class and the current value</li>
+	 * <li>the default icon of a binary sensor, when it has no device class</li>
+	 * </ol>
+	 * So this icon replaces the one that Home Assistant selects on its own, and it stays the same
+	 * for ON and OFF. For example, a battery sensor with its own icon no longer displays an empty
+	 * battery when the charge is low.
+	 *
+	 * @return Icon as {@code prefix:name}, empty for the icon of the device class
+	 */
+	@Nonbinding
+	String icon() default "";
 }
