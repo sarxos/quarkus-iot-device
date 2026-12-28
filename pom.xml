@@ -45,6 +45,7 @@
         <module>testkit</module>
         <module>processor</module>
         <module>examples</module>
+        <module>examples/hello-world</module>
         <module>examples/laptop</module>
         <module>apps/beczkochron</module>
     </modules>
