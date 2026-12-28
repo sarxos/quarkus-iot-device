@@ -16,6 +16,13 @@ public enum SensorDeviceClass {
 	NONE,
 
 	/**
+	 * Charge left in a battery, in %. Home Assistant displays the level and a battery icon in the
+	 * list of devices, next to the device that has a sensor of this class.
+	 */
+	BATTERY(
+		"%"),
+
+	/**
 	 * Electric current, for example in A.
 	 */
 	CURRENT(

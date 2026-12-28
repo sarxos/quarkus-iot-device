@@ -12,6 +12,19 @@ public enum BinarySensorDeviceClass {
 	NONE,
 
 	/**
+	 * ON means the battery is low, OFF means its level is normal. Easy to get wrong, because ON is
+	 * the bad state here. Home Assistant displays it as a battery icon in the list of devices, when
+	 * the device has no sensor with {@link SensorDeviceClass#BATTERY}.
+	 */
+	BATTERY,
+
+	/**
+	 * ON means charging, OFF means not charging. It changes the battery icon in the list of devices
+	 * to a charging one, when the device also has a sensor with {@link SensorDeviceClass#BATTERY}.
+	 */
+	BATTERY_CHARGING,
+
+	/**
 	 * ON means connected, OFF means disconnected.
 	 */
 	CONNECTIVITY,
