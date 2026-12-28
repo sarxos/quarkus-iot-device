@@ -22,7 +22,7 @@ import jakarta.inject.Singleton;
  * &lt;root&gt;/&lt;device&gt;/&lt;entity&gt;/state      retained state
  * &lt;root&gt;/&lt;device&gt;/&lt;entity&gt;/set        commands from Home Assistant
  * &lt;root&gt;/&lt;device&gt;/&lt;event&gt;/event      events of a device, not retained
- * &lt;root&gt;/&lt;application&gt;/availability   online / offline (last will)
+ * &lt;root&gt;/&lt;application&gt;/availability   online / offline (at stop, or last will)
  * &lt;discovery&gt;/&lt;component&gt;/&lt;device&gt;/&lt;entity&gt;/config
  * &lt;discovery&gt;/status                  online / offline of Home Assistant
  * </pre>
@@ -76,7 +76,9 @@ public class Topics {
 	}
 
 	/**
-	 * Returns the availability topic of the application, also used as the last will topic.
+	 * Returns the availability topic of the application. The application publishes
+	 * {@value AvailabilityUpdater#ONLINE_MSG} and {@value AvailabilityUpdater#OFFLINE_MSG} to it,
+	 * and it is also the topic of the last will.
 	 *
 	 * @return Availability topic
 	 */

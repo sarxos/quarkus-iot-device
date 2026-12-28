@@ -1,5 +1,6 @@
 package com.github.sarxos.ha.mqtt;
 
+import static com.github.sarxos.ha.mqtt.AvailabilityUpdater.isOnlineMessage;
 import static com.github.sarxos.ha.runtime.DeviceRegistry.VALIDATION_PRIORITY;
 import static com.github.sarxos.ha.utils.EntityUtils.isReducerEntity;
 import static jakarta.enterprise.event.Reception.IF_EXISTS;
@@ -8,7 +9,6 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toSet;
 import static org.apache.commons.lang3.StringUtils.EMPTY;
 import static org.apache.commons.lang3.StringUtils.isBlank;
-import static org.apache.commons.lang3.StringUtils.trim;
 
 import java.util.List;
 import java.util.Set;
@@ -49,11 +49,11 @@ import tools.jackson.databind.ObjectMapper;
 
 
 /**
- * Home Assistant over MQTT: discovery, retained states, availability with last will, commands,
- * announcing again when Home Assistant comes online or the connection to the broker comes back (see
- * {@link StatusSubscriptionWatcher}), and restoring the values of persistent entities (switches,
- * numbers and states of reducers) retained by the broker after a restart. The registry
- * restores the values, see {@link DeviceRegistry#startRestore}.
+ * Home Assistant over MQTT: discovery, retained states, availability (see
+ * {@link AvailabilityUpdater}), commands, announcing again when Home Assistant comes online or the
+ * connection to the broker comes back (see {@link StatusSubscriptionWatcher}), and restoring the
+ * values of persistent entities (switches, numbers and states of reducers) retained by the broker
+ * after a restart. The registry restores the values, see {@link DeviceRegistry#startRestore}.
  * Entities that are no longer in the code are removed from Home Assistant, see
  * {@link OrphanDetector}. Rejected commands are shown in Home Assistant, see
  * {@link RejectedCommands}. Messages go out through {@link MqttPublisher}.
@@ -65,9 +65,6 @@ public class MqttTransport {
 	 * Source of changes requested over MQTT.
 	 */
 	public static final String SOURCE = "mqtt";
-
-	static final String ONLINE = "online";
-	static final String OFFLINE = "offline";
 
 	private static final String STATE_SUFFIX = "state";
 	private static final String COMMAND_SUFFIX = "set";
@@ -102,6 +99,9 @@ public class MqttTransport {
 
 	@Inject
 	MqttPublisher publisher;
+
+	@Inject
+	AvailabilityUpdater availabilityUpdater;
 
 	@Inject
 	RejectedCommands rejectedCommands;
@@ -203,7 +203,7 @@ public class MqttTransport {
 		entities.forEach(this::publishDiscovery);
 		rejectedCommands.announce();
 
-		publisher.publish(topics.availability(), ONLINE);
+		availabilityUpdater.announceOnline();
 
 		entities
 			.stream()
@@ -355,7 +355,7 @@ public class MqttTransport {
 			// recovers them even when the broker lost its retained messages or a publication was
 			// dropped.
 
-			publisher.publish(topics.availability(), ONLINE);
+			availabilityUpdater.announceOnline();
 
 			registry
 				.entities()
@@ -512,7 +512,7 @@ public class MqttTransport {
 	}
 
 	/**
-	 * Removes from Home Assistant the entities that are no longer in the code, when the restore
+	 * Removes entities (from Home Assistant) that are no longer in the code, when the restore
 	 * window is over. Each orphan gets an empty retained config, so Home Assistant removes the
 	 * entity, and an empty retained state, so the broker forgets its last value. The state is not
 	 * cleared when an entity in the code uses the same state topic. This happens when an entity
@@ -637,9 +637,5 @@ public class MqttTransport {
 		} else {
 			return Values.format(value);
 		}
-	}
-
-	private static boolean isOnlineMessage(final String payload) {
-		return Strings.CI.equals(trim(payload), ONLINE);
 	}
 }

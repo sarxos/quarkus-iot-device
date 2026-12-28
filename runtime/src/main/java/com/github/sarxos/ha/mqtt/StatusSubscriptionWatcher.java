@@ -2,6 +2,8 @@ package com.github.sarxos.ha.mqtt;
 
 import static io.smallrye.reactive.messaging.mqtt.session.SubscriptionState.SUBSCRIBED;
 
+import java.util.Objects;
+
 import com.github.sarxos.ha.runtime.BrokerConnection;
 
 import io.quarkus.logging.Log;
@@ -25,9 +27,9 @@ import jakarta.inject.Singleton;
  * Home Assistant can lose the entities of the application, or get stale states, and without this
  * watcher nothing would fix it until Home Assistant restarts:
  * <ul>
- * <li>The connector does not queue messages while it is disconnected. Every message the
- * application publishes in that time is dropped, so state changes from that time never reach Home
- * Assistant, and the last will {@code offline} stays on the availability topic.</li>
+ * <li>The connector does not queue messages while it is disconnected. Every message the application
+ * publishes in that time is dropped, so state changes from that time never reach Home Assistant,
+ * and the last will {@value AvailabilityUpdater#OFFLINE_MSG} stays on the availability topic.</li>
  * <li>When the broker itself restarts and it has no persistence, it forgets all retained messages,
  * including the discovery configs. Home Assistant then has no entities of the application, and the
  * broker has nothing to give it.</li>
@@ -85,9 +87,9 @@ class StatusSubscriptionWatcher implements MqttClientSessionCustomizer {
 	 */
 	private void onSubscriptionState(final SubscriptionEvent event) {
 
-		final var isStatusTopic = topics
-			.status()
-			.equals(event.getTopic());
+		final var statusTopic = topics.status();
+		final var eventTopic = event.getTopic();
+		final var isStatusTopic = Objects.equals(statusTopic, eventTopic);
 
 		if (!isStatusTopic) {
 			return;

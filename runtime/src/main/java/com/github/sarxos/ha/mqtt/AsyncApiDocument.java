@@ -1,5 +1,7 @@
 package com.github.sarxos.ha.mqtt;
 
+import static com.github.sarxos.ha.mqtt.AvailabilityUpdater.OFFLINE_MSG;
+import static com.github.sarxos.ha.mqtt.AvailabilityUpdater.ONLINE_MSG;
 import static com.github.sarxos.ha.projection.ValueSchema.STRING;
 
 import java.util.LinkedHashMap;
@@ -92,8 +94,8 @@ public class AsyncApiDocument {
 	 * Description of the availability topic.
 	 */
 	private static final String AVAILABILITY_DESCRIPTION = """
-		Whether the application works. The broker publishes offline itself when it loses the \
-		connection with the application.""";
+		Whether the application works. The application publishes offline when it stops. The broker \
+		publishes offline itself when it loses the connection with the application.""";
 
 	/**
 	 * Description of the discovery topics.
@@ -330,7 +332,7 @@ public class AsyncApiDocument {
 			.address(topics.availability())
 			.sendRetained()
 			.tag(APPLICATION_TAG)
-			.payload(oneOf(MqttTransport.ONLINE, MqttTransport.OFFLINE))
+			.payload(oneOf(ONLINE_MSG, OFFLINE_MSG))
 			.build();
 	}
 
@@ -368,7 +370,7 @@ public class AsyncApiDocument {
 			.address(topics.status())
 			.receive()
 			.tag(HOME_ASSISTANT_TAG)
-			.payload(oneOf(MqttTransport.ONLINE, MqttTransport.OFFLINE))
+			.payload(oneOf(ONLINE_MSG, OFFLINE_MSG))
 			.build();
 	}
 

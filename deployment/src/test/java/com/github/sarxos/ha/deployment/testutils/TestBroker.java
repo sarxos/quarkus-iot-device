@@ -5,9 +5,11 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import io.netty.handler.codec.mqtt.MqttQoS;
@@ -63,6 +65,22 @@ public final class TestBroker implements AutoCloseable {
 	 * Messages of all clients, oldest first.
 	 */
 	private final List<Publication> publications = new CopyOnWriteArrayList<>();
+
+	/**
+	 * Last wills of all clients, oldest first. The broker only remembers them, and never publishes
+	 * them.
+	 */
+	private final List<Publication> lastWills = new CopyOnWriteArrayList<>();
+
+	/**
+	 * Time between a message and its confirmation, in milliseconds. Zero confirms at once.
+	 */
+	private volatile long confirmationDelay;
+
+	/**
+	 * True when the broker answers subscriptions.
+	 */
+	private volatile boolean isAnsweringSubscriptions = true;
 
 	/**
 	 * Hidden, see {@link #start(int)}.
@@ -126,6 +144,24 @@ public final class TestBroker implements AutoCloseable {
 	}
 
 	/**
+	 * Makes the broker confirm each message later, like a broker behind a slow network. Call it
+	 * before a client connects.
+	 *
+	 * @param delay time between a message and its confirmation
+	 */
+	public void delayConfirmations(final Duration delay) {
+		confirmationDelay = delay.toMillis();
+	}
+
+	/**
+	 * Makes the broker leave subscriptions without an answer. Clients stay connected, and they can
+	 * publish. Call it before a client connects.
+	 */
+	public void ignoreSubscriptions() {
+		isAnsweringSubscriptions = false;
+	}
+
+	/**
 	 * Returns the messages that clients published to a topic.
 	 *
 	 * @param topic the topic
@@ -134,7 +170,21 @@ public final class TestBroker implements AutoCloseable {
 	public List<String> publishedTo(final String topic) {
 		return publications
 			.stream()
-			.filter(publication -> topic.equals(publication.topic()))
+			.filter(publication -> Objects.equals(topic, publication.topic()))
+			.map(Publication::payload)
+			.toList();
+	}
+
+	/**
+	 * Returns the last wills that clients gave for a topic when they connected.
+	 *
+	 * @param topic the topic
+	 * @return Payloads of the last wills, oldest first
+	 */
+	public List<String> lastWillsOf(final String topic) {
+		return lastWills
+			.stream()
+			.filter(lastWill -> Objects.equals(topic, lastWill.topic()))
 			.map(Publication::payload)
 			.toList();
 	}
@@ -154,15 +204,35 @@ public final class TestBroker implements AutoCloseable {
 	}
 
 	private void accept(final MqttEndpoint client) {
+
+		final var will = client.will();
+
+		// The will flag is a bit of the message that opens a connection. It says that the client gave
+		// a last will. When it is not set, there is no will topic and no will message.
+
+		if (will.isWillFlag()) {
+
+			final var topic = will.getWillTopic();
+			final var payload = will
+				.getWillMessage()
+				.toString();
+
+			lastWills.add(new Publication(topic, payload));
+		}
+
 		client
 			.subscribeHandler(request -> subscribe(client, request))
 			.unsubscribeHandler(request -> unsubscribe(client, request))
-			.publishHandler(this::receive)
-			.publishAutoAck(true)
+			.publishHandler(message -> receive(client, message))
+			.publishAutoAck(false)
 			.accept(false);
 	}
 
 	private void subscribe(final MqttEndpoint client, final MqttSubscribeMessage request) {
+
+		if (!isAnsweringSubscriptions) {
+			return;
+		}
 
 		final var id = request.messageId();
 		final var subscriptions = request.topicSubscriptions();
@@ -199,7 +269,7 @@ public final class TestBroker implements AutoCloseable {
 		});
 	}
 
-	private void receive(final MqttPublishMessage message) {
+	private void receive(final MqttEndpoint client, final MqttPublishMessage message) {
 
 		final var topic = message.topicName();
 		final var payload = message
@@ -210,6 +280,30 @@ public final class TestBroker implements AutoCloseable {
 
 		if (message.isRetain()) {
 			retain(topic, payload);
+		}
+
+		confirm(client, message);
+	}
+
+	private void confirm(final MqttEndpoint client, final MqttPublishMessage message) {
+
+		final var id = message.messageId();
+		final var isConfirmed = message.qosLevel() == MqttQoS.AT_LEAST_ONCE;
+
+		if (!isConfirmed) {
+			return;
+		}
+
+		if (confirmationDelay == 0) {
+			client.publishAcknowledge(id);
+		} else {
+			vertx.setTimer(confirmationDelay, _ -> confirmLate(client, id));
+		}
+	}
+
+	private static void confirmLate(final MqttEndpoint client, final int id) {
+		if (client.isConnected()) {
+			client.publishAcknowledge(id);
 		}
 	}
 }
