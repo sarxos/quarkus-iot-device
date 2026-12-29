@@ -20,11 +20,11 @@ import javax.lang.model.util.Elements;
 
 /**
  * Annotation processor that generates the metamodel for every device - a class with constants of
- * entity identifiers. For the device {@code Beczkochron} it generates {@code BeczkochronMeta} in
- * the same package:
+ * entity identifiers. For the device {@code BarrelGuardian} it generates
+ * {@code BarrelGuardianMeta} in the same package:
  *
  * <pre>
- * &#64;Observes &#64;Entity(BeczkochronMeta.Entities.PUMP) Changed&lt;Boolean&gt; change
+ * &#64;Observes &#64;Entity(BarrelGuardianMeta.Entities.PUMP) Changed&lt;Boolean&gt; change
  * </pre>
  *
  * The processor runs inside javac, so the constants are ready before the code that uses them is
@@ -181,7 +181,7 @@ public final class MetamodelProcessor extends AbstractProcessor {
 	 * metamodel class is always a top-level class in the package of the device.
 	 *
 	 * @param device the device class
-	 * @return The class name, for example {@code BeczkochronMeta}
+	 * @return The class name, for example {@code BarrelGuardianMeta}
 	 */
 	private static String className(final TypeElement device) {
 
@@ -207,7 +207,7 @@ public final class MetamodelProcessor extends AbstractProcessor {
 	 *
 	 * @param packageName the package name, empty for the unnamed package
 	 * @param className the simple name of the class
-	 * @return The qualified name, for example {@code pl.beczkochron.BeczkochronMeta}
+	 * @return The qualified name, for example {@code com.example.BarrelGuardianMeta}
 	 */
 	private static String qualifiedName(final String packageName, final String className) {
 

@@ -36,10 +36,10 @@ public class SensorSampler {
 	public static final int REGISTRATION_PRIORITY = VALIDATION_PRIORITY - 100;
 
 	/**
-	 * Startup priority of the registration of sampling sensor methods, just before the computed
-	 * sensors. A computed sensor that calls a sampling sensor method at start then finds its
-	 * entity. The read is a dependency, so the computed sensor is computed again after the first
-	 * sample.
+	 * Startup priority of the registration of everything that is sampled, the sampling sensor
+	 * methods and the sampling entities, just before the computed sensors. A computed sensor that
+	 * reads a sampled value at start then finds its entity. The read is a dependency, so the
+	 * computed sensor is computed again after the first sample.
 	 */
 	static final int SAMPLING_REGISTRATION_PRIORITY = REGISTRATION_PRIORITY - 1;
 

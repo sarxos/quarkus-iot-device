@@ -26,7 +26,9 @@ final class SamplingEntitiesBean {
 	}
 
 	/**
-	 * Creates the synthetic bean.
+	 * Creates the synthetic bean. It counts as an application class, because its parameters come
+	 * from the devices of the application. Otherwise ArC would keep the bean over a live reload, and
+	 * the application would still have the old list of sampling entities.
 	 *
 	 * @param sampling the sampling entities
 	 * @return Synthetic bean of the sampling entities
@@ -69,6 +71,7 @@ final class SamplingEntitiesBean {
 			.param(DECLARING_CLASSES, declaringClasses)
 			.param(FIELD_NAMES, fieldNames)
 			.param(SOURCE_CLASSES, sourceClasses)
+			.forceApplicationClass()
 			.unremovable()
 			.done();
 	}

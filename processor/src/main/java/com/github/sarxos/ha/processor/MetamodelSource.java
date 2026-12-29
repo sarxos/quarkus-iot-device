@@ -14,7 +14,7 @@ import org.apache.commons.text.StringSubstitutor;
  * classes as namespaces. Today the only namespace is {@code Entities}:
  *
  * <pre>
- * public final class BeczkochronMeta {
+ * public final class BarrelGuardianMeta {
  *     public static final class Entities {
  *         public static final String LIQUID_LEVEL = "liquid_level";
  *     }
@@ -111,7 +111,7 @@ final class MetamodelSource {
 	 * Writes the source code of a device metamodel.
 	 *
 	 * @param packageName the package of the device, empty for the unnamed package
-	 * @param className the simple name of the metamodel class, for example {@code BeczkochronMeta}
+	 * @param className the simple name of the metamodel class, for example {@code BarrelGuardianMeta}
 	 * @param device the javadoc reference to the device class, for example {@code Garden.Soil}
 	 * @param source the qualified name of the device class, for example {@code com.example.Tank}
 	 * @param entities the entity constants of the device

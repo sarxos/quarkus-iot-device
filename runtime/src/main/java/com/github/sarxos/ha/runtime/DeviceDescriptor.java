@@ -22,7 +22,7 @@ public record DeviceDescriptor(
 
 	/**
 	 * Returns the entity identifier that Home Assistant gives to an entity of this device, for
-	 * example {@code switch.beczkochron_01_pump}. Discovery sends it as a hint, so Home Assistant
+	 * example {@code switch.barrel_guardian_pump}. Discovery sends it as a hint, so Home Assistant
 	 * does not make it from the names, which can change and collide. Home Assistant uses the hint
 	 * only when it registers the entity for the first time.
 	 *

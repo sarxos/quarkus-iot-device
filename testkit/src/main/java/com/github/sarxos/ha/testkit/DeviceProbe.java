@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import java.time.Duration;
 
 import com.github.sarxos.ha.api.EntityAddress;
+import com.github.sarxos.ha.api.Transient;
 import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.runtime.DeviceDescriptor;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
@@ -20,11 +21,11 @@ import com.github.sarxos.ha.utils.EntityUtils;
  * like a transport, moves time and checks entity values.
  *
  * <pre>
- * import static pl.beczkochron.BeczkochronMeta.Entities.LIQUID_LEVEL;
- * import static pl.beczkochron.BeczkochronMeta.Entities.PUMP;
+ * import static com.example.BarrelGuardianMeta.Entities.LIQUID_LEVEL;
+ * import static com.example.BarrelGuardianMeta.Entities.PUMP;
  *
  * &#64;Inject
- * DeviceProbe&lt;Beczkochron&gt; probe;
+ * DeviceProbe&lt;BarrelGuardian&gt; probe;
  *
  * probe
  * 	.hold(LIQUID_LEVEL, 85.0)
@@ -53,19 +54,22 @@ public final class DeviceProbe<D> {
 	private final TestTimeService time;
 	private final Ticker ticker;
 	private final IotDeviceConfig config;
+	private final RetainedStates retainedStates;
 
 	DeviceProbe(
 		final DeviceDescriptor device,
 		final DeviceRegistry registry,
 		final TestTimeService time,
 		final Ticker ticker,
-		final IotDeviceConfig config) {
+		final IotDeviceConfig config,
+		final RetainedStates retainedStates) {
 
 		this.device = device;
 		this.registry = registry;
 		this.time = time;
 		this.ticker = ticker;
 		this.config = config;
+		this.retainedStates = retainedStates;
 	}
 
 	/**
@@ -150,6 +154,25 @@ public final class DeviceProbe<D> {
 			.as(() -> describe(entity, raw, "rejected"))
 			.isInstanceOf(CommandResult.Rejected.class);
 
+		return this;
+	}
+
+	/**
+	 * Delivers a value that the broker retained before the restart of the application. The test
+	 * needs the {@link RestartProfile}, because without it the devices do not wait for retained
+	 * values.
+	 * <p>
+	 * The device gets its values back together, when the last entity that waits for one has it. So
+	 * restore every switch and number of the device first, and check the values after that. An
+	 * entity that must not come back, for example one with
+	 * {@link Transient}, ignores the value.
+	 *
+	 * @param entity entity identifier
+	 * @param raw value in wire format
+	 * @return This probe
+	 */
+	public DeviceProbe<D> restore(final String entity, final String raw) {
+		retainedStates.deliver(address(entity), raw);
 		return this;
 	}
 

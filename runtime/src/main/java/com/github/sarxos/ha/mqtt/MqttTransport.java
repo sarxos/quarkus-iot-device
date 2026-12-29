@@ -492,23 +492,23 @@ public class MqttTransport {
 	 * for example when the topic is only a part of a longer one, so the owner is checked again after
 	 * the parsing, see {@link DiscoveredEntity#isOwnedBy(String)}.
 	 * <p>
-	 * For example, this is a config of the application {@code beczkochron}. Its availability topic is
-	 * {@code home/beczkochron/availability}.
+	 * For example, this is a config of the application {@code barrel-guardian}. Its availability
+	 * topic is {@code home/barrel-guardian/availability}.
 	 *
 	 * <pre>
 	 * {
-	 *   "name": "Pompa",
-	 *   "unique_id": "beczkochron_01_pump",
-	 *   "default_entity_id": "switch.beczkochron_01_pump",
+	 *   "name": "Pump",
+	 *   "unique_id": "barrel_guardian_pump",
+	 *   "default_entity_id": "switch.barrel_guardian_pump",
 	 *   "device": {
-	 *     "identifiers": ["beczkochron_01"],
-	 *     "name": "Beczkochron",
+	 *     "identifiers": ["barrel_guardian"],
+	 *     "name": "Barrel Guardian",
 	 *     "manufacturer": "DIY",
-	 *     "model": "BeczkoChron v1"
+	 *     "model": "Barrel Guardian v1"
 	 *   },
-	 *   "availability_topic": "home/beczkochron/availability",
-	 *   "state_topic": "home/beczkochron_01/pump/state",
-	 *   "command_topic": "home/beczkochron_01/pump/set",
+	 *   "availability_topic": "home/barrel-guardian/availability",
+	 *   "state_topic": "home/barrel_guardian/pump/state",
+	 *   "command_topic": "home/barrel_guardian/pump/set",
 	 *   "payload_on": "ON",
 	 *   "payload_off": "OFF",
 	 *   "state_on": "ON",

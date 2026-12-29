@@ -58,7 +58,7 @@ final class ElementNames {
 	/**
 	 * Makes the javadoc reference to a type, as seen from the metamodel. The metamodel is in the
 	 * package of the device, so a type from this package needs no package name, for example
-	 * {@code Beczkochron} or {@code Garden.Soil}. A type from other package, for example a mixin
+	 * {@code BarrelGuardian} or {@code Garden.Soil}. A type from other package, for example a mixin
 	 * from a library, needs the qualified name.
 	 *
 	 * @param type the type

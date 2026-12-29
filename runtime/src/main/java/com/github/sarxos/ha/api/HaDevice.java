@@ -16,10 +16,10 @@ import jakarta.inject.Singleton;
  * annotated with {@link Sensor}, {@link BinarySensor}, {@link Switch} or {@link Numeric}.
  *
  * <pre>
- * &#64;HaDevice(name = "Beczkochron", manufacturer = "DIY", model = "BeczkoChron v1")
- * public class Beczkochron {
+ * &#64;HaDevice(name = "Barrel Guardian", manufacturer = "DIY", model = "Barrel Guardian v1")
+ * public class BarrelGuardian {
  *
- * 	&#64;Switch(name = "Pompa")
+ * 	&#64;Switch(name = "Pump")
  * 	State&lt;Boolean&gt; pump;
  * }
  * </pre>

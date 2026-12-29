@@ -32,6 +32,9 @@ public class DeviceProbeProducer {
 	@Inject
 	IotDeviceConfig config;
 
+	@Inject
+	RetainedStates retainedStates;
+
 	/**
 	 * Creates a probe of the device declared as the type argument of the injection point.
 	 *
@@ -52,7 +55,7 @@ public class DeviceProbeProducer {
 			.orElseThrow(() -> new IllegalStateException(deviceClass.getName()
 				+ " is not a registered @HaDevice. Is it annotated with @Startup?"));
 
-		return new DeviceProbe<>(device, registry, time, ticker, config);
+		return new DeviceProbe<>(device, registry, time, ticker, config, retainedStates);
 	}
 
 	private static Class<?> deviceClass(final Type type) {

@@ -20,7 +20,7 @@ import com.github.sarxos.ha.projection.EntityView;
  * server -> client  {"type":"queued","device":..,"entity":..}
  * server -> client  {"type":"mqtt","connected":false}
  * server -> client  {"type":"pong"}
- * client -> server  {"device":"beczkochron_01","entity":"pump","value":"ON"}            (device is optional)
+ * client -> server  {"device":"barrel_guardian","entity":"pump","value":"ON"}            (device is optional)
  * client -> server  {"type":"ping"}
  * </pre>
  *

@@ -52,21 +52,21 @@ without any hardware:
 
 ```java
 @HaDevice(
-	name = "Hello world!",
-	manufacturer = "sarxos",
-	model = "HW-1")
+  name = "Hello world!",
+  manufacturer = "sarxos",
+  model = "HW-1")
 public class HelloWorld {
 
-	private final OperatingSystemMXBean system = getPlatformMXBean(OperatingSystemMXBean.class);
+  private final OperatingSystemMXBean system = getPlatformMXBean(OperatingSystemMXBean.class);
 
-	@Sampling(every = "5s")
-	@Sensor(
-		name = "System load",
-		unit = "%",
-		icon = "mdi:cpu-64-bit")
-	long systemLoad() {
-		return round(100 * system.getCpuLoad());
-	}
+  @Sampling(every = "5s")
+  @Sensor(
+    name = "System load",
+    unit = "%",
+    icon = "mdi:cpu-64-bit")
+  long systemLoad() {
+    return round(100 * system.getCpuLoad());
+  }
 }
 ```
 
@@ -83,13 +83,19 @@ The sensor has a unit, so Home Assistant draws its history:
 ![History of the system load](docs/pictures/hello-world-history.png)
 
 To read a real sensor, change the body of the method. The complete application is in
-[examples/hello-world](examples/hello-world).
+[examples/C0-01-hello-world](examples/C0-01-hello-world).
 
 Every device also gets a **Rejected command** event. It says which command the device refused, and
 why.
 
-There is no MQTT code, no JSON and no configuration of the entities in Home Assistant. More devices
-are in [examples](examples/README.md).
+There is no MQTT code, no JSON and no configuration of the entities in Home Assistant.
+
+## Learn Step by Step
+
+The [examples](examples/README.md) are a path from this device to a complete application. The name
+of each one starts with its complexity, from C0, a single class, to C5, an application with several
+devices and its own web page. Every example adds only a few new things and explains them in its own
+README.
 
 ## Dev UI
 

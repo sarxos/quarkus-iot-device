@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Barrel Guardian</title>
+  <style>
+    /* Registered as colors, because a browser animates a color but not a gradient */
+    @property --fill-top {
+      syntax: '<color>'; inherits: false; initial-value: #1a73e8;
+    }
+    @property --fill-bottom {
+      syntax: '<color>'; inherits: false; initial-value: #0d47a1;
+    }
+
+    :root {
+      --bg:          #0f0f1a;
+      --surface:     #1a1a2e;
+      --surface2:    #16213e;
+      --border:      #2a2a4a;
+      --water:       #1a73e8;
+      --water-dark:  #0d47a1;
+      --pump-on:     #e53935;
+      --pump-off:    #37474f;
+      --success:     #43a047;
+      --warning:     #fb8c00;
+      --text:        #e0e0e0;
+      --text-dim:    #78909c;
+      --radius:      12px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      padding: 1.25rem;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.25rem;
+    }
+    h1 { font-size: 1.5rem; font-weight: 700; }
+    h2 { font-size: 0.72rem; font-weight: 600; text-transform: uppercase;
+         letter-spacing: .1em; color: var(--text-dim); margin-bottom: .9rem; }
+
+    /* Connections: WS - page and application, MQTT - application and broker. Each state has its
+       own shape, so it does not depend on the color only. */
+    .links { display: flex; align-items: center; gap: .9rem; font-size: .8rem; color: var(--text-dim); }
+    .link { display: inline-flex; align-items: center; gap: .35rem; }
+    .link svg {
+      width: 20px; height: 20px; overflow: visible;
+      fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+      transition: color .3s;
+    }
+    .link svg * { transform-box: fill-box; transform-origin: center; }
+    .link .dot, .link .q-dot { fill: currentColor; stroke: none; }
+    .link .cross, .link .question { display: none; }
+    .link .question circle:first-child { fill: var(--bg); stroke-width: 1.6; }
+    .link .question path { stroke-width: 1.6; }
+
+    .link[data-state="open"] svg, .link[data-state="connected"] svg { color: var(--success); }
+    .link[data-state="connecting"] svg { color: var(--warning); }
+    .link[data-state="closed"] svg, .link[data-state="disconnected"] svg {
+      color: var(--pump-on); animation: shake .4s ease-in-out;
+    }
+    .link[data-state="closed"] .cross, .link[data-state="disconnected"] .cross {
+      display: inline; stroke-dasharray: 26; animation: draw .3s ease-out both;
+    }
+    .link[data-state="unknown"] .question { display: inline; animation: breathe 1.6s ease-in-out infinite; }
+    .link[data-state="unknown"] .wave, .link[data-state="unknown"] .dot { opacity: .45; }
+
+    .link[data-state="open"] .up   { animation: up 2s ease-in-out infinite; }
+    .link[data-state="open"] .down { animation: down 2s ease-in-out 1s infinite; }
+    .link[data-state="connecting"] .arrow { animation: blink 1s ease-in-out infinite; }
+    .link[data-state="connecting"] .down  { animation-delay: .5s; }
+    .link[data-state="connected"] .wave { animation: wave 2.4s ease-in-out infinite; }
+    .link[data-state="connected"] .wave + .wave { animation-delay: .3s; }
+
+    @keyframes wave    { 0%, 60%, 100% { opacity: .35; } 25% { opacity: 1; } }
+    @keyframes up      { 0%, 50%, 100% { transform: translateY(0); } 25% { transform: translateY(-2px); } }
+    @keyframes down    { 0%, 50%, 100% { transform: translateY(0); } 25% { transform: translateY(2px); } }
+    @keyframes blink   { 50% { opacity: .3; } }
+    @keyframes breathe { 50% { opacity: .55; transform: scale(.85); } }
+    @keyframes draw    { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } }
+    @keyframes shake   { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .link svg, .link svg * { animation: none !important; transition: none; }
+    }
+
+    /* Layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      grid-template-rows: auto auto;
+      gap: 1rem;
+      max-width: 860px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.25rem;
+    }
+
+    /* Tank (spans both rows) */
+    .tank-card {
+      grid-row: 1 / 3;
+      display: flex; flex-direction: column; align-items: center; gap: .9rem;
+    }
+
+    .tank-outer {
+      position: relative;
+      width: 80px; height: 200px;
+    }
+
+    .tank-body {
+      width: 100%; height: 100%;
+      border: 2px solid #3a3a6a;
+      border-radius: 4px 4px 8px 8px;
+      overflow: hidden;
+      position: relative;
+      background: var(--surface2);
+    }
+
+    .tank-fill {
+      --fill-top: var(--water);
+      --fill-bottom: var(--water-dark);
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: linear-gradient(to top, var(--fill-bottom), var(--fill-top));
+      transition: height .7s ease, --fill-top .7s ease, --fill-bottom .7s ease;
+    }
+    .tank-fill.low {
+      --fill-top: var(--success);
+      --fill-bottom: #1b5e20;
+    }
+
+    /* Declared after .low: a running pump wins over a low level */
+    .tank-fill.pumping {
+      --fill-top: var(--pump-on);
+      --fill-bottom: #b71c1c;
+    }
+
+    /* threshold marker lines, positioned from bottom */
+    .t-line {
+      position: absolute; left: -6px; right: -6px;
+      height: 2px; pointer-events: none;
+    }
+    .t-upper { background: var(--pump-on); }
+    .t-lower { background: var(--success); }
+
+    .t-label {
+      position: absolute; right: -42px;
+      font-size: .6rem; color: var(--text-dim);
+      transform: translateY(-50%); white-space: nowrap;
+    }
+
+    .tank-reading {
+      text-align: center;
+    }
+    .tank-value { font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .tank-unit  { font-size: .8rem; color: var(--text-dim); }
+
+    /* level slider and sensor lock */
+    .manual-row {
+      display: flex; align-items: center; gap: .4rem;
+      font-size: .82rem; user-select: none;
+    }
+    label.manual-row { cursor: pointer; }
+    input:disabled { opacity: .35; cursor: not-allowed; }
+    input[type="range"] {
+      width: 100%; accent-color: var(--water);
+    }
+    .slider-val { font-size: .78rem; color: var(--text-dim); text-align: center; }
+
+    /* Pump card */
+    .pump-indicator { display: flex; align-items: center; gap: .65rem; margin-bottom: .85rem; }
+    .pump-led {
+      width: 13px; height: 13px; border-radius: 50%;
+      background: var(--pump-off); transition: background .3s, box-shadow .3s;
+      flex-shrink: 0;
+    }
+    .pump-led.on { background: var(--success); box-shadow: 0 0 10px var(--success); }
+    .pump-name { font-size: .95rem; font-weight: 600; }
+    .pump-alarm {
+      display: none; margin-bottom: .85rem; padding: .45rem .6rem;
+      border-radius: 8px; background: rgba(229, 57, 53, .15);
+      color: var(--pump-on); font-size: .8rem; font-weight: 600;
+    }
+    .pump-alarm.on { display: block; }
+
+    .btn {
+      width: 100%; padding: .55rem;
+      border: none; border-radius: 8px;
+      font-size: .88rem; font-weight: 600; cursor: pointer;
+      transition: opacity .15s, transform .1s;
+      background: var(--surface2); color: var(--text);
+    }
+    .btn:hover  { opacity: .82; }
+    .btn:active { transform: scale(.97); }
+    .btn.danger { background: var(--pump-on); }
+    .btn.primary { background: var(--water); }
+
+    /* Params card */
+    .params-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: .65rem;
+      margin-bottom: .85rem;
+    }
+    .field { display: flex; flex-direction: column; gap: .22rem; }
+    .field label { font-size: .72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; }
+    .field input {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 6px; color: var(--text);
+      padding: .42rem .55rem; font-size: .9rem;
+    }
+    .field input:focus { outline: none; border-color: var(--water); }
+
+    /* Log */
+    .log-wrap { margin-top: 1rem; max-width: 860px; }
+    .log-list {
+      list-style: none;
+      display: flex; flex-direction: column; gap: .28rem;
+      max-height: 150px; overflow-y: auto;
+    }
+    .log-list li {
+      font-size: .76rem; font-family: monospace; color: var(--text-dim);
+      border-left: 2px solid var(--border); padding-left: .5rem;
+    }
+    .log-list li.ev-pump { border-color: var(--warning); }
+    .log-list li.ev-ws   { border-color: var(--water); }
+    .log-list li.ev-auto { border-color: #ab47bc; }
+    .log-list li.ev-err  { border-color: var(--pump-on); color: var(--pump-on); }
+
+    @media (max-width: 600px) {
+      .layout { grid-template-columns: 1fr; }
+      .tank-card { grid-row: auto; }
+      .params-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Barrel Guardian</h1>
+  <div class="links">
+    <span class="link" id="ws" data-state="connecting" title="Connection to the application: connecting">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="arrow up" d="M8 20V4M4.5 7.5 8 4l3.5 3.5" />
+        <path class="arrow down" d="M16 4v16M12.5 16.5 16 20l3.5-3.5" />
+        <path class="cross" d="M3 21 21 3" />
+      </svg>
+      WS
+    </span>
+    <span class="link" id="mqtt" data-state="unknown" title="MQTT broker: unknown">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle class="dot" cx="5" cy="19" r="2" />
+        <path class="wave" d="M4 12a8 8 0 0 1 8 8" />
+        <path class="wave" d="M4 5a15 15 0 0 1 15 15" />
+        <path class="cross" d="M3 21 21 3" />
+        <g class="question">
+          <circle cx="18" cy="6" r="5.5" />
+          <path d="M16.2 4.8a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1" />
+          <circle class="q-dot" cx="18" cy="9.6" r=".4" />
+        </g>
+      </svg>
+      MQTT
+    </span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- Tank -->
+  <div class="card tank-card">
+    <div class="tank-outer">
+      <div class="tank-body">
+        <div class="tank-fill" id="tank-fill"></div>
+        <div class="t-line t-upper" id="t-upper">
+          <span class="t-label" id="lbl-upper">80 cm</span>
+        </div>
+        <div class="t-line t-lower" id="t-lower">
+          <span class="t-label" id="lbl-lower">20 cm</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tank-reading">
+      <div class="tank-value" id="level-val">--</div>
+      <div class="tank-unit">cm</div>
+    </div>
+
+    <div class="manual-row">Set level</div>
+    <input type="range" id="level-slider" min="0" max="100" step="0.5" value="50">
+    <div class="slider-val" id="slider-val">50.0 cm</div>
+    <label class="manual-row">
+      <input type="checkbox" id="lock-chk"> Lock sensor
+    </label>
+    <div class="slider-val" id="sim-off" hidden>Simulation is off (quarkus.iot-device.overrides.enabled=false)</div>
+  </div>
+
+  <!-- Pump -->
+  <div class="card">
+    <h2>Pump</h2>
+    <div class="pump-indicator">
+      <div class="pump-led" id="pump-led"></div>
+      <span class="pump-name" id="pump-name">OFF</span>
+    </div>
+    <div class="pump-alarm" id="pump-alarm">FAILURE: the pump ran longer than the limit. It stays off until the level drops below the lower level.</div>
+    <button class="btn" id="pump-btn">Switch the pump</button>
+  </div>
+
+  <!-- Params -->
+  <div class="card">
+    <h2>Settings</h2>
+    <div class="params-grid">
+      <div class="field">
+        <label>Upper level (cm)</label>
+        <input type="number" id="in-upper" min="0" max="200">
+      </div>
+      <div class="field">
+        <label>Lower level (cm)</label>
+        <input type="number" id="in-lower" min="0" max="200">
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label>Max pump time (s)</label>
+        <input type="number" id="in-maxtime" min="1" max="3600">
+      </div>
+    </div>
+    <button class="btn primary" id="apply-btn">Apply</button>
+  </div>
+
+</div>
+
+<!-- Log -->
+<div class="card log-wrap">
+  <h2>Events</h2>
+  <ul class="log-list" id="log"></ul>
+</div>
+
+<script>
+  'use strict';
+
+  // Protocol of /ws/device (DeviceWebSocket of the Home Assistant extension):
+  //   server -> client  {"type":"snapshot","mqtt_connected","devices":[{"id","name","entities":[{"id","kind","value","overridden",..}]}]}
+  //   server -> client  {"type":"changed","device","entity","value","overridden","source"}
+  //   server -> client  {"type":"accepted","device","entity","value"}   not used here, the change is enough
+  //   server -> client  {"type":"rejected","device","entity","reason","value"}
+  //   server -> client  {"type":"queued","device","entity"}
+  //   server -> client  {"type":"mqtt","connected"}   the application connected to the broker or lost it
+  //   server -> client  {"type":"pong"}   answer to a ping
+  //   client -> server  {"entity":"pump","value":"ON"}
+  //   client -> server  {"type":"ping"}
+  // The slider moves the simulated barrel to a new level. It overrides the read-only liquid_level
+  // sensor (quarkus.iot-device.overrides.enabled=true) and releases the override at once (empty
+  // value). The simulator takes the new level, and the release reads it back as a fresh value.
+  // "Lock sensor" holds the sensor instead (a stuck sensor) - the override stays until the
+  // checkbox is cleared. The pump logic then sees a constant level, for example to show the trip
+  // after max_pump_time.
+
+  const $ = id => document.getElementById(id);
+  const RETRY_DELAY = 3000;   // wait before a new connection, in milliseconds
+  const PING_DELAY  = 5000;   // time without any message before the page sends a ping
+  const ANSWER_TIME = 5000;   // time for an answer to a ping, or for a new connection to open
+
+  let ws = null;
+  let timer;
+  const values = {};       // entity id -> value
+  const overridden = {};   // entity id -> boolean
+
+  // The page waits only for one thing at once - the next ping, an answer or the next connection.
+  // So a new wait replaces the last one.
+  function wait(time, action) {
+    clearTimeout(timer);
+    timer = setTimeout(action, time);
+  }
+
+  // A network that fails does not close a WebSocket, and the browser shows it as open for many
+  // minutes. So after a quiet time the page sends a ping, and without an answer the connection is
+  // lost.
+  function pingLater() {
+    wait(PING_DELAY, () => {
+      ws.send(JSON.stringify({ type: 'ping' }));
+      wait(ANSWER_TIME, disconnect);
+    });
+  }
+
+  // The browser reports the end of a lost connection late, so the handlers go away first, and then
+  // the late event does not count.
+  function disconnect() {
+    ws.onopen = ws.onclose = ws.onmessage = null;
+    ws.close();
+    ws = null;
+    setWs('closed');
+    setMqtt(null);
+    addLog('Connection lost - next try in 3 s', 'ev-ws');
+    wait(RETRY_DELAY, connect);
+  }
+
+  // WebSocket
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws/device`);
+    wait(ANSWER_TIME, disconnect);
+    setWs('connecting');
+
+    ws.onopen  = () => { setWs('open'); pingLater(); addLog('Connected to the device', 'ev-ws'); };
+    ws.onclose = disconnect;
+    ws.onmessage = e => {
+      pingLater();
+      let msg;
+      try { msg = JSON.parse(e.data); } catch { return; }
+      switch (msg.type) {
+        case 'snapshot':
+          enableSimulation();
+          setMqtt(msg.mqtt_connected);
+          msg.devices.forEach(d => d.entities.forEach(en => {
+            values[en.id] = en.value;
+            overridden[en.id] = en.overridden;
+          }));
+          break;
+        case 'changed':
+          values[msg.entity] = msg.value;
+          overridden[msg.entity] = msg.overridden;
+          if (msg.entity === 'pump')
+            addLog(`Pump -> ${msg.value ? 'ON' : 'OFF'} (${msg.source})`, 'ev-pump');
+          if (msg.entity === 'pump_tripped' && msg.value)
+            addLog('Pump FAILURE: it ran longer than the limit', 'ev-err');
+          break;
+        case 'rejected':
+          values[msg.entity] = msg.value;
+          addLog(`Rejected ${msg.entity}: ${msg.reason}`, 'ev-err');
+          if (msg.entity === 'liquid_level') disableSimulation();
+          break;
+        case 'mqtt':
+          setMqtt(msg.connected);
+          addLog(msg.connected ? 'Connected to the MQTT broker' : 'Connection to the MQTT broker lost', 'ev-ws');
+          break;
+        case 'queued':
+          addLog(`${msg.entity}: the command waits until the device is ready`, 'ev-ws');
+          break;
+      }
+      render();
+    };
+  }
+
+  // A rejected level means that the application does not allow overrides
+  // (quarkus.iot-device.overrides.enabled=false), for example with a real sensor, so the
+  // simulation controls go off. A new snapshot, after a reconnect to a restarted application,
+  // turns them on again.
+  function setSimulation(on) {
+    $('level-slider').disabled = !on;
+    $('lock-chk').disabled = !on;
+    $('sim-off').hidden = on;
+  }
+  const enableSimulation = () => setSimulation(true);
+  const disableSimulation = () => setSimulation(false);
+
+  // Sends a command and then adds the text about it to the events. Without a connection the command
+  // is not sent, the events say so, and the controls go back to the values of the device. The text
+  // can be left out. Returns true when the command was sent.
+  function send(entity, value, text, cls) {
+    if (ws?.readyState !== WebSocket.OPEN) {
+      addLog(`${entity}: no connection, the command was not sent`, 'ev-err');
+      render();
+      return false;
+    }
+    ws.send(JSON.stringify({ entity, value: value === null ? '' : String(value) }));
+    if (text) addLog(text, cls);
+    return true;
+  }
+
+  // Render
+  function render() {
+    const level  = values.liquid_level;
+    const pumpOn = values.pump === true;
+    const upper  = values.upper_level;
+    const lower  = values.lower_level;
+    const low    = typeof level === 'number' && typeof lower === 'number' && level < lower;
+
+    // Level gauge
+    if (typeof level === 'number') {
+      $('level-val').textContent  = level.toFixed(1);
+      $('tank-fill').style.height = `${Math.min(100, Math.max(0, level))}%`;
+    }
+    $('tank-fill').classList.toggle('low', low);
+    $('tank-fill').classList.toggle('pumping', pumpOn);
+
+    // Threshold lines (positioned from bottom as percentage)
+    if (upper !== undefined) { $('t-upper').style.bottom = `${upper}%`; $('lbl-upper').textContent = `${upper} cm`; }
+    if (lower !== undefined) { $('t-lower').style.bottom = `${lower}%`; $('lbl-lower').textContent = `${lower} cm`; }
+
+    // Pump status
+    $('pump-led').classList.toggle('on', pumpOn);
+    $('pump-name').textContent = pumpOn ? 'ON' : 'OFF';
+    $('pump-btn').classList.toggle('danger', pumpOn);
+    $('pump-alarm').classList.toggle('on', values.pump_tripped === true);
+
+    // Sensor lock follows the override, also one set from another page
+    $('lock-chk').checked = overridden.liquid_level === true;
+
+    // Level slider follows the level, except while the user drags it
+    if (!sliding && typeof level === 'number') {
+      $('level-slider').value     = level;
+      $('slider-val').textContent = `${level.toFixed(1)} cm`;
+    }
+
+    // Param inputs (skip if the user is currently editing them)
+    if (document.activeElement !== $('in-upper'))   $('in-upper').value   = upper ?? '';
+    if (document.activeElement !== $('in-lower'))   $('in-lower').value   = lower ?? '';
+    if (document.activeElement !== $('in-maxtime')) $('in-maxtime').value = values.max_pump_time ?? '';
+  }
+
+  // Controls
+  $('pump-btn').onclick = () => {
+    const next = values.pump === true ? 'OFF' : 'ON';
+    send('pump', next, `Pump switched by hand -> ${next}`, 'ev-pump');
+  };
+
+  let sliding = false;
+
+  let dragStart = null;
+
+  $('level-slider').oninput = e => {
+    sliding = true;
+    $('slider-val').textContent = `${parseFloat(e.target.value).toFixed(1)} cm`;
+  };
+
+  // A drag that ends at its start value fires no change event, so then the end of the drag ends
+  // the sliding, and the slider follows the level again. A drag that ends at another value
+  // leaves it to the change event, which comes after pointerup and must read the chosen value.
+  // The end of the drag is watched on the document, because the pointer can leave the slider.
+  // A cancelled drag (pointercancel, for example when a touch screen scrolls) sends nothing.
+  const stopSliding = () => {
+    sliding = false;
+    render();
+  };
+  const endDrag = e => {
+    if (dragStart === null) return;
+    const unchanged = $('level-slider').value === dragStart;
+    dragStart = null;
+    if (unchanged || e.type === 'pointercancel') stopSliding();
+  };
+  $('level-slider').addEventListener('pointerdown', e => { dragStart = e.target.value; });
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', endDrag);
+  $('level-slider').addEventListener('blur', stopSliding);
+
+  // Jump on release of the slider - override, then release, so the simulation goes on from there.
+  // With the sensor locked, the override stays.
+  $('level-slider').onchange = e => {
+    sliding = false;
+    const v = parseFloat(e.target.value);
+    const locked = $('lock-chk').checked;
+    const sent = send('liquid_level', v, `Level set to ${v.toFixed(1)} cm${locked ? ' (sensor locked)' : ''}`, 'ev-auto');
+    if (sent && !locked) send('liquid_level', null);
+  };
+
+  $('lock-chk').onchange = e => {
+    if (e.target.checked) {
+      const v = parseFloat($('level-slider').value);
+      send('liquid_level', v, `Sensor locked at ${v.toFixed(1)} cm`, 'ev-auto');
+    } else {
+      send('liquid_level', null, 'Sensor unlocked', 'ev-auto');
+    }
+  };
+
+  $('apply-btn').onclick = () => {
+    const upper   = $('in-upper').value;
+    const lower   = $('in-lower').value;
+    const maxtime = $('in-maxtime').value;
+    if (upper)   send('upper_level',   upper,   `Upper level: ${upper} cm`);
+    if (lower)   send('lower_level',   lower,   `Lower level: ${lower} cm`);
+    if (maxtime) send('max_pump_time', maxtime, `Max pump time: ${maxtime} s`);
+  };
+
+  // Helpers
+  // The state of the connection to the application - connecting, open or closed.
+  function setWs(state) {
+    const text = { connecting: 'connecting', open: 'connected', closed: 'disconnected' }[state];
+    $('ws').dataset.state = state;
+    $('ws').title = `Connection to the application: ${text}`;
+  }
+
+  // The state is null without a connection to the application, because only the application knows it.
+  function setMqtt(connected) {
+    const state = connected === null ? 'unknown' : connected ? 'connected' : 'disconnected';
+    const text = { unknown: 'unknown', connected: 'connected', disconnected: 'disconnected' }[state];
+    $('mqtt').dataset.state = state;
+    $('mqtt').title = `MQTT broker: ${text}`;
+  }
+
+  function addLog(msg, cls = '') {
+    const li  = document.createElement('li');
+    const now = new Date().toLocaleTimeString('en-GB');
+    li.textContent = `${now}  ${msg}`;
+    if (cls) li.className = cls;
+    const list = $('log');
+    list.prepend(li);
+    while (list.children.length > 25) list.removeChild(list.lastChild);
+  }
+
+  connect();
+</script>
+</body>
+</html>

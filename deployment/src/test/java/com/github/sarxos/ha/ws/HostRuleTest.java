@@ -32,7 +32,7 @@ class HostRuleTest {
 
 	@Test
 	void test_allowsNameWithoutDot() {
-		assertThat(rule.allows("beczkochron")).isTrue();
+		assertThat(rule.allows("barrel-guardian")).isTrue();
 	}
 
 	@Test

@@ -41,7 +41,7 @@ public final class Names {
 
 	/**
 	 * Converts a Java name to snake case, for example {@code liquidLevel} to {@code liquid_level}
-	 * and {@code Beczkochron} to {@code beczkochron}.
+	 * and {@code BarrelGuardian} to {@code barrel_guardian}.
 	 *
 	 * @param camel name in camel case
 	 * @return Name in snake case
@@ -74,9 +74,9 @@ public final class Names {
 
 	/**
 	 * Returns the object identifier of an entity in Home Assistant, for example
-	 * {@code beczkochron_01_pump}. Discovery sends it as the unique identifier, and the entity
+	 * {@code barrel_guardian_pump}. Discovery sends it as the unique identifier, and the entity
 	 * identifier is the component and this object identifier, for example
-	 * {@code switch.beczkochron_01_pump}. Both identifiers can have underscores, so two different
+	 * {@code switch.barrel_guardian_pump}. Both identifiers can have underscores, so two different
 	 * pairs can give the same object identifier. The build checks that this does not happen.
 	 *
 	 * @param deviceId the device identifier

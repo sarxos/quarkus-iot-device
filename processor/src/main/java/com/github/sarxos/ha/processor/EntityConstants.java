@@ -86,7 +86,7 @@ final class EntityConstants {
 	 *
 	 * @param member the entity member
 	 * @param devicePackage the package of the device, also the package of the metamodel
-	 * @return The reference, for example {@code Beczkochron#liquidLevel}
+	 * @return The reference, for example {@code BarrelGuardian#liquidLevel}
 	 */
 	private static String declaredBy(final EntityMember member, final String devicePackage) {
 

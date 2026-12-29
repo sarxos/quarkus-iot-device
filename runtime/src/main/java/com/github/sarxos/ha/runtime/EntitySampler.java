@@ -1,6 +1,6 @@
 package com.github.sarxos.ha.runtime;
 
-import static com.github.sarxos.ha.runtime.SensorSampler.REGISTRATION_PRIORITY;
+import static com.github.sarxos.ha.runtime.SensorSampler.SAMPLING_REGISTRATION_PRIORITY;
 
 import java.lang.reflect.Field;
 import java.time.Duration;
@@ -62,12 +62,13 @@ public class EntitySampler {
 	private volatile List<BoundEntity> bound = List.of();
 
 	/**
-	 * Replaces the sources in the device fields with entity states. It runs before the validation
-	 * at start, which needs every entity.
+	 * Replaces the sources in the device fields with entity states. It runs before the computed
+	 * sensors are computed for the first time, because they can read these fields, and before the
+	 * validation at start, which needs every entity.
 	 *
 	 * @param event the startup event, used only to run at start
 	 */
-	void bind(@Observes @Priority(REGISTRATION_PRIORITY) final StartupEvent event) {
+	void bind(@Observes @Priority(SAMPLING_REGISTRATION_PRIORITY) final StartupEvent event) {
 		bound = entities
 			.entities()
 			.stream()

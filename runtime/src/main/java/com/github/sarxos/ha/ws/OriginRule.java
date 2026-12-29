@@ -76,7 +76,7 @@ final class OriginRule {
 	 * Checks whether a handshake may open the endpoint.
 	 *
 	 * @param origin the {@code Origin} header, null when the client is not a browser page
-	 * @param host the {@code Host} header, for example {@code beczkochron.local:8080}
+	 * @param host the {@code Host} header, for example {@code barrel-guardian.local:8080}
 	 * @return True when the handshake has no origin, comes from the own host or from an allowed
 	 *         origin
 	 */

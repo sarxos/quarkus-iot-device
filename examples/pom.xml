@@ -11,43 +11,53 @@
     </parent>
 
     <artifactId>examples</artifactId>
+    <packaging>pom</packaging>
     <name>examples</name>
-    <description>Small, documented devices showing how to use the Home Assistant extension, one use case each.</description>
+    <description>Examples of devices, from the simplest one (C0) to complete applications (C5).</description>
 
-    <dependencies>
-        <dependency>
-            <groupId>com.github.sarxos</groupId>
-            <artifactId>quarkus-home-assistant</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.github.sarxos</groupId>
-            <artifactId>quarkus-home-assistant-testkit</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-junit</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.assertj</groupId>
-            <artifactId>assertj-core</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.awaitility</groupId>
-            <artifactId>awaitility</artifactId>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
+    <!--
+        Every example is a separate application. Its name says how complex it is and where it stands
+        on the learning path, see README.md. Keep the modules in the order of the path.
+    -->
+    <modules>
+        <module>C0-01-hello-world</module>
+        <module>C0-02-hello-switch</module>
+        <module>C0-03-hello-number</module>
+        <module>C1-01-system-monitor</module>
+        <module>C1-02-laptop</module>
+        <module>C1-03-multiple-devices</module>
+        <module>C1-04-diagnostics</module>
+        <module>C2-01-energy-cost</module>
+        <module>C2-02-night-light</module>
+        <module>C2-03-garden-lamp</module>
+        <module>C2-04-greenhouse</module>
+        <module>C2-05-room-climate</module>
+        <module>C3-01-leak-guard</module>
+        <module>C3-02-irrigation</module>
+        <module>C3-03-freezer-alarm</module>
+        <module>C4-01-thermostat</module>
+        <module>C4-02-washing-machine</module>
+        <module>C4-03-tank-pump</module>
+        <module>C5-01-barrel-guardian</module>
+        <module>C5-02-weather-station</module>
+        <module>C5-03-solar-home</module>
+    </modules>
 
+    <!--
+        The build of an application is the same in every example, so it is here. The dependencies
+        differ, so each example lists its own.
+    -->
     <build>
         <plugins>
+
+            <!-- Builds and runs a Quarkus application, also in dev mode. -->
             <plugin>
                 <groupId>io.quarkus.platform</groupId>
                 <artifactId>quarkus-maven-plugin</artifactId>
                 <extensions>true</extensions>
             </plugin>
+
+            <!-- Generates constants with the identifiers of entities, for example HelloWorldMeta. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -61,6 +71,8 @@
                     </annotationProcessorPaths>
                 </configuration>
             </plugin>
+
+            <!-- Runs the tests. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>

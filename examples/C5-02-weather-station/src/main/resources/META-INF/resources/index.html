@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather Station</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0; min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-family: system-ui, sans-serif; color: #e8eef5;
+      background: linear-gradient(#16324f, #0b1623);
+    }
+    h1 { font-weight: 500; font-size: 1.3rem; margin: 0; }
+    .temperature { font-size: 6rem; font-weight: 200; line-height: 1.2; }
+    .details { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; margin: 0; }
+    .details div {
+      min-width: 8rem; padding: .9rem 1.2rem; text-align: center;
+      border-radius: 12px; background: rgba(255, 255, 255, .08);
+    }
+    dt { font-size: .8rem; opacity: .7; }
+    dd { margin: .2rem 0 0; font-size: 1.3rem; }
+    .outdated {
+      margin-top: 1.5rem; padding: .6rem 1rem;
+      border-radius: 8px; color: #ffd9a0; background: rgba(255, 152, 0, .18);
+    }
+    footer { margin-top: 2rem; font-size: .8rem; opacity: .7; }
+    a { color: inherit; }
+  </style>
+</head>
+<body>
+
+<h1>Weather Station</h1>
+<div class="temperature" id="temperature">--</div>
+
+<dl class="details">
+  <div><dt>Humidity</dt><dd id="humidity">--</dd></div>
+  <div><dt>Wind</dt><dd id="wind">--</dd></div>
+  <div><dt>Pressure</dt><dd id="pressure">--</dd></div>
+</dl>
+
+<div class="outdated" id="outdated" hidden></div>
+
+<!-- The license of the data requires this link next to the weather. -->
+<footer>
+  <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>
+  (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
+</footer>
+
+<script>
+  'use strict';
+
+  const REFRESH = 10000;   // how often the page asks the application, in milliseconds
+
+  // Shows a value with its unit, or two dashes when the application does not know it yet.
+  function show(id, value, unit) {
+    document.getElementById(id).textContent = value === null ? '--' : `${value} ${unit}`;
+  }
+
+  // Shows a message under the values, or hides it when there is nothing to say.
+  function say(message) {
+    const outdated = document.getElementById('outdated');
+    outdated.textContent = message;
+    outdated.hidden = message === '';
+  }
+
+  // Without any weather the application has just started. With an old one the service is down.
+  function problemOf(weather) {
+    if (!weather.outdated) return '';
+    if (weather.temperature === null) return 'Waiting for the first weather.';
+    return 'These values are old. The weather service does not answer.';
+  }
+
+  // The page asks only our application. The application asks the weather service, much less often.
+  async function refresh() {
+    try {
+      const response = await fetch('weather');
+      const weather = await response.json();
+      show('temperature', weather.temperature, '\u00b0C');
+      show('humidity', weather.humidity, '%');
+      show('wind', weather.wind_speed, 'km/h');
+      show('pressure', weather.pressure, 'hPa');
+      say(problemOf(weather));
+    } catch {
+      say('No connection to the application.');
+    }
+  }
+
+  refresh();
+  setInterval(refresh, REFRESH);
+</script>
+</body>
+</html>

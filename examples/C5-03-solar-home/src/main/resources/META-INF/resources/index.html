@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Solar Home</title>
+  <style>
+    :root { color-scheme: dark; --sun: #ffca28; --battery: #66bb6a; --heat: #ff7043; }
+    body {
+      margin: 0; min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem;
+      font-family: system-ui, sans-serif; color: #e8eef5; background: #10161d;
+    }
+    h1 { font-weight: 500; font-size: 1.4rem; margin: 0; }
+    .home { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
+    .card {
+      box-sizing: border-box; width: 15rem; padding: 1.2rem; text-align: center;
+      border: 1px solid #263240; border-top: 4px solid var(--color);
+      border-radius: 12px; background: #18212b;
+    }
+    .card h2 { font-size: .95rem; font-weight: 500; margin: 0 0 .6rem; color: var(--color); }
+    .value { font-size: 2.6rem; font-weight: 300; }
+    .note { min-height: 2.6em; font-size: .85rem; opacity: .75; }
+    .bar { height: 8px; margin: .8rem 0; border-radius: 4px; background: #263240; overflow: hidden; }
+    .bar div { height: 100%; width: 0; background: var(--color); transition: width .6s; }
+    label { font-size: .85rem; }
+    input { width: 100%; accent-color: var(--color); }
+    .status { font-size: .8rem; opacity: .7; }
+  </style>
+</head>
+<body>
+
+<h1>Solar Home</h1>
+
+<div class="home">
+  <section class="card" style="--color: var(--sun)">
+    <h2>Solar Panels</h2>
+    <div class="value" id="power">--</div>
+    <div class="bar"><div id="power-bar"></div></div>
+    <div class="note" id="power-note"></div>
+  </section>
+
+  <section class="card" style="--color: var(--battery)">
+    <h2>Home Battery</h2>
+    <div class="value" id="charge">--</div>
+    <div class="bar"><div id="charge-bar"></div></div>
+    <div class="note" id="charge-note"></div>
+    <label>Night reserve <span id="reserve-text"></span>
+      <input type="range" id="reserve" min="0" max="100" step="5">
+    </label>
+  </section>
+
+  <section class="card" style="--color: var(--heat)">
+    <h2>Water Heater</h2>
+    <div class="value" id="water">--</div>
+    <div class="bar"><div id="water-bar"></div></div>
+    <div class="note" id="water-note"></div>
+    <label>Target <span id="target-text"></span>
+      <input type="range" id="target" min="40" max="70" step="1">
+    </label>
+  </section>
+</div>
+
+<div class="status" id="status">Connecting...</div>
+
+<script>
+  'use strict';
+
+  const RETRY_DELAY = 3000;   // wait before a new connection, in milliseconds
+  const PANELS_PEAK = 4000;   // power of the panels at noon, in watts, the full bar
+
+  const $ = id => document.getElementById(id);
+
+  // The page has three devices, and two of them can have an entity with the same name. So the key
+  // of a value is "device/entity", for example "home_battery/charge".
+  const values = {};
+  let ws = null;
+
+  // The application sends all values once, in a snapshot, and then each change.
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws/device`);
+    ws.onopen = () => { $('status').textContent = 'Connected'; };
+    ws.onclose = () => {
+      $('status').textContent = 'No connection to the application, trying again...';
+      setTimeout(connect, RETRY_DELAY);
+    };
+    ws.onmessage = event => {
+      const message = JSON.parse(event.data);
+      switch (message.type) {
+        case 'snapshot':
+          for (const device of message.devices) {
+            for (const entity of device.entities) {
+              values[`${device.id}/${entity.id}`] = entity.value;
+            }
+          }
+          break;
+        case 'changed':
+          values[`${message.device}/${message.entity}`] = message.value;
+          break;
+        case 'rejected':
+          values[`${message.device}/${message.entity}`] = message.value;
+          $('status').textContent = message.reason;
+          break;
+      }
+      render();
+    };
+  }
+
+  function send(device, entity, value) {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ device, entity, value: String(value) }));
+    }
+  }
+
+  // Shows a number with its unit, or two dashes when the device does not know it yet.
+  function show(id, value, digits, unit) {
+    $(id).textContent = value == null ? '--' : `${value.toFixed(digits)} ${unit}`;
+  }
+
+  // A slider follows the device, except while the user moves it.
+  function follow(id, value, unit) {
+    if (value == null || document.activeElement === $(id)) return;
+    $(id).value = value;
+    $(`${id}-text`).textContent = `${value} ${unit}`;
+  }
+
+  function render() {
+    const power = values['solar_panels/power'];
+    const charge = values['home_battery/charge'];
+    const reserve = values['home_battery/night_reserve'];
+    const water = values['water_heater/water_temperature'];
+    const target = values['water_heater/target_temperature'];
+    const surplus = values['water_heater/surplus'];
+    const isHeating = values['water_heater/heating'] === true;
+
+    show('power', power, 0, 'W');
+    show('charge', charge, 1, '%');
+    show('water', water, 1, '\u00b0C');
+
+    $('power-bar').style.width = `${100 * (power ?? 0) / PANELS_PEAK}%`;
+    $('charge-bar').style.width = `${charge ?? 0}%`;
+    $('water-bar').style.width = `${100 * (water ?? 0) / (target || 100)}%`;
+
+    $('power-note').textContent = power > 0 ? 'The sun shines' : 'Night';
+    $('charge-note').textContent = charge >= reserve ? 'Ready for the night' : 'Needs energy for the night';
+    $('water-note').textContent = isHeating ? 'Heats the water with the sun' : `Free solar power: ${surplus ?? 0} W`;
+
+    follow('reserve', reserve, '%');
+    follow('target', target, '\u00b0C');
+  }
+
+  $('reserve').oninput = e => { $('reserve-text').textContent = `${e.target.value} %`; };
+  $('target').oninput = e => { $('target-text').textContent = `${e.target.value} \u00b0C`; };
+
+  // The blur() ends the change, so the slider follows the device again.
+  $('reserve').onchange = e => { send('home_battery', 'night_reserve', e.target.value); e.target.blur(); };
+  $('target').onchange = e => { send('water_heater', 'target_temperature', e.target.value); e.target.blur(); };
+
+  connect();
+</script>
+</body>
+</html>

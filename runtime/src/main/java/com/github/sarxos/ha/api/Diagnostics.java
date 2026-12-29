@@ -15,8 +15,8 @@ import java.time.Duration;
  * calls the methods every minute.
  *
  * <pre>
- * &#64;HaDevice(name = "Beczkochron")
- * public class Beczkochron implements Diagnostics {
+ * &#64;HaDevice(name = "Barrel Guardian")
+ * public class BarrelGuardian implements Diagnostics {
  *     ...
  * }
  * </pre>
