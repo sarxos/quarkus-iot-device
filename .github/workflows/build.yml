@@ -36,7 +36,7 @@ jobs:
           cache-read-only: ${{ github.event_name == 'issue_comment' }}
 
       - name: Build and test
-        run: mvn -B -ntp verify
+        run: ./mvnw -B -ntp verify
 
       - name: Upload test reports
         if: failure()
@@ -76,7 +76,7 @@ jobs:
 
       - name: Build native images
         run: >-
-          mvn -B -ntp package
+          ./mvnw -B -ntp package
           -Pnative
           -DskipTests
           -Dquarkus.native.container-build=true
