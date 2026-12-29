@@ -1,0 +1,70 @@
+name: Pull request
+
+# Builds a pull request when the repository owner comments "/build" on it.
+#
+# A comment starts this workflow in the trusted context of main, but the
+# build runs code from the pull request. Keep the two apart. The build job
+# gets a read-only token and no secrets, and the jobs that can write never
+# check out the pull request.
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  accept:
+    if: >-
+      github.event.issue.pull_request
+      && github.event.comment.author_association == 'OWNER'
+      && startsWith(github.event.comment.body, '/build')
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      statuses: write
+    outputs:
+      sha: ${{ steps.head.outputs.sha }}
+    steps:
+      # The commit is fixed here, so a later push does not change what is built.
+      - name: Find head commit
+        id: head
+        env:
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          sha=$(gh api "repos/$GH_REPO/pulls/$NUMBER" --jq .head.sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Mark commit as pending
+        env:
+          SHA: ${{ steps.head.outputs.sha }}
+        run: |
+          gh api "repos/$GH_REPO/statuses/$SHA" --silent \
+            -f context=build -f state=pending -f target_url="$RUN_URL"
+
+  build:
+    needs: accept
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ needs.accept.outputs.sha }}
+
+  report:
+    needs: [accept, build]
+    if: always() && needs.accept.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Report result on commit
+        env:
+          SHA: ${{ needs.accept.outputs.sha }}
+          STATE: ${{ needs.build.result == 'success' && 'success' || 'failure' }}
+        run: |
+          gh api "repos/$GH_REPO/statuses/$SHA" --silent \
+            -f context=build -f state="$STATE" -f target_url="$RUN_URL"

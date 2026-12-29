@@ -1,0 +1,83 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build, the commit of the event by default
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    name: Java
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      # Only builds of main fill the cache. GitHub gives a read-only cache to
+      # runs started by a comment, so a pull request cannot plant a modified
+      # dependency there. The flag below only skips the hopeless attempt.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+          cache-read-only: ${{ github.event_name == 'issue_comment' }}
+
+      - name: Build and test
+        run: mvn -B -ntp verify
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: '**/target/surefire-reports/'
+          retention-days: 7
+
+  # Not for pull requests, there it would only make the answer slower.
+  native:
+    name: Native (${{ matrix.arch }})
+    if: github.event_name != 'issue_comment'
+    # A native image runs only on the architecture it was built on.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86
+            runner: ubuntu-24.04
+          - arch: arm
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - name: Build native images
+        run: >-
+          mvn -B -ntp package
+          -Pnative
+          -DskipTests
+          -Dquarkus.native.container-build=true
+          -Dquarkus.native.additional-build-args=-march=compatibility
