@@ -10,7 +10,7 @@ import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
 import com.github.sarxos.ha.api.TimeService;
-import com.github.sarxos.ha.runtime.HaConfig.EntityConfig;
+import com.github.sarxos.ha.runtime.IotDeviceConfig.EntityConfig;
 
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.inject.Produces;
@@ -46,7 +46,7 @@ public class EntityProducer {
 	TimeService time;
 
 	@Inject
-	HaConfig config;
+	IotDeviceConfig config;
 
 	@Inject
 	DeviceModel model;

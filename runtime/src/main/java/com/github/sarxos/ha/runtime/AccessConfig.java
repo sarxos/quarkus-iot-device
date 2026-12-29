@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Pattern;
 
 /**
  * Who may open the WebSocket endpoint {@code /ws/device} and the service panel, a group of
- * {@link HaConfig} under {@code ha.access}. These settings can change at runtime, for example per
+ * {@link IotDeviceConfig} under {@code ha.access}. These settings can change at runtime, for example per
  * deployment behind a proxy. Whether the application has the endpoint and needs a login is decided
  * by the build ({@link WebSocketConfig}, {@code ha.ws}). Validated at start.
  */

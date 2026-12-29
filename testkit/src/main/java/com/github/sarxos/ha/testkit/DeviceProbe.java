@@ -10,7 +10,7 @@ import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.runtime.DeviceDescriptor;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityState;
-import com.github.sarxos.ha.runtime.HaConfig;
+import com.github.sarxos.ha.runtime.IotDeviceConfig;
 import com.github.sarxos.ha.runtime.Ticker;
 import com.github.sarxos.ha.utils.EntityUtils;
 
@@ -52,14 +52,14 @@ public final class DeviceProbe<D> {
 	private final DeviceRegistry registry;
 	private final TestTimeService time;
 	private final Ticker ticker;
-	private final HaConfig config;
+	private final IotDeviceConfig config;
 
 	DeviceProbe(
 		final DeviceDescriptor device,
 		final DeviceRegistry registry,
 		final TestTimeService time,
 		final Ticker ticker,
-		final HaConfig config) {
+		final IotDeviceConfig config) {
 
 		this.device = device;
 		this.registry = registry;

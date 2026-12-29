@@ -4,7 +4,7 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 
 import com.github.sarxos.ha.runtime.DeviceRegistry;
-import com.github.sarxos.ha.runtime.HaConfig;
+import com.github.sarxos.ha.runtime.IotDeviceConfig;
 import com.github.sarxos.ha.runtime.Ticker;
 
 import jakarta.enterprise.context.Dependent;
@@ -30,7 +30,7 @@ public class DeviceProbeProducer {
 	Ticker ticker;
 
 	@Inject
-	HaConfig config;
+	IotDeviceConfig config;
 
 	/**
 	 * Creates a probe of the device declared as the type argument of the injection point.

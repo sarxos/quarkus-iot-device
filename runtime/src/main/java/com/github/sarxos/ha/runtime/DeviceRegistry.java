@@ -106,7 +106,7 @@ public class DeviceRegistry {
 	Validator validator;
 
 	@Inject
-	HaConfig config;
+	IotDeviceConfig config;
 
 	@Inject
 	TimeService time;

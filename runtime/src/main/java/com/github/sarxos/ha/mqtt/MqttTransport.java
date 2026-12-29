@@ -27,7 +27,7 @@ import com.github.sarxos.ha.runtime.DeviceReadyEvent;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityDescriptor;
 import com.github.sarxos.ha.runtime.EntityState;
-import com.github.sarxos.ha.runtime.HaConfig;
+import com.github.sarxos.ha.runtime.IotDeviceConfig;
 import com.github.sarxos.ha.runtime.ReducerStateCodec;
 import com.github.sarxos.ha.runtime.RestoreEndedEvent;
 import com.github.sarxos.ha.runtime.Values;
@@ -115,8 +115,17 @@ public class MqttTransport {
 	@Inject
 	Topics topics;
 
+	/**
+	 * Settings of the framework. The transport only checks whether ticks are enabled.
+	 */
 	@Inject
-	HaConfig config;
+	IotDeviceConfig config;
+
+	/**
+	 * Settings of the transport - the restore window, the heartbeat and the removal of orphans.
+	 */
+	@Inject
+	MqttConfig mqttConfig;
 
 	@Inject
 	ObjectMapper mapper;
@@ -141,7 +150,6 @@ public class MqttTransport {
 			.filter(EntityUtils::isPersistentEntity)
 			.toList();
 
-		final var mqttConfig = config.mqtt();
 		final var restoreWindow = mqttConfig.restoreWindow();
 
 		// The restore waits for the values retained by the broker until the restore window is over.
@@ -342,7 +350,6 @@ public class MqttTransport {
 	 */
 	void onTick(@Observes final Tick tick) {
 
-		final var mqttConfig = config.mqtt();
 		final var heartbeat = mqttConfig.heartbeat();
 
 		// A tick.every(interval) counts how many ticks fit in the interval, and is true only on the
@@ -436,7 +443,6 @@ public class MqttTransport {
 		final String payload,
 		final ReceivingMqttMessageMetadata metadata) {
 
-		final var mqttConfig = config.mqtt();
 		final var isRemoveOrphans = mqttConfig.removeOrphans();
 
 		if (!isRemoveOrphans || !orphanDetector.isCollecting() || isBlank(payload)) {

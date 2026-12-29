@@ -2,7 +2,7 @@ package com.github.sarxos.ha.ws;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import com.github.sarxos.ha.runtime.HaConfig;
+import com.github.sarxos.ha.runtime.IotDeviceConfig;
 import com.github.sarxos.ha.runtime.WebSocketConfig;
 
 import io.quarkus.logging.Log;
@@ -36,7 +36,7 @@ public class AnonymousAccess {
 	 * Runtime settings - allowed host names ({@code ha.access.allowed-hosts}).
 	 */
 	@Inject
-	HaConfig config;
+	IotDeviceConfig config;
 
 	/**
 	 * Rule for the host name of a request without a login, made once from the configuration.

@@ -9,7 +9,6 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.runtime.EntityDescriptor;
-import com.github.sarxos.ha.runtime.HaConfig;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -37,8 +36,11 @@ public class Topics {
 	 */
 	private static final String ANY = "+";
 
+	/**
+	 * Settings of the transport - the root of the topics and the discovery prefix.
+	 */
 	@Inject
-	HaConfig config;
+	MqttConfig mqttConfig;
 
 	@ConfigProperty(
 		name = "quarkus.application.name",
@@ -184,14 +186,10 @@ public class Topics {
 	}
 
 	private String root() {
-		return config
-			.mqtt()
-			.root();
+		return mqttConfig.root();
 	}
 
 	private String discoveryPrefix() {
-		return config
-			.mqtt()
-			.discoveryPrefix();
+		return mqttConfig.discoveryPrefix();
 	}
 }

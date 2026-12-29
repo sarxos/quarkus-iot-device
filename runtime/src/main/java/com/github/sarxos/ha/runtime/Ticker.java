@@ -52,7 +52,7 @@ public class Ticker {
 	 * Gives the tick period, which goes into each tick.
 	 */
 	@Inject
-	HaConfig config;
+	IotDeviceConfig config;
 
 	/**
 	 * Fires a tick every {@code ha.tick.period}. Skipped until the application has started, and
@@ -107,7 +107,7 @@ public class Ticker {
 		 * hand.
 		 */
 		@Inject
-		HaConfig config;
+		IotDeviceConfig config;
 
 		/**
 		 * Lets the ticks run. Priority {@code Integer.MAX_VALUE} makes this observer the last at

@@ -8,7 +8,7 @@ import static io.quarkus.websockets.next.HttpUpgradeCheck.CheckResult.rejectUpgr
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import com.github.sarxos.ha.runtime.HaConfig;
+import com.github.sarxos.ha.runtime.IotDeviceConfig;
 
 import io.quarkus.logging.Log;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -65,7 +65,7 @@ public class DeviceWebSocketCheck implements HttpUpgradeCheck {
 	 * Runtime settings - allowed origins and roles ({@code ha.access}).
 	 */
 	@Inject
-	HaConfig config;
+	IotDeviceConfig config;
 
 	/**
 	 * Settings of the HTTP server. The warning about a missing login takes the HTTP root path from
