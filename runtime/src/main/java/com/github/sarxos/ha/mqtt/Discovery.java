@@ -77,7 +77,7 @@ final class Discovery {
 		switch (entity.kind()) {
 			case SENSOR -> sensor(payload, entity);
 			case BINARY_SENSOR -> binarySensor(payload, entity);
-			case SWITCH -> switchEntity(payload, topics.command(address));
+			case SWITCH -> switchEntity(payload, entity, topics.command(address));
 			case NUMERIC -> numeric(payload, entity, topics.command(address));
 			case REDUCER -> reducer(payload, entity, topics.state(address));
 		}
@@ -130,7 +130,12 @@ final class Discovery {
 		payload.put("payload_off", OFF);
 	}
 
-	private static void switchEntity(final Map<String, Object> payload, final String commandTopic) {
+	private static void switchEntity(
+		final Map<String, Object> payload,
+		final EntityDescriptor entity,
+		final String commandTopic) {
+
+		putIfPresent(payload, "device_class", entity.deviceClass());
 		payload.put("command_topic", commandTopic);
 		payload.put("payload_on", ON);
 		payload.put("payload_off", OFF);
@@ -149,6 +154,7 @@ final class Discovery {
 		payload.put("step", entity.step());
 		payload.put("mode", entity.mode());
 		putIfPresent(payload, "unit_of_measurement", entity.unit());
+		putIfPresent(payload, "device_class", entity.deviceClass());
 	}
 
 	/**

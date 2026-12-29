@@ -4,10 +4,12 @@ import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.IndexView;
 
 import com.github.sarxos.ha.api.BinarySensorDeviceClass;
+import com.github.sarxos.ha.api.NumericDeviceClass;
 import com.github.sarxos.ha.api.NumericMode;
 import com.github.sarxos.ha.api.Sensor;
 import com.github.sarxos.ha.api.SensorDeviceClass;
 import com.github.sarxos.ha.api.StateClass;
+import com.github.sarxos.ha.api.SwitchDeviceClass;
 
 
 /**
@@ -144,6 +146,30 @@ final class EntityAttributes {
 		final var constant = enumValue(DEVICE_CLASS);
 
 		return BinarySensorDeviceClass.valueOf(constant);
+	}
+
+	/**
+	 * Returns the device class of a number.
+	 *
+	 * @return Device class
+	 */
+	NumericDeviceClass numericDeviceClass() {
+
+		final var constant = enumValue(DEVICE_CLASS);
+
+		return NumericDeviceClass.valueOf(constant);
+	}
+
+	/**
+	 * Returns the device class of a switch.
+	 *
+	 * @return Device class
+	 */
+	SwitchDeviceClass switchDeviceClass() {
+
+		final var constant = enumValue(DEVICE_CLASS);
+
+		return SwitchDeviceClass.valueOf(constant);
 	}
 
 	/**

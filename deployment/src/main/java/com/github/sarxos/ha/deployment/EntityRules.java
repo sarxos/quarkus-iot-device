@@ -1,5 +1,9 @@
 package com.github.sarxos.ha.deployment;
 
+import static com.github.sarxos.ha.api.Units.DEGREE;
+import static com.github.sarxos.ha.api.Units.isAngle;
+import static com.github.sarxos.ha.api.Units.isDegreeUnit;
+import static com.github.sarxos.ha.api.Units.normalize;
 import static com.github.sarxos.ha.deployment.EntityScanner.isEntity;
 import static com.github.sarxos.ha.deployment.HaDotNames.POLICY_ANNOTATIONS;
 import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isNumericEntity;
@@ -9,6 +13,7 @@ import static com.github.sarxos.ha.deployment.utils.EntityItemUtils.isSensorEnti
 import static com.github.sarxos.ha.deployment.utils.IdUtils.isValidId;
 import static com.github.sarxos.ha.deployment.utils.IndexUtils.findAnnotations;
 import static com.github.sarxos.ha.deployment.utils.StreamUtils.concat;
+import static com.github.sarxos.ha.deployment.utils.TypeUtils.isStringType;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
@@ -19,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -30,9 +36,14 @@ import org.jboss.jandex.MethodInfo;
 import org.jboss.jandex.Type;
 
 import com.github.sarxos.ha.api.EntityAddress;
+import com.github.sarxos.ha.api.SensorDeviceClass;
+import com.github.sarxos.ha.api.StateClass;
+import com.github.sarxos.ha.api.Units;
 import com.github.sarxos.ha.deployment.errors.AmbiguousEntityIdException;
 import com.github.sarxos.ha.deployment.errors.DuplicateEntityException;
 import com.github.sarxos.ha.deployment.errors.EntityTypeMismatchException;
+import com.github.sarxos.ha.deployment.errors.IncompatibleDeviceClassException;
+import com.github.sarxos.ha.deployment.errors.IncompatibleStateClassException;
 import com.github.sarxos.ha.deployment.errors.IncompatibleUnitException;
 import com.github.sarxos.ha.deployment.errors.InvalidEntityIdException;
 import com.github.sarxos.ha.deployment.errors.InvalidEntityMethodException;
@@ -45,9 +56,9 @@ import com.github.sarxos.ha.runtime.Names;
 
 
 /**
- * Checks declarations of entities - value types, ranges of numbers, units of sensors, entity
- * methods and their policies, and identifiers that are unique within a device and fit into Home
- * Assistant.
+ * Checks declarations of entities - value types, ranges of numbers, units, device classes,
+ * entity methods and their policies, and identifiers that are unique within a device and fit into
+ * Home Assistant.
  */
 final class EntityRules {
 
@@ -67,13 +78,17 @@ final class EntityRules {
 	 *
 	 * @param index the index holding the annotation classes
 	 * @param entities the entities of all devices
+	 * @param units the units from the configuration, accepted for every device class
 	 * @return Problems found, empty when the entities are valid
 	 */
-	static List<ModelException> check(final IndexView index, final List<EntityBuildItem> entities) {
+	static List<ModelException> check(
+		final IndexView index,
+		final List<EntityBuildItem> entities,
+		final Set<String> units) {
 
 		final var declarations = entities
 			.stream()
-			.flatMap(entity -> checkEntity(index, entity));
+			.flatMap(entity -> checkEntity(index, entity, units));
 		final var duplicates = checkDuplicates(entities).stream();
 		final var ids = checkIds(entities).stream();
 		final var ambiguous = checkAmbiguousIds(entities).stream();
@@ -233,9 +248,13 @@ final class EntityRules {
 	 *
 	 * @param index the index holding the annotation classes
 	 * @param entity the entity
+	 * @param units the units from the configuration, accepted for every device class
 	 * @return The problems of the declaration
 	 */
-	private static Stream<ModelException> checkEntity(final IndexView index, final EntityBuildItem entity) {
+	private static Stream<ModelException> checkEntity(
+		final IndexView index,
+		final EntityBuildItem entity,
+		final Set<String> units) {
 
 		if (isReducer(entity)) {
 			return Stream.empty();
@@ -260,10 +279,21 @@ final class EntityRules {
 		checkIcon(entity, attributes).ifPresent(errors::add);
 
 		if (isNumericEntity(entity)) {
+			final var deviceClass = attributes
+				.numericDeviceClass()
+				.sensorClass();
+
 			errors.addAll(checkRange(entity, attributes));
+			checkUnit(entity, attributes, deviceClass, units).ifPresent(errors::add);
 		}
+
 		if (isSensorEntity(entity)) {
-			checkUnit(entity, attributes).ifPresent(errors::add);
+			final var sensorDeviceClass = attributes.sensorDeviceClass();
+
+			checkUnit(entity, attributes, sensorDeviceClass, units).ifPresent(errors::add);
+			checkDeviceClassType(entity, attributes).ifPresent(errors::add);
+			checkStateClass(entity, attributes).ifPresent(errors::add);
+			checkAngle(entity, attributes).ifPresent(errors::add);
 		}
 
 		return errors.stream();
@@ -509,23 +539,160 @@ final class EntityRules {
 	}
 
 	/**
-	 * Checks that the device class of a sensor accepts its unit.
+	 * Checks that the device class of a sensor or a number accepts its unit. Both have the same units
+	 * in Home Assistant, so the class of a number is checked as the class of a sensor.
 	 *
-	 * @param entity the sensor
-	 * @param attributes the attributes of the sensor
+	 * @param entity the sensor or the number
+	 * @param attributes the attributes of the entity
+	 * @param deviceClass the device class with the list of units
+	 * @param units the units from the configuration, accepted for every device class
 	 * @return Error, empty when the unit is correct
 	 */
-	private static Optional<ModelException> checkUnit(final EntityBuildItem entity, final EntityAttributes attributes) {
+	private static Optional<ModelException> checkUnit(
+		final EntityBuildItem entity,
+		final EntityAttributes attributes,
+		final SensorDeviceClass deviceClass,
+		final Set<String> units) {
 
-		final var sensor = entity.target();
-		final var deviceClass = attributes.sensorDeviceClass();
+		final var member = entity.target();
 		final var unit = attributes.unit();
 
 		if (deviceClass.accepts(unit)) {
 			return Optional.empty();
 		}
 
-		return Optional.of(new IncompatibleUnitException(sensor, deviceClass, unit));
+		// Home Assistant may already support a unit that is still missing from our list. Such a unit
+		// can be added in the configuration, and then it is valid for every device class except the
+		// ones with a text, for example a date, which never have a unit.
+
+		if (!deviceClass.isText() && isUnitOneOf(unit, units)) {
+			return Optional.empty();
+		}
+
+		return Optional.of(new IncompatibleUnitException(member, deviceClass, unit));
+	}
+
+	/**
+	 * Checks whether the unit is one of the given units. The prefix micro of the unit can be the micro
+	 * sign or the Greek letter mu, because both look the same. The given units always have the Greek
+	 * letter.
+	 *
+	 * @param unit the unit of the entity
+	 * @param units the units after {@link Units#normalize(String)}
+	 * @return True when the unit is one of them
+	 */
+	private static boolean isUnitOneOf(final String unit, final Set<String> units) {
+
+		final var normalized = normalize(unit);
+
+		return units.contains(normalized);
+	}
+
+	/**
+	 * Checks that a sensor has the value type that its device class requires. For example, a
+	 * temperature is a number, so {@code deviceClass = TEMPERATURE} on a {@code State<String>} is an
+	 * error. A timestamp is a text, so {@code deviceClass = TIMESTAMP} on a {@code State<Double>} is
+	 * an error too.
+	 *
+	 * @param entity the sensor
+	 * @param attributes the attributes of the sensor
+	 * @return Error, empty when the value type is correct
+	 */
+	private static Optional<ModelException> checkDeviceClassType(
+		final EntityBuildItem entity,
+		final EntityAttributes attributes) {
+
+		final var declaredType = EntityTypes.valueOf(entity);
+
+		// A sensor without a value type, for example a method that returns void, is reported by the
+		// check of value types.
+
+		if (declaredType.isEmpty()) {
+			return Optional.empty();
+		}
+
+		final var sensor = entity.target();
+		final var sensorDeviceClass = attributes.sensorDeviceClass();
+		final var valueType = declaredType.get();
+		final var isTextValue = isStringType(valueType);
+
+		// Home Assistant cannot read a date or a timestamp from a number.
+
+		if (sensorDeviceClass.isText() && !isTextValue) {
+			return Optional.of(IncompatibleDeviceClassException.textExpected(sensor, sensorDeviceClass, valueType));
+		}
+
+		// Home Assistant refuses every value of such a sensor, where its device class is numeric but
+		// the corresponding value type is textual.
+
+		if (sensorDeviceClass.isNumeric() && isTextValue) {
+			return Optional.of(IncompatibleDeviceClassException.numberExpected(sensor, sensorDeviceClass, valueType));
+		}
+
+		return Optional.empty();
+	}
+
+	/**
+	 * Checks that a sensor with a text, for example a date, has no state class. The state class turns
+	 * on statistics in Home Assistant, and they need numbers.
+	 *
+	 * @param entity the sensor
+	 * @param attributes the attributes of the sensor
+	 * @return Error, empty when the state class is correct
+	 */
+	private static Optional<ModelException> checkStateClass(
+		final EntityBuildItem entity,
+		final EntityAttributes attributes) {
+
+		final var sensor = entity.target();
+		final var sensorDeviceClass = attributes.sensorDeviceClass();
+		final var sensorStateClass = attributes.stateClass();
+		final var hasStateClass = sensorStateClass != StateClass.NONE;
+
+		// Home Assistant would only write a warning to its log, where the author may never look.
+
+		if (sensorDeviceClass.isText() && hasStateClass) {
+			return Optional.of(IncompatibleDeviceClassException.stateClass(sensor, sensorDeviceClass, sensorStateClass));
+		}
+
+		return Optional.empty();
+	}
+
+	/**
+	 * Checks that a sensor of an angle has correct statistics. An angle needs its own state class,
+	 * because the mean of 359 and 1 degrees is 0, and an arithmetic mean gives 180.
+	 *
+	 * @param entity the sensor
+	 * @param attributes the attributes of the sensor
+	 * @return Error, empty when the state class and the unit are correct
+	 */
+	private static Optional<ModelException> checkAngle(
+		final EntityBuildItem entity,
+		final EntityAttributes attributes) {
+
+		final var sensor = entity.target();
+		final var sensorDeviceClass = attributes.sensorDeviceClass();
+		final var sensorStateClass = attributes.stateClass();
+		final var unit = attributes.unit();
+		final var isWindDirection = sensorDeviceClass == SensorDeviceClass.WIND_DIRECTION;
+		final var hasStateClass = sensorStateClass != StateClass.NONE;
+		final var isAngle = isAngle(sensorStateClass);
+
+		// Home Assistant would only write a warning to its log, and the statistics would show a wrong
+		// direction of the wind. The state class is optional. Without it Home Assistant makes no
+		// statistics, so nothing can be wrong there, and only a declared state class is checked.
+
+		if (isWindDirection && hasStateClass && !isAngle) {
+			return Optional.of(IncompatibleStateClassException.angleExpected(sensor, sensorDeviceClass, sensorStateClass));
+		}
+
+		// Home Assistant refuses the whole sensor when the angle is not in degrees.
+
+		if (isAngle && !isDegreeUnit(unit)) {
+			return Optional.of(IncompatibleStateClassException.unitExpected(sensor, sensorStateClass, DEGREE));
+		}
+
+		return Optional.empty();
 	}
 
 	private static String typeName(final Type type) {

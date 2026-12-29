@@ -31,6 +31,14 @@ public @interface Switch {
 	String name();
 
 	/**
+	 * Device class, which decides the icon.
+	 *
+	 * @return Device class, {@link SwitchDeviceClass#NONE} by default
+	 */
+	@Nonbinding
+	SwitchDeviceClass deviceClass() default SwitchDeviceClass.NONE;
+
+	/**
 	 * Icon of the entity in Home Assistant. The names are at
 	 * https://pictogrammers.com/library/mdi/. Examples:
 	 * <ul>
@@ -42,9 +50,12 @@ public @interface Switch {
 	 * <ol>
 	 * <li>the icon that the user set for the entity in Home Assistant</li>
 	 * <li>this icon</li>
-	 * <li>the default icon of a switch, different for ON and OFF</li>
+	 * <li>the icon of the device class, different for ON and OFF</li>
+	 * <li>the default icon of a switch, when it has no device class, also different for ON and
+	 * OFF</li>
 	 * </ol>
-	 * So this icon replaces the default one, and it stays the same for ON and OFF.
+	 * So this icon replaces the one that Home Assistant selects on its own, and it stays the same for
+	 * ON and OFF.
 	 *
 	 * @return Icon as {@code prefix:name}, empty for the default icon of Home Assistant
 	 */

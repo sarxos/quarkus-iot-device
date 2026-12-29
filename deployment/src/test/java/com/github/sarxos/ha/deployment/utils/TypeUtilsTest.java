@@ -2,6 +2,7 @@ package com.github.sarxos.ha.deployment.utils;
 
 import static com.github.sarxos.ha.deployment.utils.TypeUtils.boxed;
 import static com.github.sarxos.ha.deployment.utils.TypeUtils.isPrimitive;
+import static com.github.sarxos.ha.deployment.utils.TypeUtils.isStringType;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -14,7 +15,8 @@ import org.junit.jupiter.api.Test;
 
 
 /**
- * Only a primitive type has another, boxed type. An array of primitives is not primitive.
+ * Only a primitive type has another, boxed type. An array of primitives is not primitive, and an array
+ * of texts is not a text.
  */
 class TypeUtilsTest {
 
@@ -24,16 +26,22 @@ class TypeUtilsTest {
 	interface Sample {
 
 		void method(double primitive, Double object, double[] array);
+
+		void texts(String text, String[] array, Object object);
 	}
 
 	private static MethodInfo method;
+	private static MethodInfo texts;
 
 	@BeforeAll
 	static void createIndex() throws IOException {
-		method = Index
+
+		final var sample = Index
 			.of(Sample.class)
-			.getClassByName(Sample.class)
-			.firstMethod("method");
+			.getClassByName(Sample.class);
+
+		method = sample.firstMethod("method");
+		texts = sample.firstMethod("texts");
 	}
 
 	@Test
@@ -44,6 +52,16 @@ class TypeUtilsTest {
 		assertThat(isPrimitive(parameters.get(0))).isTrue();
 		assertThat(isPrimitive(parameters.get(1))).isFalse();
 		assertThat(isPrimitive(parameters.get(2))).isFalse();
+	}
+
+	@Test
+	void test_recognizesOnlyStringAsString() {
+
+		final var types = texts.parameterTypes();
+
+		assertThat(isStringType(types.get(0))).isTrue();
+		assertThat(isStringType(types.get(1))).isFalse();
+		assertThat(isStringType(types.get(2))).isFalse();
 	}
 
 	@Test

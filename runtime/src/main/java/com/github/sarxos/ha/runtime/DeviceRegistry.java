@@ -1028,7 +1028,7 @@ public class DeviceRegistry {
 	 */
 	private static Object parse(final EntityDescriptor descriptor, final String raw) {
 
-		final var value = Values.parse(raw, descriptor.valueType());
+		final var value = parseValue(descriptor, raw);
 
 		if (isOutOfRange(descriptor, value)) {
 
@@ -1040,6 +1040,30 @@ public class DeviceRegistry {
 		}
 
 		return value;
+	}
+
+	/**
+	 * Parses a value in wire format. Home Assistant converts the unit of a number that has a device
+	 * class, for example when it displays a limit in degrees Fahrenheit and the device has it in
+	 * degrees Celsius. It does not round the result, so 67 comes as 19.44. A whole number with a
+	 * device class is therefore rounded. Without a device class nothing converts the value, so a
+	 * fraction is a mistake of the sender and it is refused.
+	 *
+	 * @param descriptor the entity
+	 * @param raw the value in wire format
+	 * @return Parsed value
+	 * @throws IllegalArgumentException when the value has a wrong format
+	 */
+	private static Object parseValue(final EntityDescriptor descriptor, final String raw) {
+
+		final var valueType = descriptor.valueType();
+		final var hasDeviceClass = descriptor.deviceClass() != null;
+
+		if (isNumericEntity(descriptor) && hasDeviceClass) {
+			return Values.parseRounded(raw, valueType);
+		}
+
+		return Values.parse(raw, valueType);
 	}
 
 	private CommandResult override(final EntityState<?> state, final String raw, final String source) {

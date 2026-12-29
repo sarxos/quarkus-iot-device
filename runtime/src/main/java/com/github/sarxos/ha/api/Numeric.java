@@ -42,6 +42,16 @@ public @interface Numeric {
 	String unit() default "";
 
 	/**
+	 * Device class, which decides the icon and the accepted units. Home Assistant can display the
+	 * number in another unit and convert it back, so a command for a whole number, for example of
+	 * type {@link Integer}, is rounded when the number has a device class.
+	 *
+	 * @return Device class, {@link NumericDeviceClass#NONE} by default
+	 */
+	@Nonbinding
+	NumericDeviceClass deviceClass() default NumericDeviceClass.NONE;
+
+	/**
 	 * Lowest accepted value, a finite number. Commands below it are rejected.
 	 *
 	 * @return Minimum value
@@ -93,9 +103,11 @@ public @interface Numeric {
 	 * <ol>
 	 * <li>the icon that the user set for the entity in Home Assistant</li>
 	 * <li>this icon</li>
-	 * <li>the default icon of a number</li>
+	 * <li>the icon of the device class</li>
+	 * <li>the default icon of a number, when it has no device class</li>
 	 * </ol>
-	 * So this icon replaces the default one, and it stays the same for every value.
+	 * So this icon replaces the one that Home Assistant selects on its own, and it stays the same for
+	 * every value.
 	 *
 	 * @return Icon as {@code prefix:name}, empty for the default icon of Home Assistant
 	 */

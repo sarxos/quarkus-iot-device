@@ -2,6 +2,7 @@ package com.github.sarxos.ha.deployment.utils;
 
 import static org.jboss.jandex.Type.Kind.PRIMITIVE;
 
+import org.jboss.jandex.DotName;
 import org.jboss.jandex.MethodParameterInfo;
 import org.jboss.jandex.PrimitiveType;
 import org.jboss.jandex.Type;
@@ -11,6 +12,11 @@ import org.jboss.jandex.Type;
  * Small checks of Jandex types, shared by the rules and the descriptors.
  */
 public final class TypeUtils {
+
+	/**
+	 * Name of the class {@link String}.
+	 */
+	private static final DotName STRING = DotName.createSimple(String.class);
 
 	private TypeUtils() {
 		// Utility class with static methods only, never instantiated.
@@ -27,6 +33,16 @@ public final class TypeUtils {
 		return parameter
 			.type()
 			.kind() == PRIMITIVE;
+	}
+
+	/**
+	 * Checks whether the type is {@link String}.
+	 *
+	 * @param type the type
+	 * @return True for a text, false for any other type, also for an array of texts
+	 */
+	public static boolean isStringType(final Type type) {
+		return STRING.equals(type.name());
 	}
 
 	/**

@@ -66,7 +66,38 @@ public final class Values {
 		try {
 			return parseTrimmed(trimmed, type);
 		} catch (final NumberFormatException | ArithmeticException e) {
-			throw new IllegalArgumentException("Expected " + type.getSimpleName() + " but got '" + trimmed + "'");
+			throw mismatch(trimmed, type);
+		}
+	}
+
+	/**
+	 * Parses a value received from the wire like {@link #parse(String, Class)}, but rounds a
+	 * fraction to the nearest whole number when the type is {@link Integer} or {@link Long}. For
+	 * example, {@code 19.44} gives 19.
+	 *
+	 * @param text the text form, may be {@code null}
+	 * @param type the entity value type
+	 * @return Parsed value of the given type
+	 * @throws IllegalArgumentException when the text cannot be converted to the given type
+	 */
+	public static Object parseRounded(final String text, final Class<?> type) {
+
+		final var isWholeNumber = type == Integer.class || type == Long.class;
+
+		if (!isWholeNumber) {
+			return parse(text, type);
+		}
+
+		final var trimmed = trimToEmpty(text);
+
+		try {
+
+			final var rounded = round(trimmed);
+
+			return parseTrimmed(rounded, type);
+
+		} catch (final NumberFormatException | ArithmeticException e) {
+			throw mismatch(trimmed, type);
 		}
 	}
 
@@ -122,6 +153,34 @@ public final class Values {
 		}
 
 		throw new IllegalArgumentException("Unsupported value type " + type.getName());
+	}
+
+	/**
+	 * Rounds a number in the text form to the nearest whole number.
+	 *
+	 * @param text the number, for example {@code 19.44}
+	 * @return Whole number, for example {@code 19}
+	 */
+	private static String round(final String text) {
+
+		final var number = new BigDecimal(text).doubleValue();
+		final var rounded = Math.round(number);
+
+		return Long.toString(rounded);
+	}
+
+	/**
+	 * Creates the exception for a text that is not a value of the given type.
+	 *
+	 * @param text the text from the wire
+	 * @param type the entity value type
+	 * @return New exception
+	 */
+	private static IllegalArgumentException mismatch(final String text, final Class<?> type) {
+
+		final var expected = type.getSimpleName();
+
+		return new IllegalArgumentException("Expected %s but got '%s'".formatted(expected, text));
 	}
 
 	/**

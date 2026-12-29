@@ -198,12 +198,15 @@ final class EntityDescriptors {
 	 * @param attributes the attributes of the entity annotation
 	 */
 	private static void switchEntity(final EntityDescriptor.Builder builder, final EntityAttributes attributes) {
-		builder.icon(attributes.icon());
+		builder
+			.deviceClass(attributes.switchDeviceClass())
+			.icon(attributes.icon());
 	}
 
 	private static void numeric(final EntityDescriptor.Builder builder, final EntityAttributes attributes) {
 		builder
 			.unit(attributes.unit())
+			.deviceClass(attributes.numericDeviceClass())
 			.range(attributes.min(), attributes.max())
 			.step(attributes.step())
 			.mode(attributes.mode())

@@ -8,13 +8,13 @@ import static java.util.stream.Collectors.toSet;
 
 import java.util.List;
 
-
 import com.github.sarxos.ha.api.Persistent;
 import com.github.sarxos.ha.api.Transient;
 import com.github.sarxos.ha.deployment.errors.ModelException;
 import com.github.sarxos.ha.deployment.utils.ReflectionUtils;
 import com.github.sarxos.ha.runtime.DeviceMethods;
 import com.github.sarxos.ha.runtime.DeviceModel;
+import com.github.sarxos.ha.runtime.ModelConfig;
 import com.github.sarxos.ha.runtime.SamplingEntities;
 
 import io.quarkus.arc.deployment.AnnotationsTransformerBuildItem;
@@ -551,16 +551,19 @@ class HaProcessor {
 	 * @param phase the validation phase of ArC, taken only to run in that phase
 	 * @param combined the index of the application
 	 * @param entities the entities of all devices
+	 * @param config the configuration of the checks
 	 * @return One error per problem found
 	 */
 	@BuildStep
 	List<ValidationErrorBuildItem> doValidateEntityDeclarations(
 		final ValidationPhaseBuildItem phase,
 		final CombinedIndexBuildItem combined,
-		final List<EntityBuildItem> entities) {
+		final List<EntityBuildItem> entities,
+		final ModelConfig config) {
 
 		final var index = combined.getIndex();
-		final var problems = EntityRules.check(index, entities);
+		final var units = config.nonStandardUnitsNormalized();
+		final var problems = EntityRules.check(index, entities, units);
 
 		return errors(problems);
 	}

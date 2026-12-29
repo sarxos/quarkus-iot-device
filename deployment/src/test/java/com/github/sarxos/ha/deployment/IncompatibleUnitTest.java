@@ -26,7 +26,7 @@ class IncompatibleUnitTest {
 			IncompatibleUnitException.class,
 			"Barrel#volume",
 			"device class VOLUME, which Home Assistant does not accept with unit 'cm'",
-			"L, mL, gal"));
+			"L, mL, m³, gal"));
 
 	@Test
 	void test_failsBuild() {

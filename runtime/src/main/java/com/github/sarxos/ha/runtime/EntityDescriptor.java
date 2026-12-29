@@ -1,16 +1,17 @@
 package com.github.sarxos.ha.runtime;
 
+import static com.github.sarxos.ha.api.Units.normalize;
 import static org.apache.commons.lang3.StringUtils.trimToNull;
 
 import java.time.Duration;
 
-import com.github.sarxos.ha.api.BinarySensorDeviceClass;
+import com.github.sarxos.ha.api.DeviceClass;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.NumericMode;
 import com.github.sarxos.ha.api.Reducer.When;
-import com.github.sarxos.ha.api.SensorDeviceClass;
 import com.github.sarxos.ha.api.StateClass;
 import com.github.sarxos.ha.api.Transient;
+import com.github.sarxos.ha.api.Units;
 
 
 /**
@@ -24,7 +25,7 @@ import com.github.sarxos.ha.api.Transient;
  * @param kind kind of entity, decides the Home Assistant component
  * @param valueType type of the entity value
  * @param unit unit of measurement, for sensors and numbers
- * @param deviceClass Home Assistant device class, for sensors and binary sensors
+ * @param deviceClass Home Assistant device class, for all kinds except a reducer
  * @param stateClass Home Assistant state class, for sensors
  * @param icon icon in Home Assistant, for example {@code mdi:memory}, {@code null} for the default
  * @param min lowest accepted value, for numbers
@@ -242,35 +243,29 @@ public record EntityDescriptor(
 		}
 
 		/**
-		 * Sets the unit of measurement.
+		 * Sets the unit of measurement. The micro sign is replaced with the Greek letter mu, because
+		 * Home Assistant refuses some units with the micro sign, see {@link Units#normalize(String)}.
 		 *
 		 * @param unit the unit, blank means no unit
 		 * @return This builder
 		 */
 		public Builder unit(final String unit) {
-			this.unit = trimToNull(unit);
+
+			final var normalized = normalize(unit);
+
+			this.unit = trimToNull(normalized);
+
 			return this;
 		}
 
 		/**
-		 * Sets the device class of a sensor.
+		 * Sets the device class.
 		 *
-		 * @param deviceClass the device class, {@link SensorDeviceClass#NONE} omits it
+		 * @param deviceClass the device class, the constant {@code NONE} of its enum omits it
 		 * @return This builder
 		 */
-		public Builder deviceClass(final SensorDeviceClass deviceClass) {
-			this.deviceClass = Names.lowerOrNull(deviceClass, SensorDeviceClass.NONE);
-			return this;
-		}
-
-		/**
-		 * Sets the device class of a binary sensor.
-		 *
-		 * @param deviceClass the device class, {@link BinarySensorDeviceClass#NONE} omits it
-		 * @return This builder
-		 */
-		public Builder deviceClass(final BinarySensorDeviceClass deviceClass) {
-			this.deviceClass = Names.lowerOrNull(deviceClass, BinarySensorDeviceClass.NONE);
+		public Builder deviceClass(final DeviceClass deviceClass) {
+			this.deviceClass = deviceClass.id();
 			return this;
 		}
 

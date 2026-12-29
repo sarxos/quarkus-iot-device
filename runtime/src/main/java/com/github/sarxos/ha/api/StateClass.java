@@ -16,6 +16,12 @@ public enum StateClass {
 	MEASUREMENT,
 
 	/**
+	 * Current value of an angle in degrees, for example a wind direction. Home Assistant calculates
+	 * the mean on a circle, so the mean of 359 and 1 is 0 and not 180.
+	 */
+	MEASUREMENT_ANGLE,
+
+	/**
 	 * Total amount that can both increase and decrease, for example a net energy meter.
 	 */
 	TOTAL,
