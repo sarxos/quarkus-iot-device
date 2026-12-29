@@ -89,13 +89,13 @@ class StatusSubscribedTest {
 		handler.handle(event(status, SUBSCRIBING));
 		handler.handle(event(status, SUBSCRIBED));
 
-		await()
-			.atMost(ofSeconds(5))
-			.untilAsserted(() -> assertThat(RetainedStates.publishedTo(mqtt, config))
-				.hasSize(configsAtStart + 1));
+		// The announce runs in another thread and publishes the availability after the configs, so
+		// the availability can still be missing when the config is already there.
+
+		awaitPublished(config, configsAtStart + 1);
+		awaitPublished(availability, availabilityAtStart + 1);
 
 		assertThat(RetainedStates.publishedTo(mqtt, availability))
-			.hasSize(availabilityAtStart + 1)
 			.last()
 			.isEqualTo("online");
 	}
@@ -110,6 +110,10 @@ class StatusSubscribedTest {
 
 		final var handler = subscriptionStateHandler();
 		final var status = topics.status();
+		final var availability = topics.availability();
+		final var availabilityAtStart = RetainedStates
+			.publishedTo(mqtt, availability)
+			.size();
 
 		handler.handle(event(status, UNSUBSCRIBED));
 		assertThat(broker.isConnected()).isFalse();
@@ -129,6 +133,26 @@ class StatusSubscribedTest {
 
 		handler.handle(event(status, FAILED));
 		assertThat(broker.isConnected()).isTrue();
+
+		// The subscription to the status above also announces all entities, in another thread. The
+		// tests of this class share one application, so wait until the announce has published the
+		// availability. Otherwise the other test could count these messages as its own.
+
+		awaitPublished(availability, availabilityAtStart + 1);
+	}
+
+	/**
+	 * Waits until the application has published the given number of messages to a topic, counted
+	 * from its start.
+	 *
+	 * @param topic the topic
+	 * @param count the expected number of messages
+	 */
+	private void awaitPublished(final String topic, final int count) {
+		await()
+			.atMost(ofSeconds(5))
+			.untilAsserted(() -> assertThat(RetainedStates.publishedTo(mqtt, topic))
+				.hasSize(count));
 	}
 
 	/**
