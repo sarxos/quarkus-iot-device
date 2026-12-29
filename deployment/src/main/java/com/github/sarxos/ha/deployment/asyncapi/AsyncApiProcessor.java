@@ -25,7 +25,7 @@ import jakarta.inject.Singleton;
  * runtime ({@link AsyncApiDocument}). The build decides whether the application has it and where:
  * <ul>
  * <li>The document exists when the service panel does ({@link ServicePanelBuildItem}) - in dev mode,
- * in tests, and in production with {@code ha.panel.always-include=true}.</li>
+ * in tests, and in production with {@code quarkus.iot-device.panel.always-include=true}.</li>
  * <li>It lives under the address of the panel, so the login and the caching that the build sets
  * for the panel work for it too.</li>
  * <li>Dev mode also has a page that shows the document in a readable form. The viewer is large, so

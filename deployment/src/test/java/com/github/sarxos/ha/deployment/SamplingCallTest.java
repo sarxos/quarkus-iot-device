@@ -33,7 +33,7 @@ class SamplingCallTest {
 			LambdaTank.class,
 			Doubled.class,
 			MixinTank.class))
-		.overrideConfigKey("ha.tick.enabled", "false");
+		.overrideConfigKey("quarkus.iot-device.tick.enabled", "false");
 
 	/**
 	 * Calls a sampling method directly.

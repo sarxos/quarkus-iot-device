@@ -30,7 +30,7 @@ import tools.jackson.databind.ObjectMapper;
  * The devices come from {@link ModelView}, the same model that the service panel and the dashboard
  * cards show, and the addresses come from {@link Topics}. The document is made at runtime, not at
  * build time, because the addresses depend on the runtime configuration, for example
- * {@code ha.mqtt.root}.
+ * {@code quarkus.iot-device.mqtt.root}.
  * <p>
  * The document does not tell where the broker is or how to log in. This belongs to the
  * configuration of the application.

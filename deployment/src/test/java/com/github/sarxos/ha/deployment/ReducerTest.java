@@ -61,7 +61,7 @@ class ReducerTest {
 			Well.class,
 			Bin.class,
 			PumpWatcher.class))
-		.overrideConfigKey("ha.overrides.enabled", "true")
+		.overrideConfigKey("quarkus.iot-device.overrides.enabled", "true")
 		.setLogRecordPredicate(record -> ReducerEvaluator.class
 			.getName()
 			.equals(record.getLoggerName()))

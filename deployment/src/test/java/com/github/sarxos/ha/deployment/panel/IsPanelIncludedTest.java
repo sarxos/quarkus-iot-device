@@ -14,7 +14,8 @@ import io.quarkus.runtime.LaunchMode;
 
 /**
  * Dev mode and tests have the service panel. A production build has it only when
- * {@code ha.panel.always-include} is true. Without the WebSocket endpoint no build has it.
+ * {@code quarkus.iot-device.panel.always-include} is true. Without the WebSocket endpoint no build
+ * has it.
  */
 class IsPanelIncludedTest {
 

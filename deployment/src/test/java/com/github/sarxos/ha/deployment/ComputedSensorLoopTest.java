@@ -25,8 +25,9 @@ import jakarta.inject.Singleton;
 
 /**
  * An observer of a computed sensor can change an entity that the sensor reads. This is a loop. The
- * registry stops it after {@code ha.computed.max-rounds} rounds of computation and logs an error.
- * The code that changed the entity gets no exception, and the registry continues to work.
+ * registry stops it after {@code quarkus.iot-device.computed.max-rounds} rounds of computation and
+ * logs an error. The code that changed the entity gets no exception, and the registry continues to
+ * work.
  */
 class ComputedSensorLoopTest {
 
@@ -35,7 +36,7 @@ class ComputedSensorLoopTest {
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root.addClasses(Counter.class, Echo.class))
-		.overrideConfigKey("ha.computed.max-rounds", "5")
+		.overrideConfigKey("quarkus.iot-device.computed.max-rounds", "5")
 		.setLogRecordPredicate(record -> DeviceRegistry.class
 			.getName()
 			.equals(record.getLoggerName()))

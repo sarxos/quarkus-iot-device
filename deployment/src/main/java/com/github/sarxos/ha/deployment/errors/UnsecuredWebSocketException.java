@@ -15,12 +15,12 @@ public class UnsecuredWebSocketException extends DefinitionException {
 	 * Message with the cause and the fixes.
 	 */
 	private static final String MESSAGE = """
-		The production build has the WebSocket endpoint /ws/device (ha.ws.enabled or \
-		ha.panel.always-include), which controls devices, but the application has no login. Add a \
-		login extension, for example quarkus-elytron-security-properties-file with \
-		quarkus.http.auth.basic=true, or quarkus-oidc with \
+		The production build has the WebSocket endpoint /ws/device (quarkus.iot-device.ws.enabled \
+		or quarkus.iot-device.panel.always-include), which controls devices, but the application \
+		has no login. Add a login extension, for example quarkus-elytron-security-properties-file \
+		with quarkus.http.auth.basic=true, or quarkus-oidc with \
 		quarkus.oidc.application-type=web-app. In a trusted network set \
-		ha.ws.allow-anonymous=true to open the endpoint without a login.""";
+		quarkus.iot-device.ws.allow-anonymous=true to open the endpoint without a login.""";
 
 	/**
 	 * Creates the exception.

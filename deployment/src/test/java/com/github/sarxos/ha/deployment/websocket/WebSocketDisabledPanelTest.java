@@ -19,8 +19,8 @@ import io.quarkus.test.QuarkusExtensionTest;
 class WebSocketDisabledPanelTest {
 
 	private static final String CONFIG = """
-		ha.ws.enabled = false
-		ha.panel.always-include = true
+		quarkus.iot-device.ws.enabled = false
+		quarkus.iot-device.panel.always-include = true
 		""";
 
 	@RegisterExtension
@@ -43,7 +43,7 @@ class WebSocketDisabledPanelTest {
 	private static void isPanelWithoutWebSocket(final Throwable error) {
 		assertThat(error)
 			.hasStackTraceContaining(PanelWithoutWebSocketException.class.getName())
-			.hasStackTraceContaining("ha.ws.enabled=false")
-			.hasStackTraceContaining("ha.panel.always-include=true");
+			.hasStackTraceContaining("quarkus.iot-device.ws.enabled=false")
+			.hasStackTraceContaining("quarkus.iot-device.panel.always-include=true");
 	}
 }

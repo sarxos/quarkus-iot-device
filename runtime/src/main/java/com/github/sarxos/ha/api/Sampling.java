@@ -56,7 +56,8 @@ public @interface Sampling {
 	/**
 	 * How often the framework reads the value, for example {@code 1s}, {@code 5m} or {@code PT1H}.
 	 * The format is the same as in {@code @Scheduled(every = ...)}. The period is rounded down to
-	 * whole tick periods ({@code ha.tick.period}). A period that is not positive fails the build.
+	 * whole tick periods ({@code quarkus.iot-device.tick.period}). A period that is not positive
+	 * fails the build.
 	 * <p>
 	 * The framework also reads the source once out of the period: when an override of the entity
 	 * is released, so that the value after the release is fresh. A source that computes a rate

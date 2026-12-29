@@ -14,7 +14,8 @@ import io.quarkus.runtime.LaunchMode;
 
 /**
  * Dev mode and tests have the device endpoint by default. A production build has it only when the
- * application or the service panel needs it. A set {@code ha.ws.enabled} decides for every mode.
+ * application or the service panel needs it. A set {@code quarkus.iot-device.ws.enabled} decides
+ * for every mode.
  */
 class IsWebSocketEnabledTest {
 

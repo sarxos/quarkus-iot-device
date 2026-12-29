@@ -24,9 +24,9 @@ import jakarta.inject.Singleton;
 /**
  * Guards the handshake of {@link DeviceWebSocket}. It checks the {@code Origin} of a browser page in
  * every mode ({@link OriginRule}), and in production it also needs a user who logged in, unless
- * {@code ha.ws.allow-anonymous} is true. Without a login it also checks the host name of a browser
- * page ({@link AnonymousAccess}), so a page of a public domain cannot take over the own host with
- * DNS rebinding.
+ * {@code quarkus.iot-device.ws.allow-anonymous} is true. Without a login it also checks the host
+ * name of a browser page ({@link AnonymousAccess}), so a page of a public domain cannot take over
+ * the own host with DNS rebinding.
  * <p>
  * The login itself is done by the login extension of the application, for example Basic with
  * {@code quarkus-elytron-security-properties-file}. This check only reads its result, and asks the
@@ -62,7 +62,7 @@ public class DeviceWebSocketCheck implements HttpUpgradeCheck {
 	LoginChallenge loginChallenge;
 
 	/**
-	 * Runtime settings - allowed origins and roles ({@code ha.access}).
+	 * Runtime settings - allowed origins and roles ({@code quarkus.iot-device.access}).
 	 */
 	@Inject
 	IotDeviceConfig config;

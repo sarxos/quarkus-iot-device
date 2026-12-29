@@ -77,8 +77,9 @@ class PanelProcessor {
 	 * separated by commas). With {@code quarkus-oidc} the roles come from a claim of the token, set
 	 * by {@code quarkus.oidc.roles.role-claim-path}.</li>
 	 * <li>The application names the needed roles once, in the runtime key
-	 * {@code ha.access.roles-allowed}, for example {@code ha.access.roles-allowed=operator,admin}. A
-	 * user needs one of them.</li>
+	 * {@code quarkus.iot-device.access.roles-allowed}, for example
+	 * {@code quarkus.iot-device.access.roles-allowed=operator,admin}. A user needs one of
+	 * them.</li>
 	 * <li>This expression copies that key into the panel policy. {@link DeviceWebSocketCheck} reads
 	 * the same key for the handshake, so the page and the WebSocket endpoint always need the same
 	 * roles.</li>
@@ -88,7 +89,7 @@ class PanelProcessor {
 	 * The application can also set the policy key itself, and then its value wins.</li>
 	 * </ul>
 	 */
-	private static final String ROLES = "${ha.access.roles-allowed:**}";
+	private static final String ROLES = "${quarkus.iot-device.access.roles-allowed:**}";
 
 	/**
 	 * Logger of the build. The Quarkus {@code Log} class works only in application code, which
@@ -192,7 +193,7 @@ class PanelProcessor {
 	 * {@code quarkus.http.auth.permission}. The WebSocket endpoint of the panel checks the login
 	 * itself, but a browser asks for the login only when a page needs it, so the page needs it too.
 	 * The application can change these values in its configuration. Nothing is added with
-	 * {@code ha.ws.allow-anonymous=true}, in dev mode and in tests.
+	 * {@code quarkus.iot-device.ws.allow-anonymous=true}, in dev mode and in tests.
 	 *
 	 * @param panel the panel
 	 * @param mode the mode of this build

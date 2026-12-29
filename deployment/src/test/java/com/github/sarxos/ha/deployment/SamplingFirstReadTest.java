@@ -34,7 +34,7 @@ class SamplingFirstReadTest {
 			Laptop.class,
 			Hardware.class,
 			ChangeLog.class))
-		.overrideConfigKey("ha.tick.enabled", "false");
+		.overrideConfigKey("quarkus.iot-device.tick.enabled", "false");
 
 	/**
 	 * A laptop that is plugged in, has a full battery and a broken lid sensor.

@@ -33,7 +33,7 @@ public class AnonymousAccess {
 	WebSocketConfig wsConfig;
 
 	/**
-	 * Runtime settings - allowed host names ({@code ha.access.allowed-hosts}).
+	 * Runtime settings - allowed host names ({@code quarkus.iot-device.access.allowed-hosts}).
 	 */
 	@Inject
 	IotDeviceConfig config;
@@ -66,7 +66,7 @@ public class AnonymousAccess {
 	 * Checks whether a request needs a user who logged in. Only production does, unless the
 	 * configuration allows anonymous users.
 	 *
-	 * @return True in production without {@code ha.ws.allow-anonymous}
+	 * @return True in production without {@code quarkus.iot-device.ws.allow-anonymous}
 	 */
 	public boolean isLoginRequired() {
 
@@ -103,7 +103,7 @@ public class AnonymousAccess {
 				Request for %s on host %s rejected. Without a login this path allows only IP \
 				addresses and private host names, because a page of a public domain could point \
 				that domain to this application (DNS rebinding). Add the host name to \
-				ha.access.allowed-hosts, or require a login.""", path, host);
+				quarkus.iot-device.access.allowed-hosts, or require a login.""", path, host);
 		} else {
 			Log.debugf("Request for %s on host %s rejected", path, host);
 		}

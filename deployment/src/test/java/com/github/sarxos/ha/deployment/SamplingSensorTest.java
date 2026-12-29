@@ -36,7 +36,7 @@ class SamplingSensorTest {
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root.addClasses(Pump.class, Counted.class, Versioned.class))
-		.overrideConfigKey("ha.tick.enabled", "false");
+		.overrideConfigKey("quarkus.iot-device.tick.enabled", "false");
 
 	@Inject
 	DeviceRegistry registry;

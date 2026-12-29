@@ -10,10 +10,10 @@ import io.quarkus.runtime.LaunchMode;
 
 /**
  * Checks whether the build keeps the WebSocket endpoint {@code /ws/device}. A set
- * {@code ha.ws.enabled} decides for every build mode. Without it, dev mode and tests have the
- * endpoint, and a production build has it only for the service panel
- * ({@code ha.panel.always-include=true}). Without the endpoint the application talks only over
- * MQTT.
+ * {@code quarkus.iot-device.ws.enabled} decides for every build mode. Without it, dev mode and
+ * tests have the endpoint, and a production build has it only for the service panel
+ * ({@code quarkus.iot-device.panel.always-include=true}). Without the endpoint the application
+ * talks only over MQTT.
  */
 class IsWebSocketEnabled implements BooleanSupplier {
 
@@ -48,8 +48,8 @@ class IsWebSocketEnabled implements BooleanSupplier {
 	/**
 	 * Checks whether the build keeps the endpoint.
 	 *
-	 * @return The value of {@code ha.ws.enabled} when set, otherwise true in dev mode and tests,
-	 *         and in production for the service panel
+	 * @return The value of {@code quarkus.iot-device.ws.enabled} when set, otherwise true in dev
+	 * mode and tests, and in production for the service panel
 	 */
 	@Override
 	public boolean getAsBoolean() {

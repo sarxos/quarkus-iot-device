@@ -188,7 +188,8 @@ public class EntityProducer {
 
 		throw new DefinitionException("""
 			Initial value %s of number %s is outside its range %s. \
-			Set ha.entities.%s.initial, or initial in the annotation, to a value in the range.\
+			Set quarkus.iot-device.entities.%s.initial, or initial in the annotation, to a value \
+			in the range.\
 			""".formatted(initial, id, range, id));
 	}
 }

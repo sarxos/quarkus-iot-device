@@ -31,7 +31,7 @@ class ComputedSensorChainTest {
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root.addClasses(Chain.class, Totals.class))
-		.overrideConfigKey("ha.tick.enabled", "false");
+		.overrideConfigKey("quarkus.iot-device.tick.enabled", "false");
 
 	/**
 	 * The outer sensor reads the level and the inner sensor. A change of the factor computes only

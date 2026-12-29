@@ -26,8 +26,8 @@ import io.quarkus.test.QuarkusProdModeTest;
 class BrokerConnectionProdTest {
 
 	private static final String CONFIG = """
-		ha.ws.enabled = true
-		ha.ws.allow-anonymous = true
+		quarkus.iot-device.ws.enabled = true
+		quarkus.iot-device.ws.allow-anonymous = true
 		""";
 
 	/**

@@ -16,7 +16,7 @@ import jakarta.validation.constraints.Min;
 
 
 /**
- * Configuration of the framework, prefix {@code ha}. Validated at start.
+ * Configuration of the framework, prefix {@code quarkus.iot-device}. Validated at start.
  * <p>
  * Only settings that make sense for every device are here. A transport has its own config root in
  * its own package, for example the MQTT transport, so it can move to another extension without a
@@ -24,7 +24,7 @@ import jakarta.validation.constraints.Min;
  * take the keys of the transports as its entries.
  */
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
-@ConfigMapping(prefix = "ha")
+@ConfigMapping(prefix = "quarkus.iot-device")
 public interface IotDeviceConfig {
 
 	/**
@@ -58,7 +58,7 @@ public interface IotDeviceConfig {
 
 	/**
 	 * Per entity settings, keyed by entity identifier, for example
-	 * {@code ha.entities.upper_level.initial=85}.
+	 * {@code quarkus.iot-device.entities.upper_level.initial=85}.
 	 *
 	 * @return Entity settings by entity identifier
 	 */
@@ -79,7 +79,7 @@ public interface IotDeviceConfig {
 			millis = 10,
 			message = """
 				Tick period must be at least 10 milliseconds. \
-				Set ha.tick.period to a longer duration, for example 1s.""")
+				Set quarkus.iot-device.tick.period to a longer duration, for example 1s.""")
 		Duration period();
 
 		/**
@@ -126,7 +126,7 @@ public interface IotDeviceConfig {
 			value = 1,
 			message = """
 				Max rounds of computation must be at least 1. \
-				Set ha.computed.max-rounds to a larger number, for example 100.""")
+				Set quarkus.iot-device.computed.max-rounds to a larger number, for example 100.""")
 		int maxRounds();
 
 		/**
@@ -141,7 +141,8 @@ public interface IotDeviceConfig {
 			millis = 1,
 			message = """
 				Slow threshold of computation must be at least 1 millisecond. \
-				Set ha.computed.slow-threshold to a longer duration, for example 50ms.""")
+				Set quarkus.iot-device.computed.slow-threshold to a longer duration, for example \
+				50ms.""")
 		Duration slowThreshold();
 	}
 

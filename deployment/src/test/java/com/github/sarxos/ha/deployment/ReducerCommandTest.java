@@ -56,7 +56,7 @@ class ReducerCommandTest {
 			Spare.class,
 			OpenWatcher.class,
 			StateBreaker.class))
-		.overrideConfigKey("ha.tick.enabled", "false");
+		.overrideConfigKey("quarkus.iot-device.tick.enabled", "false");
 
 	@Inject
 	DeviceRegistry registry;

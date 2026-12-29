@@ -303,7 +303,7 @@
     <label class="manual-row">
       <input type="checkbox" id="lock-chk"> Zablokuj czujnik
     </label>
-    <div class="slider-val" id="sim-off" hidden>Symulacja wyłączona (ha.overrides.enabled=false)</div>
+    <div class="slider-val" id="sim-off" hidden>Symulacja wyłączona (quarkus.iot-device.overrides.enabled=false)</div>
   </div>
 
   <!-- Pump -->
@@ -359,8 +359,8 @@
   //   client -> server  {"entity":"pump","value":"ON"}
   //   client -> server  {"type":"ping"}
   // The slider moves the simulated barrel to a new level. It overrides the read-only liquid_level
-  // sensor (ha.overrides.enabled=true) and releases the override at once (empty value). The
-  // simulator takes the new level, and the release reads it back as a fresh value.
+  // sensor (quarkus.iot-device.overrides.enabled=true) and releases the override at once (empty
+  // value). The simulator takes the new level, and the release reads it back as a fresh value.
   // "Zablokuj czujnik" holds the sensor instead (a stuck sensor) - the override stays until the
   // checkbox is cleared. The pump logic then sees a constant level, for example to show the trip
   // after max_pump_time.
@@ -452,8 +452,9 @@
   }
 
   // A rejected level means that the application does not allow overrides
-  // (ha.overrides.enabled=false), for example with a real sensor, so the simulation controls go off.
-  // A new snapshot, after a reconnect to a restarted application, turns them on again.
+  // (quarkus.iot-device.overrides.enabled=false), for example with a real sensor, so the
+  // simulation controls go off. A new snapshot, after a reconnect to a restarted application,
+  // turns them on again.
   function setSimulation(on) {
     $('level-slider').disabled = !on;
     $('lock-chk').disabled = !on;

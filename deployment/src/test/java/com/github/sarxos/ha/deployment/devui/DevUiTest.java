@@ -29,7 +29,7 @@ import tools.jackson.databind.JsonNode;
 class DevUiTest extends DevUIJsonRPCTest {
 
 	private static final String CONFIG = """
-		ha.tick.enabled = false
+		quarkus.iot-device.tick.enabled = false
 		""";
 
 	@RegisterExtension

@@ -55,12 +55,12 @@ public class Ticker {
 	IotDeviceConfig config;
 
 	/**
-	 * Fires a tick every {@code ha.tick.period}. Skipped until the application has started, and
-	 * when ticks are disabled, for example by the test kit.
+	 * Fires a tick every {@code quarkus.iot-device.tick.period}. Skipped until the application has
+	 * started, and when ticks are disabled, for example by the test kit.
 	 */
 	@Scheduled(
-		every = "${ha.tick.period:1s}",
-		delayed = "${ha.tick.period:1s}",
+		every = "${quarkus.iot-device.tick.period:1s}",
+		delayed = "${quarkus.iot-device.tick.period:1s}",
 		skipExecutionIf = Disabled.class)
 	void tick() {
 		fire();

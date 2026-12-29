@@ -22,16 +22,16 @@ import jakarta.inject.Inject;
 
 /**
  * A computed sensor method runs under the registry lock. When it takes longer than
- * {@code ha.computed.slow-threshold}, the framework warns about it, each time. A fast method
- * gives no warning. The time comes from the {@link TestTimeService}, so the slow method only moves
- * the time and does not really wait.
+ * {@code quarkus.iot-device.computed.slow-threshold}, the framework warns about it, each time. A
+ * fast method gives no warning. The time comes from the {@link TestTimeService}, so the slow method
+ * only moves the time and does not really wait.
  */
 class ComputedSensorSlowTest {
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root.addClasses(Scale.class))
-		.overrideConfigKey("ha.computed.slow-threshold", "20ms")
+		.overrideConfigKey("quarkus.iot-device.computed.slow-threshold", "20ms")
 		.setLogRecordPredicate(record -> DeviceRegistry.class
 			.getName()
 			.equals(record.getLoggerName()))

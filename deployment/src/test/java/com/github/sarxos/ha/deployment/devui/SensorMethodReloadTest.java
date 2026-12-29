@@ -26,7 +26,7 @@ class SensorMethodReloadTest extends DevUIJsonRPCTest {
 
 	private static final String CONFIG = """
 		config_ordinal = 300
-		ha.tick.enabled = true
+		quarkus.iot-device.tick.enabled = true
 		""";
 
 	@RegisterExtension

@@ -33,7 +33,7 @@ class WebSocketBearerLoginProdTest {
 	private static final Dependency JWT = Dependency.of("io.quarkus", "quarkus-smallrye-jwt", Version.getVersion());
 
 	private static final String CONFIG = """
-		ha.panel.always-include = true
+		quarkus.iot-device.panel.always-include = true
 		quarkus.websockets-next.server.propagate-subprotocol-headers = true
 		""";
 

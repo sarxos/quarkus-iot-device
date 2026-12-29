@@ -35,7 +35,7 @@ class OrphanRemovalDisabledTest {
 		.withApplicationRoot(root -> root
 			.addClasses(TestBoiler.class, RetainedStates.class)
 			.addAsResource(RetainedStates.RESTORE_CONFIG, RetainedStates.CONFIG_RESOURCE))
-		.overrideConfigKey("ha.mqtt.remove-orphans", "false")
+		.overrideConfigKey("quarkus.iot-device.home-assistant.remove-orphans", "false")
 		.setLogRecordPredicate(record -> MqttTransport.class
 			.getName()
 			.equals(record.getLoggerName()))

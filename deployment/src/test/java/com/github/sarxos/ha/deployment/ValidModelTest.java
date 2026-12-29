@@ -33,7 +33,7 @@ class ValidModelTest {
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root.addClasses(Heater.class, HeaterController.class))
-		.overrideConfigKey("ha.entities.power.initial", "15");
+		.overrideConfigKey("quarkus.iot-device.entities.power.initial", "15");
 
 	@Inject
 	DeviceRegistry registry;

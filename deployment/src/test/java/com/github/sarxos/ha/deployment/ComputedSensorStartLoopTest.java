@@ -29,7 +29,7 @@ class ComputedSensorStartLoopTest {
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root.addClasses(Counter.class, Echo.class))
-		.overrideConfigKey("ha.computed.max-rounds", "5")
+		.overrideConfigKey("quarkus.iot-device.computed.max-rounds", "5")
 		.assertException(ComputedSensorStartLoopTest::assertLoopError);
 
 	@Test

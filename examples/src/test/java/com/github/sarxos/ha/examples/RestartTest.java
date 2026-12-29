@@ -63,7 +63,7 @@ class RestartTest {
 		 */
 		@Override
 		public Map<String, String> getConfigOverrides() {
-			return Map.of("ha.mqtt.restore-window", "3s");
+			return Map.of("quarkus.iot-device.mqtt.restore-window", "3s");
 		}
 	}
 

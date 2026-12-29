@@ -71,8 +71,8 @@ class WebSocketProcessor {
 
 	/**
 	 * Removes the endpoint and its check from a build that does not need them, a production build
-	 * without a page or any build with {@code ha.ws.enabled=false}. The endpoint is not a bean
-	 * then, so WebSockets Next does not open it, and its path returns 404.
+	 * without a page or any build with {@code quarkus.iot-device.ws.enabled=false}. The endpoint is
+	 * not a bean then, so WebSockets Next does not open it, and its path returns 404.
 	 *
 	 * @return Types excluded from the beans
 	 */

@@ -23,7 +23,7 @@ class WebSocketProxyTest {
 	private static final String CONFIG = """
 		quarkus.http.proxy.proxy-address-forwarding = true
 		quarkus.http.proxy.enable-forwarded-host = true
-		ha.access.allowed-hosts = barrel.example.com
+		quarkus.iot-device.access.allowed-hosts = barrel.example.com
 		""";
 
 	@RegisterExtension

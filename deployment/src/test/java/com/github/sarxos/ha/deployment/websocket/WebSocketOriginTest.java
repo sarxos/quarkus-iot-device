@@ -29,8 +29,8 @@ import io.quarkus.test.QuarkusExtensionTest;
 class WebSocketOriginTest {
 
 	private static final String CONFIG = """
-		ha.access.allowed-origins = https://ha.example.com
-		ha.access.allowed-hosts = barrel.example.com
+		quarkus.iot-device.access.allowed-origins = https://ha.example.com
+		quarkus.iot-device.access.allowed-hosts = barrel.example.com
 		""";
 
 	@RegisterExtension

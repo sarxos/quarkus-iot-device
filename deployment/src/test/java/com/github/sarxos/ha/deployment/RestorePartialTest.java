@@ -31,7 +31,7 @@ import jakarta.inject.Inject;
 class RestorePartialTest {
 
 	/**
-	 * The default restore window, see {@code ha.mqtt.restore-window}.
+	 * The default restore window, see {@code quarkus.iot-device.mqtt.restore-window}.
 	 */
 	private static final Duration RESTORE_WINDOW = Duration.ofSeconds(3);
 

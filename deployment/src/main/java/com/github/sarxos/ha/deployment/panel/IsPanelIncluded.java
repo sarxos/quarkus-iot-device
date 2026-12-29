@@ -12,8 +12,9 @@ import io.quarkus.runtime.LaunchMode;
 
 /**
  * Checks whether the build adds the service panel. Dev mode and tests have it. A production build
- * has it only with {@code ha.panel.always-include=true}, because the panel changes entity values.
- * The panel talks over the WebSocket endpoint, so with {@code ha.ws.enabled=false} no build has it.
+ * has it only with {@code quarkus.iot-device.panel.always-include=true}, because the panel changes
+ * entity values. The panel talks over the WebSocket endpoint, so with
+ * {@code quarkus.iot-device.ws.enabled=false} no build has it.
  */
 class IsPanelIncluded implements BooleanSupplier {
 

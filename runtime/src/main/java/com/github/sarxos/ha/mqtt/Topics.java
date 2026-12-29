@@ -37,10 +37,16 @@ public class Topics {
 	private static final String ANY = "+";
 
 	/**
-	 * Settings of the transport - the root of the topics and the discovery prefix.
+	 * Settings of the transport - the root of the topics.
 	 */
 	@Inject
 	MqttConfig mqttConfig;
+
+	/**
+	 * Settings of the Home Assistant integration - the discovery prefix.
+	 */
+	@Inject
+	HomeAssistantConfig haConfig;
 
 	@ConfigProperty(
 		name = "quarkus.application.name",
@@ -190,6 +196,6 @@ public class Topics {
 	}
 
 	private String discoveryPrefix() {
-		return mqttConfig.discoveryPrefix();
+		return haConfig.discoveryPrefix();
 	}
 }

@@ -46,7 +46,7 @@ class SamplingEntityTest {
 			Probe.class,
 			ProbeSim.class,
 			Gauge.class))
-		.overrideConfigKey("ha.tick.enabled", "false");
+		.overrideConfigKey("quarkus.iot-device.tick.enabled", "false");
 
 	@Inject
 	DeviceModel model;

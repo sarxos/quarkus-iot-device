@@ -24,7 +24,7 @@ class ConfiguredInitialTest {
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root.addClasses(Heater.class))
-		.overrideConfigKey("ha.entities.target.initial", "99")
+		.overrideConfigKey("quarkus.iot-device.entities.target.initial", "99")
 		.assertException(ConfiguredInitialTest::assertOutsideRange);
 
 	@Test

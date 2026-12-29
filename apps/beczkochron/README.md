@@ -50,7 +50,7 @@ Example `config/application.properties` with one user `operator` and the passwor
 
 # Only users with this role may open the endpoint /ws/device. Without the key any user who logged
 # in may open it.
-%prod.ha.access.roles-allowed = operator
+%prod.quarkus.iot-device.access.roles-allowed = operator
 
 # MQTT login of the application.
 %prod.mp.messaging.connector.smallrye-mqtt.username = beczkochron
@@ -78,14 +78,15 @@ the endpoint sees the host name of the page:
 %prod.quarkus.http.proxy.enable-forwarded-host = true
 ```
 
-These keys configure the endpoint: `ha.ws.enabled`, `ha.ws.allow-anonymous`,
-`ha.access.allowed-origins`, `ha.access.allowed-hosts` and `ha.access.roles-allowed`.
+These keys configure the endpoint: `quarkus.iot-device.ws.enabled`,
+`quarkus.iot-device.ws.allow-anonymous`, `quarkus.iot-device.access.allowed-origins`,
+`quarkus.iot-device.access.allowed-hosts` and `quarkus.iot-device.access.roles-allowed`.
 
 ## Checklist
 
 - [ ] `config/application.properties` exists, has hashed passwords and mode 600.
-- [ ] Every user has a role, and `ha.access.roles-allowed` names it.
+- [ ] Every user has a role, and `quarkus.iot-device.access.roles-allowed` names it.
 - [ ] The application runs behind TLS, or only in a trusted network.
-- [ ] `ha.ws.allow-anonymous` is not set.
-- [ ] `ha.overrides.enabled` is false once a real sensor drives the pump, so nobody can hold the
-      level sensor at a fake value.
+- [ ] `quarkus.iot-device.ws.allow-anonymous` is not set.
+- [ ] `quarkus.iot-device.overrides.enabled` is false once a real sensor drives the pump, so
+      nobody can hold the level sensor at a fake value.

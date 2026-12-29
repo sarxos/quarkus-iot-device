@@ -406,10 +406,10 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Warns when the method of a node took longer than {@code ha.computed.slow-threshold}. The
-	 * method runs under the registry lock, so all other changes and reads of the registry wait for
-	 * it. The warning comes for each slow call, because a slow call is a real problem each time it
-	 * happens.
+	 * Warns when the method of a node took longer than
+	 * {@code quarkus.iot-device.computed.slow-threshold}. The method runs under the registry lock,
+	 * so all other changes and reads of the registry wait for it. The warning comes for each slow
+	 * call, because a slow call is a real problem each time it happens.
 	 *
 	 * @param node the state of the node
 	 * @param elapsed how long the method took
@@ -513,8 +513,8 @@ public class DeviceRegistry {
 
 	/**
 	 * Computes the dirty sensors until nothing is dirty. When the sensors are still dirty after
-	 * {@code ha.computed.max-rounds} rounds, there is a loop, and the computation stops. The
-	 * changes of the transaction stay.
+	 * {@code quarkus.iot-device.computed.max-rounds} rounds, there is a loop, and the computation
+	 * stops. The changes of the transaction stay.
 	 */
 	private void settle() {
 
@@ -554,7 +554,7 @@ public class DeviceRegistry {
 		final var message = """
 			Computed sensors %s still change after %s rounds of computation. \
 			An observer of a computed sensor probably changes an entity that the sensor reads. \
-			Remove this loop, or set a larger ha.computed.max-rounds when the chain \
+			Remove this loop, or set a larger quarkus.iot-device.computed.max-rounds when the chain \
 			is long but has an end.""".formatted(sensors, limit);
 
 		if (!started) {

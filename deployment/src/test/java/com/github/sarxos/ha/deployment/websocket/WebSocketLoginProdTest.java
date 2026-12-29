@@ -42,8 +42,8 @@ class WebSocketLoginProdTest {
 	private static final Dependency SECURITY = Dependency.of("io.quarkus", "quarkus-security", Version.getVersion());
 
 	private static final String CONFIG = """
-		ha.panel.always-include = true
-		ha.access.roles-allowed = operator
+		quarkus.iot-device.panel.always-include = true
+		quarkus.iot-device.access.roles-allowed = operator
 		quarkus.http.auth.basic = true
 		quarkus.http.auth.realm = barrel
 		""";

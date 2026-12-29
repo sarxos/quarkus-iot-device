@@ -22,18 +22,18 @@ import io.smallrye.config.WithConverter;
  * {@link PanelConfig}.
  */
 @ConfigRoot(phase = ConfigPhase.BUILD_AND_RUN_TIME_FIXED)
-@ConfigMapping(prefix = "ha.model")
+@ConfigMapping(prefix = "quarkus.iot-device.model")
 public interface ModelConfig {
 
 	/**
 	 * Name of the property with units that the build accepts in addition to the known ones.
 	 */
-	String NON_STANDARD_UNITS = "ha.model.non-standard-units";
+	String NON_STANDARD_UNITS = "quarkus.iot-device.model.non-standard-units";
 
 	/**
 	 * Units that the build accepts for every device class, in addition to the ones listed in
 	 * {@link SensorDeviceClass}. The units are separated with commas, for example
-	 * {@code ha.model.non-standard-units=furlong, fl. dr.}
+	 * {@code quarkus.iot-device.model.non-standard-units=furlong, fl. dr.}
 	 * <p>
 	 * Use it when Home Assistant already knows a unit, but this version of the extension does not.
 	 * The build does not check these units, so Home Assistant refuses the entity when it does not

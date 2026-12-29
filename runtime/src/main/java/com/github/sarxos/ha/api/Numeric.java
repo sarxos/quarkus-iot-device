@@ -17,7 +17,7 @@ import jakarta.inject.Qualifier;
  * Numeric parameter settable from Home Assistant, for example a threshold. Home Assistant component
  * {@code number}. Named {@code Numeric} to avoid a clash with {@link Number}.
  * <p>
- * The initial value can be overridden with {@code ha.entities.<entity_id>.initial}.
+ * The initial value can be overridden with {@code quarkus.iot-device.entities.<entity_id>.initial}.
  */
 @Qualifier
 @Documented

@@ -57,7 +57,7 @@ class SensorOverflowTest {
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root.addClasses(Spiral.class, Relay.class))
-		.overrideConfigKey("ha.tick.enabled", "false")
+		.overrideConfigKey("quarkus.iot-device.tick.enabled", "false")
 		.setLogRecordPredicate(record -> LOGGERS.contains(record.getLoggerName()))
 		.assertLogRecords(SensorOverflowTest::assertWarnings);
 

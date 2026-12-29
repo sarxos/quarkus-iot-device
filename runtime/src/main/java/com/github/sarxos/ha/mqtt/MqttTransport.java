@@ -122,10 +122,16 @@ public class MqttTransport {
 	IotDeviceConfig config;
 
 	/**
-	 * Settings of the transport - the restore window, the heartbeat and the removal of orphans.
+	 * Settings of the transport - the restore window and the heartbeat.
 	 */
 	@Inject
 	MqttConfig mqttConfig;
+
+	/**
+	 * Settings of the Home Assistant integration - whether orphans are removed.
+	 */
+	@Inject
+	HomeAssistantConfig haConfig;
 
 	@Inject
 	ObjectMapper mapper;
@@ -173,7 +179,7 @@ public class MqttTransport {
 			Log.warn("""
 				Ticks are disabled, so the restore window never ends. Values are not restored from \
 				the broker, and entities that are no longer in the code are not removed from Home \
-				Assistant. Set ha.tick.enabled to true.""");
+				Assistant. Set quarkus.iot-device.tick.enabled to true.""");
 			registry.skipRestore();
 			orphanDetector.cancel();
 		}
@@ -443,7 +449,7 @@ public class MqttTransport {
 		final String payload,
 		final ReceivingMqttMessageMetadata metadata) {
 
-		final var isRemoveOrphans = mqttConfig.removeOrphans();
+		final var isRemoveOrphans = haConfig.removeOrphans();
 
 		if (!isRemoveOrphans || !orphanDetector.isCollecting() || isBlank(payload)) {
 			return;
@@ -547,7 +553,7 @@ public class MqttTransport {
 
 		Log.warnf("""
 			Removing entities from Home Assistant, because they are no longer in the code - %s. \
-			Set ha.mqtt.remove-orphans to false to keep them.""", orphanTopics);
+			Set quarkus.iot-device.home-assistant.remove-orphans to false to keep them.""", orphanTopics);
 
 		for (final var orphan : orphans) {
 

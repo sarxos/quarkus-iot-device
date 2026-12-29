@@ -18,8 +18,8 @@ import io.quarkus.test.QuarkusExtensionTest;
 class WebSocketInvalidOriginTest {
 
 	private static final String CONFIG = """
-		ha.access.allowed-origins = https://ha.example.com:99999,ha.example.com/lovelace
-		ha.access.allowed-hosts = [::1
+		quarkus.iot-device.access.allowed-origins = https://ha.example.com:99999,ha.example.com/lovelace
+		quarkus.iot-device.access.allowed-hosts = [::1
 		""";
 
 	@RegisterExtension
@@ -41,7 +41,7 @@ class WebSocketInvalidOriginTest {
 	 */
 	private static void isInvalidOrigin(final Throwable error) {
 		assertThat(error)
-			.hasStackTraceContaining("ha.access.allowed-origins")
+			.hasStackTraceContaining("quarkus.iot-device.access.allowed-origins")
 			.hasStackTraceContaining("but it is 'ha.example.com/lovelace'")
 			.hasStackTraceContaining("but it is 'https://ha.example.com:99999'")
 			.hasStackTraceContaining("An allowed host must be a host name without a port, but it is '[::1'");

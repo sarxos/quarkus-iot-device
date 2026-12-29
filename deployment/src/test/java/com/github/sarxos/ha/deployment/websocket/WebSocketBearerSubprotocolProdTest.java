@@ -49,7 +49,7 @@ class WebSocketBearerSubprotocolProdTest {
 	private static final String AUTHORIZATION = "quarkus-http-upgrade%%23Authorization%%23Bearer%%20%s";
 
 	private static final String CONFIG = """
-		ha.ws.enabled = true
+		quarkus.iot-device.ws.enabled = true
 		quarkus.websockets-next.server.propagate-subprotocol-headers = true
 		quarkus.websockets-next.server.supported-subprotocols = %s
 		mp.jwt.verify.issuer = %s

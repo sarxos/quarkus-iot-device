@@ -7,3 +7,5 @@ metadata:
     - "home-assistant"
     - "mqtt"
     - "iot"
+  config:
+    - "quarkus.iot-device."

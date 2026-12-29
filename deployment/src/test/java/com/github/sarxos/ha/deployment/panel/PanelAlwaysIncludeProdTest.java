@@ -16,14 +16,15 @@ import io.quarkus.test.QuarkusProdModeTest;
 
 
 /**
- * A production build has the service panel when {@code ha.panel.always-include} is true. Anonymous
- * users are allowed here, so the test needs no login; {@code WebSocketLoginProdTest} tests the login.
+ * A production build has the service panel when {@code quarkus.iot-device.panel.always-include} is
+ * true. Anonymous users are allowed here, so the test needs no login;
+ * {@code WebSocketLoginProdTest} tests the login.
  */
 class PanelAlwaysIncludeProdTest {
 
 	private static final String CONFIG = """
-		ha.panel.always-include = true
-		ha.ws.allow-anonymous = true
+		quarkus.iot-device.panel.always-include = true
+		quarkus.iot-device.ws.allow-anonymous = true
 		""";
 
 	@RegisterExtension

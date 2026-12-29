@@ -18,13 +18,13 @@ import io.quarkus.test.QuarkusExtensionTest;
 
 
 /**
- * With {@code ha.ws.enabled=false} even tests, like dev mode, have no device endpoint and no
- * service panel. The application talks only over MQTT.
+ * With {@code quarkus.iot-device.ws.enabled=false} even tests, like dev mode, have no device
+ * endpoint and no service panel. The application talks only over MQTT.
  */
 class WebSocketDisabledTest {
 
 	private static final String CONFIG = """
-		ha.ws.enabled = false
+		quarkus.iot-device.ws.enabled = false
 		""";
 
 	@RegisterExtension

@@ -15,9 +15,10 @@ public class PanelWithoutWebSocketException extends DefinitionException {
 	 * Message with the cause and the fixes.
 	 */
 	private static final String MESSAGE = """
-		ha.panel.always-include=true asks for the service panel, but ha.ws.enabled=false removes \
-		the WebSocket endpoint /ws/device, which the panel needs. Remove ha.ws.enabled=false to \
-		keep the panel, or remove ha.panel.always-include=true to run without the panel.""";
+		quarkus.iot-device.panel.always-include=true asks for the service panel, but \
+		quarkus.iot-device.ws.enabled=false removes the WebSocket endpoint /ws/device, which the \
+		panel needs. Remove quarkus.iot-device.ws.enabled=false to keep the panel, or remove \
+		quarkus.iot-device.panel.always-include=true to run without the panel.""";
 
 	/**
 	 * Creates the exception.

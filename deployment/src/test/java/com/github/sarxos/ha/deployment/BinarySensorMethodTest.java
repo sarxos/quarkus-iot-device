@@ -30,7 +30,7 @@ class BinarySensorMethodTest {
 			Probe.class,
 			Barrel.class,
 			Reader.class))
-		.overrideConfigKey("ha.tick.enabled", "false");
+		.overrideConfigKey("quarkus.iot-device.tick.enabled", "false");
 
 	/**
 	 * Hardware of the test. It counts the reads, so a test sees each IO.

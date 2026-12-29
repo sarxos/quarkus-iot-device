@@ -20,15 +20,15 @@ import io.quarkus.test.QuarkusProdModeTest;
 
 
 /**
- * With {@code ha.ws.allow-anonymous=true} a production build opens the endpoint for a page of the
- * application without a login, for example in a trusted network, and needs no login extension. The
- * origin is still checked.
+ * With {@code quarkus.iot-device.ws.allow-anonymous=true} a production build opens the endpoint for
+ * a page of the application without a login, for example in a trusted network, and needs no login
+ * extension. The origin is still checked.
  */
 class WebSocketAnonymousProdTest {
 
 	private static final String CONFIG = """
-		ha.ws.enabled = true
-		ha.ws.allow-anonymous = true
+		quarkus.iot-device.ws.enabled = true
+		quarkus.iot-device.ws.allow-anonymous = true
 		""";
 
 	@RegisterExtension

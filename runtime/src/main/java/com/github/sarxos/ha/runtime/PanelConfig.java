@@ -11,12 +11,11 @@ import io.smallrye.config.WithDefault;
  * controls them. The build decides if the application has the panel, so a change needs a new
  * build.
  * <p>
- * The phase is build time with a value fixed at runtime, not build time only. A build time only
- * key is unknown at runtime, and {@link IotDeviceConfig} (prefix {@code ha}) stops the start with
- * "does not map to any root" when it finds such a key in {@code application.properties}.
+ * The phase is build time with a value fixed at runtime. The build uses the value, and the running
+ * application can still read it, but a change at runtime has no effect.
  */
 @ConfigRoot(phase = ConfigPhase.BUILD_AND_RUN_TIME_FIXED)
-@ConfigMapping(prefix = "ha.panel")
+@ConfigMapping(prefix = "quarkus.iot-device.panel")
 public interface PanelConfig {
 
 	/**

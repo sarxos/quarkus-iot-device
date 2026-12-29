@@ -56,7 +56,7 @@ class PanelRootPathLoginProdTest {
 
 	private static final String CONFIG = """
 		quarkus.http.root-path = /app
-		ha.panel.always-include = true
+		quarkus.iot-device.panel.always-include = true
 		quarkus.http.auth.basic = true
 		""";
 

@@ -50,9 +50,9 @@ import jakarta.inject.Inject;
  * does not wait for the client, so the registry lock is held only for a moment.
  * <p>
  * Dev mode and tests have it by default. A production build has it only when a page needs it
- * ({@code ha.ws.enabled=true} or {@code ha.panel.always-include=true}), and then
- * {@link DeviceWebSocketCheck} needs a login by default. With {@code ha.ws.enabled=false} no build
- * has it.
+ * ({@code quarkus.iot-device.ws.enabled=true} or
+ * {@code quarkus.iot-device.panel.always-include=true}), and then {@link DeviceWebSocketCheck}
+ * needs a login by default. With {@code quarkus.iot-device.ws.enabled=false} no build has it.
  */
 @WebSocket(path = DeviceWebSocket.PATH, endpointId = DeviceWebSocket.ENDPOINT_ID)
 public class DeviceWebSocket {

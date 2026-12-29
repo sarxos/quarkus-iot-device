@@ -37,7 +37,7 @@ final class RetainedStates {
 	 */
 	static final StringAsset RESTORE_CONFIG = new StringAsset("""
 		config_ordinal=300
-		ha.mqtt.restore-window=3s
+		quarkus.iot-device.mqtt.restore-window=3s
 		""");
 
 	private static final String RESTORE_CHANNEL = "ha-restore";

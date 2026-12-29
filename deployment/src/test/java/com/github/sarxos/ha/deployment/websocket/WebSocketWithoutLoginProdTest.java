@@ -19,7 +19,7 @@ import io.quarkus.test.QuarkusProdModeTest;
 class WebSocketWithoutLoginProdTest {
 
 	private static final String CONFIG = """
-		ha.ws.enabled = true
+		quarkus.iot-device.ws.enabled = true
 		""";
 
 	@RegisterExtension
@@ -46,7 +46,7 @@ class WebSocketWithoutLoginProdTest {
 	private static void isUnsecuredWebSocket(final Throwable error) {
 		assertThat(error)
 			.hasStackTraceContaining(UnsecuredWebSocketException.class.getName())
-			.hasStackTraceContaining("ha.ws.allow-anonymous=true")
+			.hasStackTraceContaining("quarkus.iot-device.ws.allow-anonymous=true")
 			.hasStackTraceContaining("quarkus-elytron-security-properties-file")
 			.hasStackTraceContaining("quarkus.oidc.application-type=web-app");
 	}

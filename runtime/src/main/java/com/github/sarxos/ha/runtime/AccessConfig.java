@@ -8,9 +8,10 @@ import jakarta.validation.constraints.Pattern;
 
 /**
  * Who may open the WebSocket endpoint {@code /ws/device} and the service panel, a group of
- * {@link IotDeviceConfig} under {@code ha.access}. These settings can change at runtime, for example per
- * deployment behind a proxy. Whether the application has the endpoint and needs a login is decided
- * by the build ({@link WebSocketConfig}, {@code ha.ws}). Validated at start.
+ * {@link IotDeviceConfig} under {@code quarkus.iot-device.access}. These settings can change at
+ * runtime, for example per deployment behind a proxy. Whether the application has the endpoint and
+ * needs a login is decided by the build ({@link WebSocketConfig}, {@code quarkus.iot-device.ws}).
+ * Validated at start.
  */
 public interface AccessConfig {
 
@@ -30,7 +31,7 @@ public interface AccessConfig {
 	Optional<List<@WebOrigin(
 		message = """
 			An allowed origin must be a scheme, a host and an optional port, but it is \
-			'${validatedValue}'. Set ha.access.allowed-origins to origins like \
+			'${validatedValue}'. Set quarkus.iot-device.access.allowed-origins to origins like \
 			https://ha.example.com, without a path.""") String>> allowedOrigins();
 
 	/**
@@ -47,12 +48,13 @@ public interface AccessConfig {
 		regexp = HOST,
 		message = """
 			An allowed host must be a host name without a port, but it is \
-			'${validatedValue}'. Set ha.access.allowed-hosts to names like barrel.example.com.""") String>> allowedHosts();
+			'${validatedValue}'. Set quarkus.iot-device.access.allowed-hosts to names like \
+			barrel.example.com.""") String>> allowedHosts();
 
 	/**
 	 * Roles that a user needs to open the endpoint and the service panel in production. One of
 	 * them is enough. Without it, any user who logged in may open them. Not used with
-	 * {@code ha.ws.allow-anonymous=true}.
+	 * {@code quarkus.iot-device.ws.allow-anonymous=true}.
 	 *
 	 * @return Allowed roles, empty when any user who logged in is allowed
 	 */

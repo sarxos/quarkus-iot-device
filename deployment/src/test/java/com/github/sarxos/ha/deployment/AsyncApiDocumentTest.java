@@ -51,8 +51,8 @@ class AsyncApiDocumentTest {
 
 	private static final String CONFIG = """
 		quarkus.application.name = garden
-		ha.mqtt.root = yard
-		ha.mqtt.discovery-prefix = discovery
+		quarkus.iot-device.mqtt.root = yard
+		quarkus.iot-device.home-assistant.discovery-prefix = discovery
 		""";
 
 	/**
