@@ -1,0 +1,139 @@
+name: Native
+
+# Builds native executables of the examples, for x86 and for ARM, and starts
+# each of them once.
+on:
+  workflow_call:
+    inputs:
+      example:
+        description: Name of the example, or all
+        type: string
+        default: all
+      bundle:
+        description: Whether to pack the executables and keep them as artifacts
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    name: Select
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      groups: ${{ steps.select.outputs.groups }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - id: select
+        env:
+          EXAMPLE: ${{ inputs.example }}
+        run: |
+          groups=$(.github/scripts/select-examples.sh "$EXAMPLE")
+          echo "groups=$groups" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.group.name }} (${{ matrix.platform }})
+    needs: select
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.select.outputs.groups) }}
+        platform: [linux-x64, linux-arm64]
+        include:
+
+          # Linked statically, so it does not need any library of the system.
+          # The libraries of some systems are too old for a usual executable.
+          - platform: linux-x64
+            runner: ubuntu-24.04
+            system: busybox:musl
+            options: >-
+              -Dquarkus.native.additional-build-args=--static,--libc=musl,-march=compatibility
+
+          # GraalVM cannot link statically on ARM. The older builder image
+          # keeps the executable working on Raspberry Pi OS 12.
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+            system: debian:12-slim
+            options: >-
+              -Dquarkus.native.container-build=true
+              -Dquarkus.native.builder-image=quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-25
+              -Dquarkus.native.additional-build-args=-march=compatibility
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # An older cache is better than none, most dependencies stay the same.
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-
+
+      # Without the version the action takes 25.0.2, which is too old for
+      # Quarkus. Mandrel would be new enough, but it has no musl.
+      - if: matrix.platform == 'linux-x64'
+        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
+        with:
+          distribution: graalvm-community
+          java-version: 25
+          version: 25.6.5.1
+          native-image-musl: true
+
+      # The extension has to be listed, because Maven does not see that the
+      # examples need its deployment module and the annotation processor.
+      - name: Build
+        env:
+          EXAMPLES: ${{ matrix.group.examples }}
+          OPTIONS: ${{ matrix.options }}
+        run: |
+          modules=runtime,dev,deployment,testkit,processor
+          for example in $EXAMPLES; do
+            modules+=,examples/$example
+          done
+          ./mvnw -B -ntp package -Pnative -DskipTests $OPTIONS -pl "$modules"
+
+      - name: Start
+        env:
+          EXAMPLES: ${{ matrix.group.examples }}
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          docker pull --quiet "$SYSTEM"
+          for example in $EXAMPLES; do
+            .github/scripts/smoke-test.sh "$example" "$SYSTEM"
+          done
+
+      - name: Pack
+        if: inputs.bundle
+        env:
+          EXAMPLES: ${{ matrix.group.examples }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          for example in $EXAMPLES; do
+            .github/scripts/bundle.sh "$example" "$PLATFORM"
+          done
+
+      - if: inputs.bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: bundle-${{ matrix.platform }}-${{ matrix.group.name }}
+          path: target/bundles/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

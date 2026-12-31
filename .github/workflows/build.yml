@@ -25,15 +25,25 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
-      # Only builds of main fill the cache. GitHub gives a read-only cache to
-      # runs started by a comment, so a pull request cannot plant a modified
-      # dependency there. The flag below only skips the hopeless attempt.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
-          cache: maven
-          cache-read-only: ${{ github.event_name == 'issue_comment' }}
+
+      # Only this job saves the cache, because only this one builds all modules.
+      # GitHub gives a read-only cache to runs started by a comment, so a pull
+      # request cannot plant a modified dependency in it.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+
+      # A pull request can come from a branch older than the script.
+      - name: Check list of examples to publish
+        if: hashFiles('.github/scripts/check-example-list.sh') != ''
+        run: .github/scripts/check-example-list.sh
 
       - name: Build and test
         run: ./mvnw -B -ntp verify
@@ -46,38 +56,11 @@ jobs:
           path: '**/target/surefire-reports/'
           retention-days: 7
 
-  # Not for pull requests, there it would only make the answer slower.
+  # Not for pull requests, there it would only make the answer slower. It waits
+  # for the Java job, which fills the cache, because many jobs with an empty
+  # cache would ask Maven Central for the same files at once.
   native:
-    name: Native (${{ matrix.arch }})
-    if: github.event_name != 'issue_comment'
-    # A native image runs only on the architecture it was built on.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x86
-            runner: ubuntu-24.04
-          - arch: arm
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 25
-          cache: maven
-
-      - name: Build native images
-        run: >-
-          ./mvnw -B -ntp package
-          -Pnative
-          -DskipTests
-          -Dquarkus.native.container-build=true
-          -Dquarkus.native.additional-build-args=-march=compatibility
+    name: Native
+    needs: java
+    if: ${{ !cancelled() && github.event_name != 'issue_comment' }}
+    uses: ./.github/workflows/native.yml

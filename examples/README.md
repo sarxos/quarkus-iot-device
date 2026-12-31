@@ -161,6 +161,32 @@ mp.messaging.connector.smallrye-mqtt.username = my-user
 mp.messaging.connector.smallrye-mqtt.password = my-password
 ```
 
+### Without Building
+
+Some of the examples are already built and wait in the
+[examples-latest](https://github.com/sarxos/quarkus-iot-device/releases/tag/examples-latest) release.
+There are three packages of each one.
+
+| Package | Where it runs |
+| --- | --- |
+| `linux-arm64` | Raspberry Pi with a 64-bit system, Raspberry Pi OS 12 or newer |
+| `linux-x64` | A laptop, a server or another computer with an Intel or AMD processor |
+| `java` | Any computer with Java 25 |
+
+The first two are native executables, so they do not need Java. We download a package and unpack it
+on the device.
+
+```bash
+curl -LO https://github.com/sarxos/quarkus-iot-device/releases/download/examples-latest/C0-01-hello-world-linux-arm64.tar.gz
+```
+
+```bash
+tar -xf C0-01-hello-world-linux-arm64.tar.gz
+```
+
+The `README.txt` inside says how to set the address of the MQTT broker and how to start the
+application.
+
 ## Where Is It Explained
 
 | Concept | Example |
@@ -222,3 +248,5 @@ The parts of the build that are the same everywhere are in [pom.xml](pom.xml), o
    broker, and two applications with one name disconnect each other.
 5. Explain in the README only what is new, and link to the earlier examples for the rest.
 6. Add it to [the path](#the-path) and to [the index](#where-is-it-explained) on this page.
+7. Add it to the list in [publish-example.yml](../.github/workflows/publish-example.yml), so it can be
+   published as a ready package. The build fails when it is missing there.

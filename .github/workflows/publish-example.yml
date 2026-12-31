@@ -1,0 +1,146 @@
+name: Publish example
+run-name: Publish ${{ inputs.example }}
+
+# Builds the chosen example for Java, x86 and ARM, and puts the files in the
+# examples-latest release, in place of the previous ones. Started by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      example:
+        description: Example to publish
+        type: choice
+        required: true
+        options:
+          - C0-01-hello-world
+          - C0-02-hello-switch
+          - C0-03-hello-number
+          - C1-01-system-monitor
+          - C1-02-laptop
+          - C1-03-multiple-devices
+          - C1-04-diagnostics
+          - C2-01-energy-cost
+          - C2-02-night-light
+          - C2-03-garden-lamp
+          - C2-04-greenhouse
+          - C2-05-room-climate
+          - C3-01-leak-guard
+          - C3-02-irrigation
+          - C3-03-freezer-alarm
+          - C4-01-thermostat
+          - C4-02-washing-machine
+          - C4-03-tank-pump
+          - C5-01-barrel-guardian
+          - C5-02-weather-station
+          - C5-03-solar-home
+          - all
+
+permissions:
+  contents: read
+
+# Two runs at once could replace the files of each other. All of them wait in
+# the queue, by default GitHub would keep only the newest one.
+concurrency:
+  group: publish-example
+  queue: max
+
+jobs:
+  native:
+    name: Native
+    uses: ./.github/workflows/native.yml
+    with:
+      example: ${{ inputs.example }}
+      bundle: true
+
+  java:
+    name: Java
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-
+
+      # The name of the example goes through the environment, never straight
+      # into the script, where it could run as a command.
+      - name: Build, start and pack
+        env:
+          EXAMPLE: ${{ inputs.example }}
+        run: |
+          examples=$(.github/scripts/select-examples.sh "$EXAMPLE" | jq --raw-output '.[].examples')
+          modules=runtime,dev,deployment,testkit,processor
+          for example in $examples; do
+            modules+=,examples/$example
+          done
+          ./mvnw -B -ntp package -DskipTests -Dquarkus.package.jar.type=uber-jar -pl "$modules"
+          for example in $examples; do
+            .github/scripts/smoke-test.sh "$example"
+            .github/scripts/bundle.sh "$example" java
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bundle-java
+          path: target/bundles/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  # The only job that can write to the repository, so it does not run any code
+  # from it. A run on another branch builds everything, but publishes nothing.
+  publish:
+    name: Publish
+    needs: [native, java]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bundle-*
+          path: dist
+          merge-multiple: true
+
+      - name: Replace files in the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: examples-latest
+          NOTES: |
+            The [examples](https://github.com/${{ github.repository }}/tree/main/examples#readme) ready to run, without building them.
+
+            * `linux-arm64` is for Raspberry Pi with a 64-bit system, Raspberry Pi OS 12 or newer.
+            * `linux-x64` is for a laptop, a server or another computer with an Intel or AMD processor.
+            * `java` is for any computer with Java 25.
+
+            Each package has a `README.txt`, which says how to run it and which commit it was built from.
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
+              --title "Examples" --notes "$NOTES"
+          fi
+          gh release upload "$TAG" dist/* --clobber
+
+          # The tag only shows the source next to the packages. GitHub can refuse
+          # to move it when a workflow file has changed on main in the meantime.
+          gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$TAG" --silent \
+            -f sha="$GITHUB_SHA" -F force=true \
+            || echo "::warning::The packages are published, but the tag $TAG was not moved"

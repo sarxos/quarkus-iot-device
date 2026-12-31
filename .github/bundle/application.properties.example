@@ -1,0 +1,10 @@
+# MQTT broker, the same one that Home Assistant uses.
+mp.messaging.connector.smallrye-mqtt.host = 192.168.1.10
+mp.messaging.connector.smallrye-mqtt.port = 1883
+
+# Login to the broker, when it needs one.
+#mp.messaging.connector.smallrye-mqtt.username = my-user
+#mp.messaging.connector.smallrye-mqtt.password = my-password
+
+# Port of the application. Change it when something else uses 8080, as happens on some systems.
+#quarkus.http.port = 8080

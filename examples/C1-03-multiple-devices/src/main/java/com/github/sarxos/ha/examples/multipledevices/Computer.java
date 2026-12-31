@@ -18,9 +18,11 @@ import jakarta.inject.Singleton;
 public class Computer {
 
 	/**
-	 * The working directory of the application. Its disk is the one that we measure.
+	 * The working directory of the application. Its disk is the one that we measure. The field is not
+	 * static, because a native executable gets the values of static fields when it is built, and then
+	 * it would look for a directory of the machine that built it.
 	 */
-	private static final File DISK = new File(".").getAbsoluteFile();
+	private final File disk = new File(".").getAbsoluteFile();
 
 	private final OperatingSystemMXBean system = getPlatformMXBean(OperatingSystemMXBean.class);
 
@@ -40,8 +42,8 @@ public class Computer {
 	 */
 	public long diskUsage() {
 
-		final var total = DISK.getTotalSpace();
-		final var free = DISK.getUsableSpace();
+		final var total = disk.getTotalSpace();
+		final var free = disk.getUsableSpace();
 		final var used = total - free;
 
 		return round(100.0 * used / total);
