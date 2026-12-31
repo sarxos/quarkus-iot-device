@@ -1,14 +1,11 @@
 name: Build
 
+# Checks everything after each push to main. First the tests, then the examples
+# as native executables for x86 and ARM.
 on:
   push:
     branches: [main]
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      ref:
-        description: Commit to build, the commit of the event by default
-        type: string
 
 permissions:
   contents: read
@@ -16,51 +13,36 @@ permissions:
 jobs:
   java:
     name: Java
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    uses: ./.github/workflows/java.yml
+
+  # Waits for the tests only because they fill the cache of Maven dependencies.
+  # It runs also when they fail.
+  native:
+    name: ${{ matrix.examples }} (${{ matrix.platform }})
+    needs: java
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        examples: [C0, C1, C2, C3, C4, C5]
+        platform: [linux-x64, linux-arm64]
+    runs-on: ${{ matrix.platform == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      EXAMPLES: ${{ matrix.examples }}
 
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/setup
         with:
-          distribution: temurin
-          java-version: 25
+          platform: ${{ matrix.platform }}
 
-      # Only this job saves the cache, because only this one builds all modules.
-      # GitHub gives a read-only cache to runs started by a comment, so a pull
-      # request cannot plant a modified dependency in it.
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.m2/repository
-            ~/.m2/wrapper
-          key: maven-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+      - name: Build
+        run: .github/scripts/build-examples.sh "$PLATFORM" "$EXAMPLES"
 
-      # A pull request can come from a branch older than the script.
-      - name: Check list of examples to publish
-        if: hashFiles('.github/scripts/check-example-list.sh') != ''
-        run: .github/scripts/check-example-list.sh
-
-      - name: Build and test
-        run: ./mvnw -B -ntp verify
-
-      - name: Upload test reports
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-reports
-          path: '**/target/surefire-reports/'
-          retention-days: 7
-
-  # Not for pull requests, there it would only make the answer slower. It waits
-  # for the Java job, which fills the cache, because many jobs with an empty
-  # cache would ask Maven Central for the same files at once.
-  native:
-    name: Native
-    needs: java
-    if: ${{ !cancelled() && github.event_name != 'issue_comment' }}
-    uses: ./.github/workflows/native.yml
+      - name: Start
+        run: .github/scripts/start-examples.sh "$PLATFORM" "$EXAMPLES"

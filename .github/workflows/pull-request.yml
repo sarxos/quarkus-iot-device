@@ -19,6 +19,7 @@ env:
 
 jobs:
   accept:
+    name: Accept
     if: >-
       github.event.issue.pull_request
       && github.event.comment.author_association == 'OWNER'
@@ -46,15 +47,18 @@ jobs:
           gh api "repos/$GH_REPO/statuses/$SHA" --silent \
             -f context=build -f state=pending -f target_url="$RUN_URL"
 
+  # Only the tests. The native examples would make the answer much slower.
   build:
+    name: Java
     needs: accept
     permissions:
       contents: read
-    uses: ./.github/workflows/build.yml
+    uses: ./.github/workflows/java.yml
     with:
       ref: ${{ needs.accept.outputs.sha }}
 
   report:
+    name: Report
     needs: [accept, build]
     if: always() && needs.accept.result == 'success'
     runs-on: ubuntu-latest

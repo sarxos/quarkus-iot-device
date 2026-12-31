@@ -1,7 +1,7 @@
 name: Publish example
 run-name: Publish ${{ inputs.example }}
 
-# Builds the chosen example for Java, x86 and ARM, and puts the files in the
+# Packs the chosen example for Java, x86 and ARM, and puts the packages in the
 # examples-latest release, in place of the previous ones. Started by hand.
 on:
   workflow_dispatch:
@@ -44,103 +44,89 @@ concurrency:
   queue: max
 
 jobs:
-  native:
-    name: Native
-    uses: ./.github/workflows/native.yml
-    with:
-      example: ${{ inputs.example }}
-      bundle: true
-
-  java:
-    name: Java
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+  package:
+    name: Package (${{ matrix.platform }}, ${{ matrix.examples }})
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [java, linux-x64, linux-arm64]
+        # One example, or all of them, level by level.
+        examples: ${{ fromJSON(inputs.example == 'all' && '["C0", "C1", "C2", "C3", "C4", "C5"]' || format('["{0}"]', inputs.example)) }}
+    runs-on: ${{ matrix.platform == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      EXAMPLES: ${{ matrix.examples }}
 
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/setup
         with:
-          distribution: temurin
-          java-version: 25
+          platform: ${{ matrix.platform }}
 
-      - uses: actions/cache/restore@v6
+      - name: Build
+        run: .github/scripts/build-examples.sh "$PLATFORM" "$EXAMPLES"
+
+      - name: Start
+        run: .github/scripts/start-examples.sh "$PLATFORM" "$EXAMPLES"
+
+      - name: Pack
+        run: .github/scripts/pack-examples.sh "$PLATFORM" "$EXAMPLES"
+
+      - name: Pass packages to the publish job
+        uses: actions/upload-artifact@v7
         with:
+          name: package-${{ matrix.platform }}-${{ matrix.examples }}
           path: |
-            ~/.m2/repository
-            ~/.m2/wrapper
-          key: maven-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
-          restore-keys: maven-
-
-      # The name of the example goes through the environment, never straight
-      # into the script, where it could run as a command.
-      - name: Build, start and pack
-        env:
-          EXAMPLE: ${{ inputs.example }}
-        run: |
-          examples=$(.github/scripts/select-examples.sh "$EXAMPLE" | jq --raw-output '.[].examples')
-          modules=runtime,dev,deployment,testkit,processor
-          for example in $examples; do
-            modules+=,examples/$example
-          done
-          ./mvnw -B -ntp package -DskipTests -Dquarkus.package.jar.type=uber-jar -pl "$modules"
-          for example in $examples; do
-            .github/scripts/smoke-test.sh "$example"
-            .github/scripts/bundle.sh "$example" java
-          done
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: bundle-java
-          path: target/bundles/
+            target/packages/*.zip
+            target/packages/*.tar.gz
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
 
   # The only job that can write to the repository, so it does not run any code
-  # from it. A run on another branch builds everything, but publishes nothing.
+  # from it. A run on another branch makes the packages, but publishes nothing.
   publish:
     name: Publish
-    needs: [native, java]
+    needs: package
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: examples-latest
+      NOTES: .github/package/release-notes.md
 
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@v8
         with:
-          pattern: bundle-*
-          path: dist
+          pattern: package-*
+          path: packages
           merge-multiple: true
 
-      - name: Replace files in the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: examples-latest
-          NOTES: |
-            The [examples](https://github.com/${{ github.repository }}/tree/main/examples#readme) ready to run, without building them.
-
-            * `linux-arm64` is for Raspberry Pi with a 64-bit system, Raspberry Pi OS 12 or newer.
-            * `linux-x64` is for a laptop, a server or another computer with an Intel or AMD processor.
-            * `java` is for any computer with Java 25.
-
-            Each package has a `README.txt`, which says how to run it and which commit it was built from.
+      - name: Create or update the release
         run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release edit "$TAG" --notes "$NOTES"
+            gh release edit "$TAG" --notes-file "$NOTES"
           else
-            gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
-              --title "Examples" --notes "$NOTES"
+            gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title Examples --notes-file "$NOTES"
           fi
-          gh release upload "$TAG" dist/* --clobber
 
-          # The tag only shows the source next to the packages. GitHub can refuse
-          # to move it when a workflow file has changed on main in the meantime.
-          gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$TAG" --silent \
-            -f sha="$GITHUB_SHA" -F force=true \
-            || echo "::warning::The packages are published, but the tag $TAG was not moved"
+      - name: Upload packages
+        run: gh release upload "$TAG" packages/* --clobber
+
+      # The tag only shows the source next to the packages. GitHub can refuse to
+      # move it when a workflow file has changed on main in the meantime.
+      - name: Move the tag to this commit
+        continue-on-error: true
+        run: gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$TAG" --silent -f sha="$GITHUB_SHA" -F force=true

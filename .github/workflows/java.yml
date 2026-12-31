@@ -1,0 +1,57 @@
+name: Java
+
+# Builds all modules and runs the tests. Used by build.yml and pull-request.yml.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build, the commit of the event by default
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Install Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # Only this job saves the cache, because only this one builds all modules.
+      # GitHub gives a read-only cache to runs started by a comment, so a pull
+      # request cannot plant a modified dependency in it.
+      - name: Cache Maven dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+
+      # A pull request can come from a branch older than the script.
+      - name: Check list of examples
+        if: hashFiles('.github/scripts/check-example-list.sh') != ''
+        run: .github/scripts/check-example-list.sh
+
+      - name: Build and test
+        run: ./mvnw -B -ntp verify
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: '**/target/surefire-reports/'
+          retention-days: 7
