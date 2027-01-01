@@ -88,19 +88,19 @@ class SamplingEntityTest {
 	}
 
 	@Test
-	void test_samplesSourceBeanOnFirstTickAndThenEveryPeriod() {
+	void test_samplesSourceBeanAtStartAndThenEveryPeriod() {
 
 		// The only test that fires ticks. The probe and the tick numbers are shared by all tests,
 		// so a second such test would depend on the order of the tests.
 
 		// The device reads its own field, like a rule or an observer does. The value is the last
-		// sample, not a new reading of the probe. There is no sample before the first tick.
+		// sample, not a new reading of the probe. The first sample is from the start.
 
 		probe.wet = true;
 		gauge.distance = 30;
 
-		assertThat(tank.leak.get()).isNull();
-		assertThat(tank.level.get()).isNull();
+		assertThat(tank.leak.get()).isFalse();
+		assertThat(tank.level.get()).isEqualTo(100.0);
 
 		ticker.fire();
 

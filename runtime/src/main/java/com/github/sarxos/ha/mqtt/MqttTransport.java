@@ -1,7 +1,7 @@
 package com.github.sarxos.ha.mqtt;
 
 import static com.github.sarxos.ha.mqtt.AvailabilityUpdater.isOnlineMessage;
-import static com.github.sarxos.ha.runtime.DeviceRegistry.VALIDATION_PRIORITY;
+import static com.github.sarxos.ha.runtime.DeviceRegistry.REGISTERED_PRIORITY;
 import static com.github.sarxos.ha.utils.EntityUtils.isReducerEntity;
 import static jakarta.enterprise.event.Reception.IF_EXISTS;
 import static java.util.function.Predicate.not;
@@ -11,6 +11,7 @@ import static org.apache.commons.lang3.StringUtils.EMPTY;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -23,18 +24,18 @@ import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.Tick;
 import com.github.sarxos.ha.mqtt.OrphanDetector.DiscoveredEntity;
 import com.github.sarxos.ha.runtime.CommandResult;
+import com.github.sarxos.ha.runtime.DeviceDescriptor;
 import com.github.sarxos.ha.runtime.DeviceReadyEvent;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityDescriptor;
 import com.github.sarxos.ha.runtime.EntityState;
-import com.github.sarxos.ha.runtime.IotDeviceConfig;
 import com.github.sarxos.ha.runtime.ReducerStateCodec;
 import com.github.sarxos.ha.runtime.RestoreEndedEvent;
+import com.github.sarxos.ha.runtime.TickPriority;
 import com.github.sarxos.ha.runtime.Values;
 import com.github.sarxos.ha.utils.EntityUtils;
 
 import io.quarkus.logging.Log;
-import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.common.annotation.Blocking;
 import io.smallrye.reactive.messaging.mqtt.ReceivingMqttMessageMetadata;
@@ -70,9 +71,21 @@ public class MqttTransport {
 	private static final String COMMAND_SUFFIX = "set";
 
 	/**
-	 * Field of a discovery config with the availability topic, which tells the owner.
+	 * Field of a discovery config with the availability topic, which tells the owner. The configs of
+	 * events have it, and the configs of entities from older versions.
 	 */
 	private static final String AVAILABILITY_TOPIC = "availability_topic";
+
+	/**
+	 * Path to the availability topic of the application in the config of an entity. It is the first
+	 * one on the list, and tells the owner too.
+	 */
+	private static final String APPLICATION_AVAILABILITY = "/availability/0/topic";
+
+	/**
+	 * Path to the availability topic of the device in the config of an entity.
+	 */
+	private static final String DEVICE_AVAILABILITY = "/availability/1/topic";
 
 	/**
 	 * Field of a discovery config with the state topic.
@@ -116,12 +129,6 @@ public class MqttTransport {
 	Topics topics;
 
 	/**
-	 * Settings of the framework. The transport only checks whether ticks are enabled.
-	 */
-	@Inject
-	IotDeviceConfig config;
-
-	/**
 	 * Settings of the transport - the restore window and the heartbeat.
 	 */
 	@Inject
@@ -148,7 +155,7 @@ public class MqttTransport {
 	 *
 	 * @param event the startup event
 	 */
-	void onStart(@Observes @Priority(VALIDATION_PRIORITY + 100) final StartupEvent event) {
+	void onStart(@Observes @Priority(REGISTERED_PRIORITY + 100) final StartupEvent event) {
 
 		final var entities = registry.entities();
 		final var persistent = entities
@@ -160,9 +167,9 @@ public class MqttTransport {
 
 		// The restore waits for the values retained by the broker until the restore window is over.
 		// The registry checks the end of the window only on a tick, so without ticks the restore
-		// never ends. In tests ticks are disabled in the config, but the test kit fires them itself.
+		// never ends.
 
-		if (isTicking()) {
+		if (registry.isTicking()) {
 			registry.startRestore(persistent, restoreWindow);
 
 			// The broker may have sent the retained messages before the channels were connected,
@@ -197,18 +204,10 @@ public class MqttTransport {
 		announce();
 	}
 
-	private boolean isTicking() {
-
-		final var isTickEnabled = config
-			.tick()
-			.enabled();
-
-		return isTickEnabled || LaunchMode.current() == LaunchMode.TEST;
-	}
-
 	/**
 	 * Publishes discovery of the entities and of the rejected commands, availability and all
-	 * states, except values still waiting for restore.
+	 * states, except values still waiting for restore. The availability of the devices goes before
+	 * that of the application, so a device that is not ready is never available for a moment.
 	 */
 	void announce() {
 
@@ -217,6 +216,7 @@ public class MqttTransport {
 		entities.forEach(this::publishDiscovery);
 		rejectedCommands.announce();
 
+		announceDevices();
 		availabilityUpdater.announceOnline();
 
 		entities
@@ -225,6 +225,23 @@ public class MqttTransport {
 			.forEach(this::publishState);
 
 		Log.infof("Announced %s entities to Home Assistant", entities.size());
+	}
+
+	/**
+	 * Publishes the availability of all devices. A device can get ready on another thread at the
+	 * same time. The check and the publication are one transaction, so an old answer never goes out
+	 * after the message from {@link #onDeviceReady}.
+	 */
+	private void announceDevices() {
+		registry
+			.devices()
+			.stream()
+			.map(DeviceDescriptor::id)
+			.forEach(id -> registry.transaction(() -> announceDevice(id)));
+	}
+
+	private void announceDevice(final String deviceId) {
+		availabilityUpdater.announceDevice(deviceId, registry.isReady(deviceId));
 	}
 
 	/**
@@ -307,7 +324,7 @@ public class MqttTransport {
 	 * comes before the start, also before the devices exist, waits until the start. Later messages
 	 * on these topics are the application's own publications, and the device ignores them.
 	 * <p>
-	 * Blocking, because restoring the values validates the whole device.
+	 * Blocking, because the last value starts the device, which reads its sensors and checks its rules.
 	 * <p>
 	 * Public, because SmallRye Reactive Messaging calls it from a generated class. In dev mode that
 	 * class has a different class loader, and it cannot call a package-private method.
@@ -354,7 +371,7 @@ public class MqttTransport {
 	 *
 	 * @param tick the tick
 	 */
-	void onTick(@Observes final Tick tick) {
+	void onTick(@Observes @Priority(TickPriority.TRANSPORTS) final Tick tick) {
 
 		final var heartbeat = mqttConfig.heartbeat();
 
@@ -368,6 +385,7 @@ public class MqttTransport {
 			// recovers them even when the broker lost its retained messages or a publication was
 			// dropped.
 
+			announceDevices();
 			availabilityUpdater.announceOnline();
 
 			registry
@@ -382,14 +400,18 @@ public class MqttTransport {
 	 * Publishes the states of all entities of a device that got ready after the restore. The states
 	 * were held back while the device restored, so they are published now, also when they did not
 	 * change - for example the initial value of a number that got no retained value, so the broker
-	 * retains it for the next restart.
+	 * retains it for the next restart. The device becomes available after its states, so Home
+	 * Assistant never shows the ones from before the restart.
 	 *
 	 * @param ready the event
 	 */
 	void onDeviceReady(@Observes final DeviceReadyEvent ready) {
+
 		ready
 			.entities()
 			.forEach(this::publishState);
+
+		announceDevice(ready.deviceId());
 	}
 
 	/**
@@ -409,7 +431,7 @@ public class MqttTransport {
 
 		registry
 			.findEntity(address)
-			.ifPresent(this::publishChanged);
+			.ifPresent(this::publishUnlessHeld);
 	}
 
 	/**
@@ -471,15 +493,23 @@ public class MqttTransport {
 			return;
 		}
 
-		final var availability = json
+		final var ownTopic = json
 			.path(AVAILABILITY_TOPIC)
+			.stringValue(null);
+
+		final var availability = json
+			.at(APPLICATION_AVAILABILITY)
+			.stringValue(ownTopic);
+
+		final var device = json
+			.at(DEVICE_AVAILABILITY)
 			.stringValue(null);
 
 		final var state = json
 			.path(STATE_TOPIC)
 			.stringValue(null);
 
-		final var entity = new DiscoveredEntity(topic, availability, state);
+		final var entity = new DiscoveredEntity(topic, availability, device, state);
 
 		if (entity.isOwnedBy(topics.availability())) {
 			orphanDetector.collect(entity);
@@ -506,7 +536,11 @@ public class MqttTransport {
 	 *     "manufacturer": "DIY",
 	 *     "model": "Barrel Guardian v1"
 	 *   },
-	 *   "availability_topic": "home/barrel-guardian/availability",
+	 *   "availability": [
+	 *     { "topic": "home/barrel-guardian/availability" },
+	 *     { "topic": "home/barrel-guardian/barrel_guardian/availability" }
+	 *   ],
+	 *   "availability_mode": "all",
 	 *   "state_topic": "home/barrel_guardian/pump/state",
 	 *   "command_topic": "home/barrel_guardian/pump/set",
 	 *   "payload_on": "ON",
@@ -529,7 +563,7 @@ public class MqttTransport {
 	 * entity, and an empty retained state, so the broker forgets its last value. The state is not
 	 * cleared when an entity in the code uses the same state topic. This happens when an entity
 	 * changed its type - the old config is under the old component, but the state topic is the
-	 * same.
+	 * same. The availability of a device that is no longer in the code is cleared too.
 	 */
 	private void removeOrphans() {
 
@@ -539,6 +573,12 @@ public class MqttTransport {
 			.stream()
 			.map(EntityState::address)
 			.map(topics::state)
+			.collect(toSet());
+		final var knownDeviceTopics = registry
+			.devices()
+			.stream()
+			.map(DeviceDescriptor::id)
+			.map(topics::availability)
 			.collect(toSet());
 		final var orphans = orphanDetector.drain(knownConfigTopics);
 
@@ -565,6 +605,14 @@ public class MqttTransport {
 				publisher.publish(stateTopic, EMPTY);
 			}
 		}
+
+		orphans
+			.stream()
+			.map(DiscoveredEntity::deviceTopic)
+			.filter(Objects::nonNull)
+			.filter(not(knownDeviceTopics::contains))
+			.distinct()
+			.forEach(topic -> publisher.publish(topic, EMPTY));
 	}
 
 	/**
@@ -591,20 +639,21 @@ public class MqttTransport {
 		final var result = registry.command(address, payload, SOURCE);
 
 		// If command was rejected, tell Home Assistant the value did not change, so UI rewinds it
-		// back to previous value.
+		// back to previous value. An entity that waits for its retained value is skipped, because
+		// its initial value would overwrite the retained one on the broker.
 
 		if (result instanceof CommandResult.Rejected) {
 			registry
 				.findEntity(address)
-				.ifPresent(this::publishState);
+				.ifPresent(this::publishUnlessHeld);
 		}
 	}
 
 	/**
-	 * Publishes a change, except for an entity that waits for its retained value. Its state on the
+	 * Publishes a state, except for an entity that waits for its retained value. Its state on the
 	 * broker is the value to restore, and it must not be overwritten before the restore.
 	 */
-	private void publishChanged(final EntityState<?> state) {
+	private void publishUnlessHeld(final EntityState<?> state) {
 
 		// Do not publish while the entity waits for its retained value from the broker.
 

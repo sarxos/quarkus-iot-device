@@ -11,18 +11,16 @@ import com.github.sarxos.ha.runtime.BrokerConnection;
 import com.github.sarxos.ha.runtime.BrokerConnectionChangedEvent;
 import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.runtime.CommandResult.Accepted;
-import com.github.sarxos.ha.runtime.CommandResult.Queued;
 import com.github.sarxos.ha.runtime.CommandResult.Rejected;
+import com.github.sarxos.ha.runtime.DeviceReadyEvent;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityState;
 import com.github.sarxos.ha.runtime.OverrideChangedEvent;
-import com.github.sarxos.ha.runtime.QueuedCommandCompletedEvent;
 import com.github.sarxos.ha.runtime.Values;
 import com.github.sarxos.ha.ws.Messages.AcceptedDto;
 import com.github.sarxos.ha.ws.Messages.DeviceDto;
 import com.github.sarxos.ha.ws.Messages.MqttDto;
 import com.github.sarxos.ha.ws.Messages.PongDto;
-import com.github.sarxos.ha.ws.Messages.QueuedDto;
 import com.github.sarxos.ha.ws.Messages.RejectedDto;
 import com.github.sarxos.ha.ws.Messages.RequestDto;
 import com.github.sarxos.ha.ws.Messages.SnapshotDto;
@@ -125,29 +123,13 @@ public class DeviceWebSocket {
 		final var address = request.address();
 		final var value = request.value();
 
-		// The command and its answer are one transaction. Otherwise the device could get ready
-		// between them, and the final answer to a waiting command would go out before the notice
-		// that the command waits.
+		// The command and its answer are one transaction, so the answer has the value from right
+		// after the command, and no newer change goes out before it.
 
 		registry.transaction(() -> {
 			final var result = registry.command(address, value, SOURCE);
 			send(connection, answer(address, result));
 		});
-	}
-
-	/**
-	 * Sends the final result of a command that waited until its device was ready. The endpoint does
-	 * not know which client sent the command, so all clients get the answer.
-	 *
-	 * @param completed the command with its result
-	 */
-	void onQueuedCommandCompleted(@Observes final QueuedCommandCompletedEvent completed) {
-
-		final var isFromClient = SOURCE.equals(completed.source());
-
-		if (isFromClient) {
-			broadcast(answer(completed.address(), completed.result()));
-		}
 	}
 
 	/**
@@ -178,6 +160,21 @@ public class DeviceWebSocket {
 	 */
 	void onOverrideChanged(@ObservesAsync final OverrideChangedEvent change) {
 		registry.transaction(() -> broadcast(update(change.address(), change.source())));
+	}
+
+	/**
+	 * Sends the values of a device that got ready to all connected clients. A client that connected
+	 * before has the restored values. When the rules rejected one of them, the entity is back at its
+	 * initial value and has no change, so no other message corrects the client.
+	 *
+	 * @param ready the event
+	 */
+	void onDeviceReady(@Observes final DeviceReadyEvent ready) {
+		ready
+			.entities()
+			.stream()
+			.map(entity -> update(entity.address(), DeviceRegistry.RESTORE))
+			.forEach(this::broadcast);
 	}
 
 	/**
@@ -243,7 +240,6 @@ public class DeviceWebSocket {
 		return switch (result) {
 			case Accepted() -> new AcceptedDto(deviceId, entityId, current);
 			case Rejected(final var reason) -> new RejectedDto(deviceId, entityId, reason, current);
-			case Queued() -> new QueuedDto(deviceId, entityId);
 		};
 	}
 

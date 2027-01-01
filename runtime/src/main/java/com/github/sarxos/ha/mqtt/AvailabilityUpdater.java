@@ -30,9 +30,15 @@ import jakarta.inject.Singleton;
 
 
 /**
- * Updates the availability of the application in Home Assistant, retained {@value #ONLINE_MSG} or
- * {@value #OFFLINE_MSG}. Home Assistant shows all entities of the application as unavailable when
- * it is {@value #OFFLINE_MSG}. Everything that sets the availability is in this class.
+ * Updates the availability of the application and of its devices in Home Assistant. Home Assistant
+ * shows an entity as available only when both are {@value #ONLINE_MSG}.
+ * <p>
+ * A device is {@value #OFFLINE_MSG} from the start of the application until it is ready, see
+ * {@link #announceDevice}.
+ * <p>
+ * The availability of the application is a retained {@value #ONLINE_MSG} or {@value #OFFLINE_MSG}.
+ * Home Assistant shows all entities of the application as unavailable when it is
+ * {@value #OFFLINE_MSG}. Everything that sets the availability is in this class.
  * <p>
  * Who publishes {@value #OFFLINE_MSG} depends on how the application ends:
  * <ul>
@@ -163,6 +169,27 @@ class AvailabilityUpdater
 				.get()
 				.publish(topics.availability(), ONLINE_MSG);
 		}
+	}
+
+	/**
+	 * Publishes whether a device is ready. The broker keeps the states of a device from before the
+	 * restart. When the device cannot start, for example because its probe is broken, nothing
+	 * replaces these states, and Home Assistant would show them as if they were current.
+	 * <p>
+	 * Nothing is published for the devices when the application stops, because the
+	 * {@value #OFFLINE_MSG} of the application is enough then.
+	 *
+	 * @param deviceId device identifier
+	 * @param isReady true when the device is ready
+	 */
+	void announceDevice(final String deviceId, final boolean isReady) {
+
+		final var topic = topics.availability(deviceId);
+		final var message = isReady ? ONLINE_MSG : OFFLINE_MSG;
+
+		publisher
+			.get()
+			.publish(topic, message);
 	}
 
 	/**

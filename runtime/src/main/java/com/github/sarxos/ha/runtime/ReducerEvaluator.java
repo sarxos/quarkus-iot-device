@@ -55,9 +55,9 @@ import jakarta.inject.Singleton;
  * is touched on each tick instead, and runs once at the end of the tick transaction. Thus the
  * time does not flood the bus with a change every second.
  * <p>
- * After a restart the state comes back from the broker, like the value of a switch. Until then the
- * steps change nothing, see {@link DeviceRegistry#isRestoring}. The registry runs the first real
- * step when the device has its values from before the restart.
+ * After a restart the state comes back from the broker, like the value of a switch. The registry runs
+ * the first step when the device is ready, so it has its values from before the restart and the
+ * first values of its sensors, see {@link Initializing}.
  * <p>
  * The dependencies of a reducer are static. They come from the signature, which the extension
  * checked at build time, and not from what the method reads. A read of another entity in the body
@@ -68,7 +68,7 @@ public class ReducerEvaluator {
 
 	/**
 	 * Startup priority of the registration. The reducers start after the computed sensors, because
-	 * a reducer can take a computed sensor as an input, and before the registry validates the
+	 * a reducer can take a computed sensor as an input, and before the registry starts the
 	 * devices.
 	 */
 	static final int REGISTRATION_PRIORITY = SensorSampler.REGISTRATION_PRIORITY + 10;
@@ -188,9 +188,8 @@ public class ReducerEvaluator {
 	TimeService time;
 
 	/**
-	 * Registers all reducers in one transaction. When it ends, the registry computes the
-	 * {@code @When} entities from the initial states, so they have their values before the
-	 * transports announce them. Then the reducers start to guard the commands.
+	 * Registers all reducers in one transaction. Then the reducers start to guard the commands. The
+	 * registry computes the {@code @When} entities when their device starts.
 	 *
 	 * @param event the startup event
 	 */
@@ -210,7 +209,7 @@ public class ReducerEvaluator {
 	 *
 	 * @param tick the tick
 	 */
-	void onTick(@Observes final Tick tick) {
+	void onTick(@Observes @Priority(TickPriority.REDUCERS) final Tick tick) {
 		reducers
 			.values()
 			.stream()
@@ -553,9 +552,10 @@ public class ReducerEvaluator {
 
 	/**
 	 * Runs one step of a reducer: the next state from the current state and the inputs. The step
-	 * does not set the state, the graph does it. The step keeps the current state when the device
-	 * still restores its values, when a required input has no value yet, or when the method fails
-	 * or returns {@code null}.
+	 * does not set the state, the graph does it. The step keeps the current state when a required
+	 * input has no value yet, or when the method fails or returns {@code null}. The graph does not
+	 * run the step before the device is ready. The state from before the restart may still come
+	 * then, and a step from the initial state could start a pump that tripped before the restart.
 	 *
 	 * @param reducer the registered reducer
 	 * @return The next state or the failure, with the static dependencies of the reducer
@@ -567,17 +567,6 @@ public class ReducerEvaluator {
 			.peek();
 
 		final var reads = reducer.reads();
-		final var deviceId = reducer
-			.descriptor()
-			.device()
-			.id();
-
-		// The state from before the restart may still come. A step from the initial state could
-		// start a pump that tripped before the restart.
-
-		if (registry.isRestoring(deviceId)) {
-			return new Success<>(current, reads);
-		}
 
 		return call(reducer, current)
 			.map(tracked -> accept(reducer, tracked, reads))

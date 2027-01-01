@@ -122,7 +122,11 @@ class SlowBrokerStopProdTest {
 			await()
 				.atMost(ofSeconds(20))
 				.untilAsserted(() -> {
-					assertThat(broker.publishedTo(AVAILABILITY)).contains("online");
+
+					// The second announce is after the subscription to the Home Assistant status. The
+					// queue is long by then, so a message that does not go first would be too late.
+
+					assertThat(broker.publishedTo(AVAILABILITY)).hasSize(2);
 					assertThat(broker.publishedTo(COUNT_STATE)).hasSizeGreaterThan(20);
 				});
 

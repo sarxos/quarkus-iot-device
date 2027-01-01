@@ -2,7 +2,6 @@ package com.github.sarxos.ha.utils;
 
 import com.github.sarxos.ha.api.Numeric;
 import com.github.sarxos.ha.api.Reducer;
-import com.github.sarxos.ha.api.Reducer.When;
 import com.github.sarxos.ha.runtime.EntityDescriptor;
 import com.github.sarxos.ha.runtime.EntityKind;
 import com.github.sarxos.ha.runtime.EntityState;
@@ -63,18 +62,17 @@ public final class EntityUtils {
 	}
 
 	/**
-	 * Checks whether the reducer of the device decides about the value of the entity.
+	 * Checks whether the framework reads the value of the entity from a source, for example from a
+	 * probe.
 	 *
 	 * @param state the entity
-	 * @return True for the state of the reducer and for the entities with {@link When}
+	 * @return True for sampling entities and sampling sensor methods
+	 * @see EntityDescriptor#isSampling()
 	 */
-	public static boolean isSetByReducer(final EntityState<?> state) {
-
-		final var hasWhen = state
+	public static boolean isSamplingEntity(final EntityState<?> state) {
+		return state
 			.descriptor()
-			.hasWhen();
-
-		return hasWhen || isReducerEntity(state);
+			.isSampling();
 	}
 
 	/**

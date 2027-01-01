@@ -64,10 +64,9 @@ public class Greenhouse {
 
 	/**
 	 * Air temperature, read from the thermometer every 30 seconds. The method name gives the
-	 * entity identifier {@code air_temperature}, and its return type the value type, here
-	 * {@link Double}.
+	 * entity identifier {@code air_temperature}, and its return type the value type.
 	 *
-	 * @return Temperature in degrees Celsius, or null before the first reading
+	 * @return Temperature in degrees Celsius
 	 */
 	@Sampling(every = "30s")
 	@Sensor(
@@ -75,7 +74,7 @@ public class Greenhouse {
 		unit = "°C",
 		deviceClass = TEMPERATURE,
 		stateClass = MEASUREMENT)
-	Double airTemperature() {
+	double airTemperature() {
 		return thermometer.read();
 	}
 
@@ -106,13 +105,6 @@ public class Greenhouse {
 	private void controlFan() {
 
 		final var temperature = airTemperature();
-
-		// The value is null until the first reading.
-
-		if (temperature == null) {
-			return;
-		}
-
 		final var max = maxTemperature.get();
 		final var isHot = temperature > max;
 

@@ -94,12 +94,16 @@ final class OrphanDetector {
 	 * A retained discovery config, with the fields that tell its owner and its state.
 	 *
 	 * @param configTopic the discovery topic of the config
-	 * @param availabilityTopic the availability topic from the payload, may be {@code null}
+	 * @param availabilityTopic the availability topic of the application from the payload, may be
+	 *            {@code null}
+	 * @param deviceTopic the availability topic of the device from the payload, {@code null} when
+	 *            the config has none, for example a config from an older version
 	 * @param stateTopic the state topic from the payload, may be {@code null}
 	 */
 	record DiscoveredEntity(
 		String configTopic,
 		String availabilityTopic,
+		String deviceTopic,
 		String stateTopic) {
 
 		/**

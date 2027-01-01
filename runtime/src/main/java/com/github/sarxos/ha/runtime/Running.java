@@ -34,7 +34,7 @@ final class Running implements DeviceBehavior {
 	private Transition ignore(final Directive directive) {
 
 		// TRACE, because during the restore window each retained state of a running device comes
-		// here, and DEBUG would hide the queued commands.
+		// here, and DEBUG would hide more important messages.
 
 		Log.tracef("Directive %s is ignored, because the device is already running", directive);
 
@@ -42,7 +42,7 @@ final class Running implements DeviceBehavior {
 	}
 
 	@Override
-	public boolean isHolding(final EntityState<?> state) {
-		return false;
+	public boolean isComputing(final EntityState<?> node) {
+		return true;
 	}
 }

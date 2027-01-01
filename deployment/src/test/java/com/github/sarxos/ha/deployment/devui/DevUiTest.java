@@ -84,10 +84,10 @@ class DevUiTest extends DevUIJsonRPCTest {
 		assertThat(target.get("min").asDouble()).isEqualTo(5.0);
 		assertThat(target.get("max").asDouble()).isEqualTo(30.0);
 
-		// The ticks are disabled, so nothing called the sensor method yet.
+		// The ticks are disabled, but the device reads its sensors at the start.
 
 		assertThat(power.get("every").asString()).isEqualTo("1m");
-		assertThat(power.has("value")).isFalse();
+		assertThat(power.has("value")).isTrue();
 	}
 
 	@Test

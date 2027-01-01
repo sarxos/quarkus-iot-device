@@ -84,14 +84,13 @@ public class WeatherStation {
 	/**
 	 * Warns that water can freeze, so it is time to cover the plants.
 	 *
-	 * @return True when the temperature is known and not above zero
+	 * @return True when the temperature is not above zero
 	 */
 	@Computing
 	@BinarySensor(
 		name = "Frost",
 		icon = "mdi:snowflake-alert")
 	boolean frost() {
-		final var current = temperature.get();
-		return current != null && current <= FREEZING_POINT;
+		return temperature.get() <= FREEZING_POINT;
 	}
 }

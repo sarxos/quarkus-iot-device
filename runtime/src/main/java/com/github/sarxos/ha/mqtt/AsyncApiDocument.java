@@ -98,6 +98,15 @@ public class AsyncApiDocument {
 		publishes offline itself when it loses the connection with the application.""";
 
 	/**
+	 * Description of the availability topic of a device.
+	 */
+	private static final String DEVICE_AVAILABILITY_DESCRIPTION = """
+		Whether the device is ready. The application publishes offline when it starts, and online \
+		when all sensors of the device have values. Until then the device rejects commands, and its \
+		states can be from before the restart. This topic can stay online when the application does \
+		not work, so check the availability of the application too.""";
+
+	/**
 	 * Description of the discovery topics.
 	 */
 	private static final String DISCOVERY_DESCRIPTION = """
@@ -209,7 +218,8 @@ public class AsyncApiDocument {
 	}
 
 	/**
-	 * Lists the topics of one device - first the topics of each entity, then the event.
+	 * Lists the topics of one device - first the topics of each entity, then the event and the
+	 * availability.
 	 *
 	 * @param device the view of the device
 	 * @return Topics of the device
@@ -220,9 +230,9 @@ public class AsyncApiDocument {
 			.entities()
 			.stream()
 			.flatMap(entity -> topicsOf(device, entity));
-		final var rejected = Stream.of(rejectedCommand(device));
+		final var ofDevice = Stream.of(rejectedCommand(device), availability(device));
 
-		return Stream.concat(ofEntities, rejected);
+		return Stream.concat(ofEntities, ofDevice);
 	}
 
 	/**
@@ -332,6 +342,25 @@ public class AsyncApiDocument {
 			.address(topics.availability())
 			.sendRetained()
 			.tag(APPLICATION_TAG)
+			.payload(oneOf(ONLINE_MSG, OFFLINE_MSG))
+			.build();
+	}
+
+	/**
+	 * Describes the availability topic of a device.
+	 *
+	 * @param device the view of the device
+	 * @return Availability topic
+	 */
+	private AsyncApiTopic availability(final DeviceView device) {
+		return AsyncApiTopic
+			.builder()
+			.id(id(device.id(), "availability"))
+			.title(device.name() + " - availability")
+			.description(DEVICE_AVAILABILITY_DESCRIPTION)
+			.address(topics.availability(device.id()))
+			.sendRetained()
+			.tag(device.id())
 			.payload(oneOf(ONLINE_MSG, OFFLINE_MSG))
 			.build();
 	}

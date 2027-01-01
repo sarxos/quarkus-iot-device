@@ -70,7 +70,8 @@ final class Discovery {
 		payload.put("unique_id", uniqueId);
 		payload.put("default_entity_id", entity.homeAssistantId());
 		payload.put("device", device(device));
-		payload.put("availability_topic", topics.availability());
+		payload.put("availability", availability(device, topics));
+		payload.put("availability_mode", "all");
 		payload.put("state_topic", topics.state(address));
 		putIfPresent(payload, "icon", entity.icon());
 
@@ -89,6 +90,9 @@ final class Discovery {
 	 * Returns the discovery config of an event entity of a device. The entity is not in the device
 	 * model - the transport adds it. Its unique identifier has a colon, which an entity identifier
 	 * from the model never has, so it never clashes with an entity of the device.
+	 * <p>
+	 * The entity is available also when the device is not ready. Such a device rejects commands, and
+	 * the event says why.
 	 *
 	 * @param device the device
 	 * @param eventId event identifier, unique in the device
@@ -181,6 +185,21 @@ final class Discovery {
 		payload.put("device_class", ENUM);
 		payload.put("options", stateNames);
 		payload.put("entity_category", DIAGNOSTIC);
+	}
+
+	/**
+	 * Lists the topics that tell whether an entity is available. Home Assistant shows it as
+	 * unavailable until both say online. The topic of the application is always the first, because
+	 * it tells who owns the config, see {@link OrphanDetector}.
+	 *
+	 * @param device the device of the entity
+	 * @param topics the topic layout
+	 * @return Topics of the application and of the device
+	 */
+	private static List<Map<String, Object>> availability(final DeviceDescriptor device, final Topics topics) {
+		return List.of(
+			Map.of("topic", topics.availability()),
+			Map.of("topic", topics.availability(device.id())));
 	}
 
 	private static Map<String, Object> device(final DeviceDescriptor device) {

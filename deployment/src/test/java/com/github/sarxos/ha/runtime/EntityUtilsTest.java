@@ -7,11 +7,12 @@ import static com.github.sarxos.ha.runtime.EntityKind.SWITCH;
 import static com.github.sarxos.ha.utils.EntityUtils.isNumericEntity;
 import static com.github.sarxos.ha.utils.EntityUtils.isPersistentEntity;
 import static com.github.sarxos.ha.utils.EntityUtils.isReducerEntity;
-import static com.github.sarxos.ha.utils.EntityUtils.isSetByReducer;
+import static com.github.sarxos.ha.utils.EntityUtils.isSamplingEntity;
 import static com.github.sarxos.ha.utils.EntityUtils.isWritableEntity;
 import static java.time.Instant.EPOCH;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -62,7 +63,7 @@ class EntityUtilsTest {
 	}
 
 	@Test
-	void test_findsEntitiesSetByReducer() {
+	void test_findsStateOfReducer() {
 
 		final var state = EntityDescriptor
 			.builder()
@@ -82,10 +83,23 @@ class EntityUtilsTest {
 		assertThat(isReducerEntity(entity(state))).isTrue();
 		assertThat(isReducerEntity(entity(when))).isFalse();
 		assertThat(isReducerEntity(entity(other))).isFalse();
+	}
 
-		assertThat(isSetByReducer(entity(state))).isTrue();
-		assertThat(isSetByReducer(entity(when))).isTrue();
-		assertThat(isSetByReducer(entity(other))).isFalse();
+	@Test
+	void test_findsEntitiesReadFromSource() {
+
+		final var sampled = EntityDescriptor
+			.builder()
+			.kind(SENSOR)
+			.every(Duration.ofSeconds(1))
+			.build();
+		final var other = EntityDescriptor
+			.builder()
+			.kind(SENSOR)
+			.build();
+
+		assertThat(isSamplingEntity(entity(sampled))).isTrue();
+		assertThat(isSamplingEntity(entity(other))).isFalse();
 	}
 
 	/**

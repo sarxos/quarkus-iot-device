@@ -1,10 +1,13 @@
 package com.github.sarxos.ha.runtime;
 
+import static java.util.stream.Collectors.toCollection;
+
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked.Failure;
@@ -44,6 +47,21 @@ final class DependencyGraph {
 	 * Computed sensors to compute again, in the order they became dirty.
 	 */
 	private final Set<EntityState<?>> dirty = new LinkedHashSet<>();
+
+	/**
+	 * Checks whether a node can be computed now. A node of a device that has not read its sensors
+	 * yet cannot, because its inputs have no values. It stays dirty until it can.
+	 */
+	private final Predicate<EntityState<?>> isReady;
+
+	/**
+	 * Creates an empty graph.
+	 *
+	 * @param isReady checks whether a node can be computed now
+	 */
+	DependencyGraph(final Predicate<EntityState<?>> isReady) {
+		this.isReady = isReady;
+	}
 
 	/**
 	 * Adds a computed sensor. It is dirty until its first computation, because it has no value yet.
@@ -86,49 +104,79 @@ final class DependencyGraph {
 	}
 
 	/**
-	 * Checks whether no computed sensor waits to be computed again.
+	 * Checks whether no computed sensor waits to be computed again. Sensors that are not ready do
+	 * not count, because nothing can compute them now.
 	 *
-	 * @return True when nothing is dirty
+	 * @param filter selects the sensors to check
+	 * @return True when none of these sensors is ready and dirty
 	 */
-	boolean isSettled() {
-		return dirty.isEmpty();
+	boolean isSettled(final Predicate<EntityState<?>> filter) {
+		return dirty
+			.stream()
+			.filter(filter)
+			.noneMatch(isReady);
 	}
 
 	/**
-	 * Removes all sensors from the dirty set. Used when the registry stops the computation, so the
-	 * next transaction does not continue it.
+	 * Counts the sensors that wait to be computed again and can be computed now.
 	 *
-	 * @return The sensors that were dirty, in the order they became dirty
+	 * @return Number of sensors that are ready and dirty
 	 */
-	Set<EntityState<?>> clearDirty() {
+	long countDirty() {
+		return dirty
+			.stream()
+			.filter(isReady)
+			.count();
+	}
 
-		final var sensors = new LinkedHashSet<EntityState<?>>(dirty);
+	/**
+	 * Removes ready sensors from the dirty set. Used when the registry stops the computation,
+	 * so the next transaction does not continue it, and at the beginning of each computation.
+	 *
+	 * @param filter selects the sensors to remove
+	 * @return The sensors that were dirty and ready, in the order they became dirty
+	 */
+	Set<EntityState<?>> takeDirty(final Predicate<EntityState<?>> filter) {
 
-		dirty.clear();
+		final var sensors = dirty
+			.stream()
+			.filter(filter)
+			.filter(isReady)
+			.collect(toCollection(LinkedHashSet<EntityState<?>>::new));
+
+		dirty.removeAll(sensors);
 
 		return sensors;
 	}
 
 	/**
-	 * Computes again all dirty sensors, each once. A sensor that reads another dirty sensor is
-	 * computed after it, so it never mixes a new input with an old value of the other sensor (a
+	 * Computes again the dirty sensors that are ready, each once. A sensor that reads another dirty
+	 * sensor is computed after it, so it never mixes a new input with an old value of the other sensor (a
 	 * glitch). The order comes from the dependencies of the last computation. A sensor that
 	 * becomes dirty after its computation in this round, for example through a synchronous
-	 * observer, waits for the next round.
+	 * observer, waits for the next round. When an observer throws, the sensors that were not
+	 * computed yet stay dirty.
+	 * <p>
+	 * The filter can leave out a sensor that another one reads, for example a sensor of a different
+	 * device. It stays dirty, and when it changes later, the sensors that read it are computed again.
+	 *
+	 * @param filter selects the sensors to compute
 	 */
-	void recompute() {
+	void recompute(final Predicate<EntityState<?>> filter) {
 
-		final var pending = new LinkedHashSet<EntityState<?>>(dirty);
+		final var pending = takeDirty(filter);
 
-		dirty.clear();
+		try {
+			while (!pending.isEmpty()) {
 
-		while (!pending.isEmpty()) {
+				final var sensor = pending
+					.iterator()
+					.next();
 
-			final var sensor = pending
-				.iterator()
-				.next();
-
-			recomputeAfterDependencies(sensor, pending);
+				recomputeAfterDependencies(sensor, pending);
+			}
+		} finally {
+			dirty.addAll(pending);
 		}
 	}
 

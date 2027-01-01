@@ -9,6 +9,14 @@ import io.quarkus.scheduler.Scheduled;
 /**
  * Passage of time event. Domain code observes ticks instead of declaring its own {@link Scheduled}
  * methods, so tests can drive time deterministically.
+ * <p>
+ * A tick also comes to a device that is not ready yet, because it waits for the first value of its
+ * sensor. An observer that reads a sensor must expect it. {@link State#get()} gives {@code null}
+ * then, and a sensor method throws {@link StateUnavailableException}. A {@code set()} works, but
+ * its {@link Changed} waits until the device is ready.
+ * <p>
+ * The framework reads the sensors of all devices before the tick comes to the application. When an
+ * observer in the application fails, the other observers in the application do not get this tick.
  *
  * @param at time of the tick, from {@link TimeService}
  * @param sequence tick number, starting at 1

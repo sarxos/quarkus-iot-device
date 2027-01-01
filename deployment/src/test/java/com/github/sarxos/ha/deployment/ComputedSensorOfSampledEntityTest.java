@@ -12,7 +12,6 @@ import com.github.sarxos.ha.api.HaDevice;
 import com.github.sarxos.ha.api.Sampling;
 import com.github.sarxos.ha.api.Source;
 import com.github.sarxos.ha.api.State;
-import com.github.sarxos.ha.runtime.Ticker;
 
 import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.inject.Inject;
@@ -64,15 +63,10 @@ class ComputedSensorOfSampledEntityTest {
 	@Inject
 	Freezer freezer;
 
-	@Inject
-	Ticker ticker;
-
 	@Test
-	void test_computesSensorAtStartAndAfterSample() {
+	void test_computesSensorAtStartFromFirstSample() {
 
-		assertThat(freezer.alarm()).isFalse();
-
-		ticker.fire();
+		// No tick came yet. The freezer read the thermostat before it computed the alarm.
 
 		assertThat(freezer.alarm()).isTrue();
 	}

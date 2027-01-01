@@ -1,6 +1,6 @@
 import { reactive, toRefs } from 'vue';
 
-import { showError, showInfo } from './toasts.js';
+import { showError } from './toasts.js';
 
 /**
  * Key of the function that sends a command. A component gets the function with inject, so the
@@ -97,15 +97,6 @@ export function useDevices(connection) {
 		}
 	});
 
-	connection.addEventListener('queued', ({ detail }) => {
-
-		const { entity } = find(detail);
-
-		if (entity) {
-			showInfo(`${entity.name} - the command waits until the device is ready`);
-		}
-	});
-
 	/**
 	 * Finds the device and the entity that a message is about.
 	 */
@@ -119,8 +110,7 @@ export function useDevices(connection) {
 
 	/**
 	 * Takes the final answer to one command. The requested value goes away with the last answer,
-	 * because until then a newer command is on its way. An answer to a command that waited goes to
-	 * all browsers, so it can also come to a panel that sent nothing.
+	 * because until then a newer command is on its way.
 	 */
 	function settle(entity, value) {
 

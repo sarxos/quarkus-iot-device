@@ -17,7 +17,6 @@ import com.github.sarxos.ha.projection.EntityView;
  * server -> client  {"type":"changed","device":..,"entity":"pump","value":true,"overridden":false,"source":..}
  * server -> client  {"type":"accepted","device":..,"entity":..,"value":..}
  * server -> client  {"type":"rejected","device":..,"entity":..,"reason":..,"value":..}
- * server -> client  {"type":"queued","device":..,"entity":..}
  * server -> client  {"type":"mqtt","connected":false}
  * server -> client  {"type":"pong"}
  * client -> server  {"device":"barrel_guardian","entity":"pump","value":"ON"}            (device is optional)
@@ -25,10 +24,7 @@ import com.github.sarxos.ha.projection.EntityView;
  * </pre>
  *
  * Every command gets one final answer, {@code accepted} or {@code rejected}, and only its sender
- * gets it. While the device restores its values after a restart, the sender first gets
- * {@code queued}. The final answer to such a command goes to all clients, because the endpoint
- * does not keep the connection that sent it. The current value in an answer lets the page correct
- * its control.
+ * gets it. The current value in an answer lets the page correct its control.
  * <p>
  * The {@code mqtt} message tells that the application connected to the MQTT broker or lost it. It is
  * one state for all devices. The snapshot has the state from the time of the connect.
@@ -550,32 +546,6 @@ public final class Messages {
 		 */
 		public RejectedDto(final String device, final String entity, final String reason, final Object value) {
 			this("rejected", device, entity, reason, value);
-		}
-	}
-
-	/**
-	 * Notice that a command waits, because its device still restores its values after a restart.
-	 * Sent only to the client that sent the command. When the device is ready, the command gets
-	 * its final answer, {@link AcceptedDto} or {@link RejectedDto}.
-	 *
-	 * @param type always {@code queued}
-	 * @param device device identifier
-	 * @param entity entity identifier
-	 */
-	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record QueuedDto(
-		@JsonProperty("type") String type,
-		@JsonProperty("device") String device,
-		@JsonProperty("entity") String entity) {
-
-		/**
-		 * Creates a notice of a waiting command.
-		 *
-		 * @param device device identifier
-		 * @param entity entity identifier
-		 */
-		public QueuedDto(final String device, final String entity) {
-			this("queued", device, entity);
 		}
 	}
 }

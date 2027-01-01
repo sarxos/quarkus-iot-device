@@ -1,6 +1,9 @@
 package com.github.sarxos.ha.runtime;
 
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.apache.commons.lang3.exception.ExceptionUtils;
 
 import com.github.sarxos.ha.api.Tick;
 import com.github.sarxos.ha.api.TimeService;
@@ -67,14 +70,32 @@ public class Ticker {
 	}
 
 	/**
-	 * Fires the next tick now, under the registry lock.
+	 * Fires the next tick now, under the registry lock. When an observer fails, the transaction
+	 * still ends in the usual way, so the computed sensors of all devices get the samples of this
+	 * tick. Only then the failure goes to the caller.
 	 */
 	public void fire() {
-		registry.transaction(this::fireNext);
+
+		final var failure = new AtomicReference<Throwable>();
+
+		registry.transaction(() -> {
+			try {
+				fireNext();
+			} catch (final RuntimeException | StackOverflowError | LinkageError e) {
+				failure.set(e);
+			}
+		});
+
+		final var error = failure.get();
+
+		if (error != null) {
+			ExceptionUtils.rethrow(error);
+		}
 	}
 
 	/**
-	 * Makes the next tick and sends it to the observers. Runs inside the registry transaction.
+	 * Makes the next tick and sends it to the observers, first to the framework and then to the
+	 * application, see {@link TickPriority}. Runs inside the registry transaction.
 	 */
 	private void fireNext() {
 

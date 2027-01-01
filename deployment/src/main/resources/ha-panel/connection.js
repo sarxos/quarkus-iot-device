@@ -11,7 +11,7 @@ const PING_DELAY = 5000;
 const ANSWER_TIME = 5000;
 
 /** Types of messages that become events. */
-const EVENTS = ['snapshot', 'changed', 'accepted', 'rejected', 'queued', 'mqtt'];
+const EVENTS = ['snapshot', 'changed', 'accepted', 'rejected', 'mqtt'];
 
 /**
  * Connection to the WebSocket endpoint of the extension (DeviceWebSocket). It connects again
@@ -27,8 +27,6 @@ const EVENTS = ['snapshot', 'changed', 'accepted', 'rejected', 'queued', 'mqtt']
  * - changed - a new value of one entity,
  * - accepted - a command that took effect, with the current value,
  * - rejected - a command that the application refused, with the reason and the current value,
- * - queued - a command that waits, because the device still restores its values after a restart,
- *   accepted or rejected comes later,
  * - mqtt - the application connected to the MQTT broker, or lost it,
  * - state - the connection is now connecting, open or closed.
  */
@@ -69,7 +67,7 @@ export class DeviceConnection extends EventTarget {
 	}
 
 	/**
-	 * Sends a command for one entity. The answer comes as an event - accepted, rejected or queued.
+	 * Sends a command for one entity. The answer comes as an event - accepted or rejected.
 	 *
 	 * @param {string} device the device identifier
 	 * @param {string} entity the entity identifier
