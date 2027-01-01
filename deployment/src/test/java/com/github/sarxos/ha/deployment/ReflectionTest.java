@@ -59,7 +59,6 @@ class ReflectionTest {
 			Messages.EntityDto.class,
 			Messages.UpdateDto.class,
 			Messages.RejectedDto.class,
-			Messages.QueuedDto.class,
 			GreetingDto.class);
 
 		for (final var type : expected) {

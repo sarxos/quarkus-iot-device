@@ -28,7 +28,7 @@ import jakarta.inject.Inject;
  */
 class RestoreFailureTest {
 
-	private static final String RESTORING = "com.github.sarxos.ha.runtime.Restoring";
+	private static final String INITIALIZING = "com.github.sarxos.ha.runtime.Initializing";
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
@@ -38,7 +38,7 @@ class RestoreFailureTest {
 				TestLamp.class,
 				RetainedStates.class)
 			.addAsResource(RetainedStates.RESTORE_CONFIG, RetainedStates.CONFIG_RESOURCE))
-		.setLogRecordPredicate(record -> RESTORING.equals(record.getLoggerName()))
+		.setLogRecordPredicate(record -> INITIALIZING.equals(record.getLoggerName()))
 		.assertLogRecords(records -> assertThat(records)
 			.filteredOn(record -> Level.SEVERE.equals(record.getLevel()))
 			.singleElement()

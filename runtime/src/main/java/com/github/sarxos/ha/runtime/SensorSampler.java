@@ -1,9 +1,10 @@
 package com.github.sarxos.ha.runtime;
 
-import static com.github.sarxos.ha.runtime.DeviceRegistry.VALIDATION_PRIORITY;
+import static com.github.sarxos.ha.runtime.DeviceRegistry.REGISTERED_PRIORITY;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 import com.github.sarxos.ha.api.TimeService;
 import com.github.sarxos.ha.api.Tick;
@@ -19,27 +20,26 @@ import jakarta.inject.Singleton;
 
 
 /**
- * Calls sensor methods on ticks and publishes their results. Each method is called on the first
- * tick after start, and then every period declared in {@code @Sampling(every = ...)}.
+ * Calls sensor methods on ticks and publishes their results. Each method is called when its device
+ * starts, on the first tick, and then every period declared in {@code @Sampling(every = ...)}.
  * <p>
  * A sensor method has no injection point, so nothing creates its state when the device is
- * created. This bean creates and registers the states at startup, before the registry validates
- * the devices and before the transports announce the entities.
+ * created. This bean creates and registers the states at startup, before the registry starts the
+ * devices and before the transports announce the entities.
  */
 @Singleton
 public class SensorSampler {
 
 	/**
-	 * Startup priority of the registration. Eager devices register their fields earlier,
-	 * validation runs later.
+	 * Startup priority of the registration. Eager devices register their fields earlier, and the
+	 * devices start later.
 	 */
-	public static final int REGISTRATION_PRIORITY = VALIDATION_PRIORITY - 100;
+	public static final int REGISTRATION_PRIORITY = REGISTERED_PRIORITY - 100;
 
 	/**
-	 * Startup priority of the registration of everything that is sampled, the sampling sensor
-	 * methods and the sampling entities, just before the computed sensors. A computed sensor that
-	 * reads a sampled value at start then finds its entity. The read is a dependency, so the
-	 * computed sensor is computed again after the first sample.
+	 * Startup priority of the registration of the sampling sensor methods, just before the computed
+	 * sensors. A computed sensor that reads a sampled value at start then finds its entity. The read
+	 * is a dependency, so the computed sensor is computed again after the first sample.
 	 */
 	static final int SAMPLING_REGISTRATION_PRIORITY = REGISTRATION_PRIORITY - 1;
 
@@ -82,8 +82,8 @@ public class SensorSampler {
 	private volatile List<RegisteredSensor> registered = List.of();
 
 	/**
-	 * Creates and registers the states of all sensor methods. They have no value until the first
-	 * tick.
+	 * Creates and registers the states of all sensor methods. They have no value until their device
+	 * reads its sensors at the end of the start.
 	 *
 	 * @param event the startup event
 	 */
@@ -97,15 +97,17 @@ public class SensorSampler {
 
 	/**
 	 * Calls the sensor methods due on this tick. Ticks fire under the registry lock, so a call
-	 * never interleaves with a command.
+	 * never interleaves with a command. A device that is not ready yet reads its sensors itself, see
+	 * {@link Initializing}.
 	 *
 	 * @param tick the tick
 	 */
-	void sample(@Observes final Tick tick) {
+	void sample(@Observes @Priority(TickPriority.SAMPLING_SENSORS) final Tick tick) {
 		registered
 			.stream()
+			.filter(sensor -> registry.isRunning(sensor.state()))
 			.filter(sensor -> isDue(sensor, tick))
-			.forEach(SensorSampler::sample);
+			.forEach(SensorSampler::sampleOrWarn);
 	}
 
 	/**
@@ -150,12 +152,26 @@ public class SensorSampler {
 	}
 
 	/**
+	 * Calls one sensor method and sets its result. A failed call gives a warning.
+	 *
+	 * @param sensor the sensor method
+	 */
+	private static void sampleOrWarn(final RegisteredSensor sensor) {
+
+		final var state = sensor.state();
+
+		sample(sensor).ifPresent(error -> Log
+			.warnf(error, "Sensor method of %s failed, the value stays %s", state.address(), state.get()));
+	}
+
+	/**
 	 * Calls one sensor method and sets its result. A failed call keeps the last value, so one
 	 * broken sensor does not stop the others.
 	 *
 	 * @param sensor the sensor method
+	 * @return The error of the call, empty when it gave a result
 	 */
-	private static void sample(final RegisteredSensor sensor) {
+	private static Optional<Throwable> sample(final RegisteredSensor sensor) {
 
 		final var state = sensor.state();
 		final var address = state.address();
@@ -168,12 +184,13 @@ public class SensorSampler {
 
 		try {
 			value = SensorMethodCalls.evaluate(address, invoker);
-		} catch (final Exception | StackOverflowError e) {
-			Log.warnf(e, "Sensor method of %s failed, the value stays %s", address, state.get());
-			return;
+		} catch (final Exception | StackOverflowError | LinkageError e) {
+			return Optional.of(e);
 		}
 
 		state.set(value);
+
+		return Optional.empty();
 	}
 
 	/**

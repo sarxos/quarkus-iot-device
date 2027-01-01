@@ -10,14 +10,15 @@ import static org.apache.commons.lang3.exception.ExceptionUtils.throwableOfType;
 
 import java.time.Duration;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.apache.commons.lang3.Range;
@@ -31,13 +32,17 @@ import com.github.sarxos.ha.api.TimeService;
 import com.github.sarxos.ha.runtime.CommandGuard.Trial.Passed;
 import com.github.sarxos.ha.runtime.CommandGuard.Trial.Refused;
 import com.github.sarxos.ha.runtime.DeviceMessage.EndRestore;
+import com.github.sarxos.ha.runtime.DeviceMessage.ReadSensors;
 import com.github.sarxos.ha.runtime.DeviceMessage.RestoreValue;
 import com.github.sarxos.ha.runtime.DeviceMessage.SetValue;
+import com.github.sarxos.ha.runtime.DeviceMessage.StartDevice;
+import com.github.sarxos.ha.runtime.HeldChanges.HeldChange;
 import com.github.sarxos.ha.utils.EntityUtils;
 
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.logging.Log;
+import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.event.Event;
@@ -48,6 +53,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.ValidationException;
 import jakarta.validation.Validator;
+import jakarta.validation.metadata.PropertyDescriptor;
 
 
 /**
@@ -59,14 +65,21 @@ import jakarta.validation.Validator;
 public class DeviceRegistry {
 
 	/**
-	 * Startup priority of validation. Devices start earlier, transports announce later.
+	 * Startup priority at which all entities are registered. Everything that registers entities runs
+	 * earlier. The transports announce the entities later, and the devices start at the very end,
+	 * see {@link #onStarted(StartupEvent)}.
 	 */
-	public static final int VALIDATION_PRIORITY = 3000;
+	public static final int REGISTERED_PRIORITY = 3000;
 
 	/**
 	 * Source of values restored from the broker after start.
 	 */
 	public static final String RESTORE = "restore";
+
+	/**
+	 * Selects the computed sensors of all devices.
+	 */
+	private static final Predicate<EntityState<?>> ALL_NODES = _ -> true;
 
 	/**
 	 * All devices, entities and behaviors, together with the registry lock. The model itself is
@@ -77,7 +90,12 @@ public class DeviceRegistry {
 	/**
 	 * Dependencies of computed sensors. Accessed only under the registry lock.
 	 */
-	private final DependencyGraph graph = new DependencyGraph();
+	private final DependencyGraph graph = new DependencyGraph(this::isComputing);
+
+	/**
+	 * Changes of the devices that are not ready yet. Accessed only under the registry lock.
+	 */
+	private final HeldChanges heldChanges = new HeldChanges();
 
 	/**
 	 * How many transactions are open on the thread that holds the lock. Zero when no transaction is
@@ -122,9 +140,6 @@ public class DeviceRegistry {
 
 	@Inject
 	Event<CommandRejectedEvent> commandRejected;
-
-	@Inject
-	Event<QueuedCommandCompletedEvent> queuedCommandCompleted;
 
 	/**
 	 * Runs the action as one transaction under the registry lock. Ticks, commands and value changes
@@ -180,13 +195,13 @@ public class DeviceRegistry {
 
 	/**
 	 * Applies a command from a transport. The behavior of the device decides what happens - a
-	 * running device applies the command at once, a device that restores its values queues the
-	 * command until it is ready.
+	 * running device applies the command at once, a device that is not ready yet rejects it. A
+	 * rejected command is logged, and the transports hear about it.
 	 *
 	 * @param address entity address, its device may be {@code null} when the entity is unique
 	 * @param raw value in wire format, for example {@code ON} or {@code 42.5}
 	 * @param source transport identifier, becomes {@link Changed#source()}
-	 * @return Accepted, rejected with a reason, or queued
+	 * @return Accepted, or rejected with a reason
 	 */
 	public CommandResult command(final EntityAddress address, final String raw, final String source) {
 		return write(model -> deliver(model, new SetValue(address, raw, source)));
@@ -194,9 +209,9 @@ public class DeviceRegistry {
 
 	/**
 	 * Starts the restore of values from before the restart. Each device with entities to restore
-	 * queues its commands until all its values come, or until the restore window ends. Its reducer
-	 * waits too, see {@link #isRestoring}. The reducers of the other devices run their first step.
-	 * When the window ends, the registry fires {@link RestoreEndedEvent}.
+	 * waits for its values until all of them come, or until the restore window ends, and then it
+	 * reads its sensors and gets ready. The other devices do not wait, they get ready at the end of
+	 * the start. When the window ends, the registry fires {@link RestoreEndedEvent}.
 	 *
 	 * @param entities entities to restore, of any devices
 	 * @param window how long the values can come, zero turns the restore off
@@ -217,56 +232,73 @@ public class DeviceRegistry {
 			restore
 				.takeEarly()
 				.forEach(value -> restoreValue(model, value.address(), value.raw()));
-			touchReducers(model.allEntities());
 			return null;
 		});
 	}
 
 	/**
-	 * Ends the restore without a start. All devices run at once with their initial values, and
-	 * values from before the restart are ignored. Use it when no tick can end the restore window.
+	 * Ends the restore without a start. All devices get ready with their initial values, and values
+	 * from before the restart are ignored. Use it when no tick can end the restore window.
 	 * {@link RestoreEndedEvent} is not fired.
 	 */
 	public void skipRestore() {
 		write(model -> {
 			restore.skip();
-			touchReducers(model.allEntities());
 			return null;
 		});
 	}
 
 	/**
-	 * Checks whether a device can still get values from before the restart. Until then its reducer
-	 * must not run. It would decide from the initial state and the initial numbers, for example
-	 * start a pump that tripped before the restart. Every device restores from the start of the
-	 * application until {@link #startRestore} or {@link #skipRestore}, and a device that awaits
-	 * values also until it is ready.
+	 * Checks whether ticks come. Without them nothing reads a sensor again, and the restore window
+	 * never ends. In tests ticks are disabled in the config, but the test kit fires them itself.
 	 *
-	 * @param deviceId device identifier
-	 * @return True when the reducer of the device must wait
+	 * @return True when ticks come
 	 */
-	boolean isRestoring(final String deviceId) {
-		return lockedModel.applyReadLocked(model -> {
+	public boolean isTicking() {
 
-			final var isBeforeStart = !restore.isStarted();
-			final var isAwaitingValues = model.behaviorOf(deviceId) instanceof Restoring;
+		final var isTickEnabled = config
+			.tick()
+			.enabled();
 
-			return isBeforeStart || isAwaitingValues;
-		});
+		return isTickEnabled || LaunchMode.current() == LaunchMode.TEST;
 	}
 
 	/**
-	 * Marks the reducers for a step, after they waited for the restore. Each of them runs once, at
-	 * the end of the transaction. A reducer of a device that still restores does nothing in its
-	 * step, and is marked again when the device is ready.
+	 * Checks whether the device of an entity is ready, so its code and its commands work. Until then
+	 * the device waits for its values from before the restart, or for the first values of its
+	 * sensors.
 	 *
-	 * @param entities the entities of one or more devices
+	 * @param state an entity of the device
+	 * @return True when the device is ready
 	 */
-	private void touchReducers(final List<EntityState<?>> entities) {
-		entities
-			.stream()
-			.filter(EntityUtils::isReducerEntity)
-			.forEach(graph::touch);
+	boolean isRunning(final EntityState<?> state) {
+		return isReady(deviceIdOf(state));
+	}
+
+	/**
+	 * Checks whether a device is ready, see {@link #isRunning}. A device never stops being ready.
+	 *
+	 * @param deviceId identifier of a registered device
+	 * @return True when the device is ready
+	 */
+	public boolean isReady(final String deviceId) {
+		return lockedModel.applyReadLocked(model -> model.behaviorOf(deviceId) instanceof Running);
+	}
+
+	/**
+	 * Checks whether the graph can compute a node now, see
+	 * {@link DeviceBehavior#isComputing(EntityState)}.
+	 *
+	 * @param node the state of the node
+	 * @return True when the node can be computed
+	 */
+	private boolean isComputing(final EntityState<?> node) {
+
+		final var deviceId = deviceIdOf(node);
+
+		return lockedModel.applyReadLocked(model -> model
+			.behaviorOf(deviceId)
+			.isComputing(node));
 	}
 
 	/**
@@ -309,28 +341,59 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Checks whether the state of an entity must not be published yet, because the entity still
-	 * waits for its restored value, or the reducer that sets it does.
+	 * Checks whether the state of an entity must not be published yet, because its device is not
+	 * ready. The entity can still get its value from before the restart, and until then the broker
+	 * must keep that value.
 	 *
 	 * @param state the entity
 	 * @return True when the state must not be published yet
 	 */
 	public boolean isHolding(final EntityState<?> state) {
-
-		final var deviceId = deviceIdOf(state);
-
-		return lockedModel.applyReadLocked(model -> model
-			.behaviorOf(deviceId)
-			.isHolding(state));
+		return !isRunning(state);
 	}
 
 	/**
-	 * Ends the restore when the restore window is over. Devices that still restore get
+	 * Holds a change of an entity when its device is not ready yet. Its observers must not run
+	 * before all entities have their values. The registry fires the change when the device is ready.
+	 * A device that has just got ready fires its held changes one by one. A new change of an entity
+	 * that still waits joins the held one, so the observers get one event with the right old value.
+	 *
+	 * @param state the entity that changed
+	 * @param oldValue the effective value before the change
+	 * @param source who changed the value
+	 * @return True when the registry holds the change, false when the entity must fire it now
+	 */
+	boolean hold(final EntityState<?> state, final Object oldValue, final String source) {
+		return write(_ -> {
+
+			if (isRunning(state) && !heldChanges.isHeld(state)) {
+				return false;
+			}
+
+			heldChanges.hold(state, oldValue, source);
+
+			return true;
+		});
+	}
+
+	/**
+	 * Lets the devices that are not ready yet read their sensors again, and ends the restore when
+	 * the restore window is over. Devices that still wait for their values then get
 	 * {@link EndRestore}. Ticks come under the registry lock, see {@link Ticker}.
 	 *
 	 * @param tick the tick
 	 */
-	void onTick(@Observes final Tick tick) {
+	void onTick(@Observes @Priority(TickPriority.DEVICES) final Tick tick) {
+
+		// The end of the restore comes second. A device that starts because of it reads its sensors
+		// at once, so it does not need the tick.
+
+		write(model -> {
+			model
+				.deviceIds(Initializing.class)
+				.forEach(deviceId -> deliver(model, deviceId, new ReadSensors(tick)));
+			return null;
+		});
 
 		final var at = tick.at();
 
@@ -342,7 +405,7 @@ public class DeviceRegistry {
 
 		write(model -> {
 			model
-				.restoringDeviceIds()
+				.deviceIds(Restoring.class)
 				.forEach(deviceId -> deliver(model, deviceId, end));
 			return null;
 		});
@@ -512,24 +575,33 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Computes the dirty sensors until nothing is dirty. When the sensors are still dirty after
-	 * {@code quarkus.iot-device.computed.max-rounds} rounds, there is a loop, and the computation
-	 * stops. The changes of the transaction stay.
+	 * Computes the dirty sensors of all devices, see {@link #settle(Predicate)}.
 	 */
 	private void settle() {
+		settle(ALL_NODES);
+	}
+
+	/**
+	 * Computes some dirty sensors until none of them is dirty. When the sensors are still dirty after
+	 * {@code quarkus.iot-device.computed.max-rounds} rounds, there is a loop, and the computation
+	 * stops. The changes of the transaction stay.
+	 *
+	 * @param filter selects the sensors to compute, the other ones stay dirty
+	 */
+	private void settle(final Predicate<EntityState<?>> filter) {
 
 		final var limit = config
 			.computed()
 			.maxRounds();
 
-		for (var round = 0; !graph.isSettled(); round++) {
+		for (var round = 0; !graph.isSettled(filter); round++) {
 
 			if (round == limit) {
-				stopLoop(limit);
+				stopLoop(limit, filter);
 				return;
 			}
 
-			graph.recompute();
+			graph.recompute(filter);
 		}
 	}
 
@@ -540,12 +612,13 @@ public class DeviceRegistry {
 	 * for example a transport or the scheduler, and could stop it.
 	 *
 	 * @param limit the max number of rounds
-	 * @throws IllegalStateException when the application did not start yet
+	 * @param filter selects the sensors that were computed
+	 * @throws ComputationLoopException when the application did not start yet
 	 */
-	private void stopLoop(final int limit) {
+	private void stopLoop(final int limit, final Predicate<EntityState<?>> filter) {
 
 		final var sensors = graph
-			.clearDirty()
+			.takeDirty(filter)
 			.stream()
 			.map(EntityState::address)
 			.map(EntityAddress::toString)
@@ -558,49 +631,29 @@ public class DeviceRegistry {
 			is long but has an end.""".formatted(sensors, limit);
 
 		if (!started) {
-			throw new IllegalStateException(message);
+			throw new ComputationLoopException(message);
 		}
 
 		Log.error(message);
 	}
 
 	/**
-	 * Marks the end of the start. Priority {@code Integer.MAX_VALUE} makes this observer the last
-	 * at startup, after the registration of the computed sensors and the validation.
+	 * Starts the devices that do not wait for values from before the restart, and marks the end of
+	 * the start. Priority {@code Integer.MAX_VALUE} makes this observer the last at startup, so the
+	 * beans that give the values, for example a serial port, are ready before the first read.
 	 *
 	 * @param event the startup event
 	 */
 	void onStarted(@Observes @Priority(Integer.MAX_VALUE) final StartupEvent event) {
+
+		write(model -> {
+			model
+				.deviceIds(Restoring.class)
+				.forEach(deviceId -> deliver(model, deviceId, new StartDevice()));
+			return null;
+		});
+
 		started = true;
-	}
-
-	/**
-	 * Fails the start when initial or configured values break the device constraints.
-	 *
-	 * @param event the startup event
-	 */
-	void validateOnStart(@Observes @Priority(VALIDATION_PRIORITY) final StartupEvent event) {
-		transaction(this::validateDevices);
-	}
-
-	private void validateDevices() {
-		devices().forEach(this::validateDevice);
-	}
-
-	private void validateDevice(final DeviceDescriptor device) {
-
-		final var violations = validate(device);
-
-		if (!violations.isEmpty()) {
-			throw new IllegalStateException("Device " + device.id() + " is invalid: " + messages(violations));
-		}
-
-		final var entityIds = entities(device.id())
-			.stream()
-			.map(EntityState::id)
-			.toList();
-
-		Log.infof("Device %s ready with entities %s", device.id(), entityIds);
 	}
 
 	/**
@@ -611,25 +664,22 @@ public class DeviceRegistry {
 
 		final var found = model.find(order.address());
 
-		if (found.isEmpty()) {
-			final var reason = "Unknown entity " + order.address();
-			reject(model, order, reason);
-			return CommandResult.rejected(reason);
+		final var result = found
+			.map(DeviceRegistry::deviceIdOf)
+			.map(deviceId -> deliver(model, deviceId, order))
+			.orElseGet(() -> CommandResult.rejected("Unknown entity " + order.address()));
+
+		if (result instanceof CommandResult.Rejected rejected) {
+			reject(model, order, rejected.reason());
 		}
 
-		final var deviceId = found
-			.get()
-			.address()
-			.device();
-
-		return deliver(model, deviceId, order);
+		return result;
 	}
 
 	/**
-	 * Gives a message to the behavior of a device, and keeps the behavior that it returns. When the
-	 * device becomes {@link Running}, it is ready, and the registry fires {@link DeviceReadyEvent}.
-	 * The new behavior is kept before that, so observers see a running device, and their commands
-	 * take effect at once.
+	 * Gives a message to the behavior of a device, and keeps the behavior that it returns. The new
+	 * behavior is kept before anything else happens, so observers see a running device, and their
+	 * commands take effect at once.
 	 */
 	private CommandResult deliver(
 		final Model model,
@@ -637,35 +687,105 @@ public class DeviceRegistry {
 		final DeviceMessage message) {
 
 		final var current = model.behaviorOf(deviceId);
-		final var transition = current.receive(message, new Context(model));
+		final var context = new Context(model, deviceId);
+		final var transition = current.receive(message, context);
 		final var next = transition.next();
+
+		if (next == current) {
+			return transition.result();
+		}
 
 		model.become(deviceId, next);
 
-		if (next != current && next instanceof Running) {
-			stepReducer(model, deviceId);
-			ready(deviceId);
+		switch (next) {
+			case Initializing _ -> deliver(model, deviceId, new StartDevice());
+			case Running _ -> run(model, deviceId);
+			case Restoring _ -> Log.debugf("Device %s waits for its values", deviceId);
 		}
 
 		return transition.result();
 	}
 
 	/**
-	 * Runs the first step of the reducer of a device that has just restored its values. It runs
-	 * before the transports publish the states, so they publish what the logic decided from the
-	 * restored values. A failure of an observer is logged, and does not go to the caller.
+	 * Lets the code of a device run, now that all its entities have their values. First the
+	 * observers get the changes that waited, then the reducer runs its first step, and then the
+	 * transports publish the states, so they publish what the logic decided from these values.
 	 *
 	 * @param model the model
 	 * @param deviceId device identifier
 	 */
-	private void stepReducer(final Model model, final String deviceId) {
+	private void run(final Model model, final String deviceId) {
 
-		touchReducers(model.entitiesOf(deviceId));
+		heldChanges.release(deviceId, this::fireHeld);
 
+		settleFirst(deviceId);
+
+		final var entities = model.entitiesOf(deviceId);
+		final var entityIds = entities
+			.stream()
+			.map(EntityState::id)
+			.toList();
+
+		Log.infof("Device %s ready with entities %s", deviceId, entityIds);
+
+		ready(deviceId, entities);
+	}
+
+	/**
+	 * Fires a change that waited until its device got ready. A failure of an observer is logged,
+	 * and does not stop the start of the device. This is also true for an error, for example when a
+	 * class is missing. Otherwise the other changes would wait without end.
+	 */
+	private void fireHeld(final EntityState<?> state, final HeldChange change) {
 		try {
-			settle();
-		} catch (final RuntimeException e) {
-			Log.errorf(e, "Observers could not handle the first step of the reducer of device %s", deviceId);
+			state.fireHeld(change.oldValue(), change.source());
+		} catch (final RuntimeException | StackOverflowError | LinkageError e) {
+			Log.errorf(e, "Observers could not handle the first value of %s", state.address());
+		}
+	}
+
+	/**
+	 * Runs the first step of the reducer of a device that has just got ready, and computes the
+	 * sensors that depend on what the observers changed. A failure of an observer is logged, and
+	 * does not go to the caller, so it cannot stop the start of the application. The computation
+	 * then continues with the other sensors. Only a loop of computed sensors at the start of the
+	 * application fails the start, see {@link #stopLoop}.
+	 *
+	 * @param deviceId device identifier
+	 */
+	private void settleFirst(final String deviceId) {
+
+		final var limit = config
+			.computed()
+			.maxRounds();
+
+		var failures = 0;
+
+		while (!graph.isSettled(ALL_NODES)) {
+
+			// An observer can change an entity and then fail, each time again. This is a loop too. A
+			// failure after which fewer sensors wait is not a part of a loop.
+
+			if (failures == limit) {
+				stopLoop(limit, ALL_NODES);
+				return;
+			}
+
+			final var waiting = graph.countDirty();
+
+			try {
+				settle();
+			} catch (final ComputationLoopException e) {
+				throw e;
+			} catch (final RuntimeException | StackOverflowError | LinkageError e) {
+				Log.errorf(e, "Observers could not handle the first values of device %s", deviceId);
+			}
+
+			final var isProgress = graph.countDirty() < waiting;
+
+			if (!isProgress) {
+				failures++;
+			}
 		}
 	}
 
@@ -673,13 +793,10 @@ public class DeviceRegistry {
 	 * Notifies the transports that the device is ready, so they publish the states of all its
 	 * entities. A failure of an observer is logged, and does not go to the caller.
 	 */
-	private void ready(final String deviceId) {
-
-		final var entities = entities(deviceId);
-
+	private void ready(final String deviceId, final List<EntityState<?>> entities) {
 		try {
 			deviceReady.fire(new DeviceReadyEvent(deviceId, entities));
-		} catch (final RuntimeException e) {
+		} catch (final RuntimeException | StackOverflowError | LinkageError e) {
 			Log.errorf(e, "Observers could not handle that device %s got ready", deviceId);
 		}
 	}
@@ -718,31 +835,21 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Sends the transports the final result of a command that waited in a queue. A failure of an
-	 * observer is logged, and does not go to the caller.
+	 * Computed sensors that never stop changing, an error in the device model. It has its own type,
+	 * because it fails the start of the application, and a failure of an observer does not.
 	 */
-	private void complete(final Model model, final SetValue order, final CommandResult result) {
+	private static final class ComputationLoopException extends IllegalStateException {
 
-		final var source = order.source();
+		private static final long serialVersionUID = 1L;
 
-		model
-			.resolve(order.address())
-			.map(resolved -> new QueuedCommandCompletedEvent(resolved, source, result))
-			.ifPresent(this::fireCompleted);
-	}
-
-	private void fireCompleted(final QueuedCommandCompletedEvent completed) {
-		try {
-			queuedCommandCompleted.fire(completed);
-		} catch (final RuntimeException e) {
-			Log.errorf(e, "Observers could not handle the result of the queued command for %s",
-				completed.address());
+		ComputationLoopException(final String message) {
+			super(message);
 		}
 	}
 
 	/**
-	 * Registry operations for the behaviors. Made for one delivery of a message, under the registry
-	 * lock, with the model the lock guards.
+	 * Registry operations for the behavior of one device. Made for one delivery of a message, under
+	 * the registry lock, with the model the lock guards.
 	 */
 	private final class Context implements DeviceContext {
 
@@ -751,8 +858,11 @@ public class DeviceRegistry {
 		 */
 		private final Model model;
 
-		Context(final Model model) {
+		private final String deviceId;
+
+		Context(final Model model, final String deviceId) {
 			this.model = model;
+			this.deviceId = deviceId;
 		}
 
 		@Override
@@ -762,21 +872,49 @@ public class DeviceRegistry {
 
 			settle();
 
-			if (result instanceof CommandResult.Rejected rejected) {
-				reject(model, order, rejected.reason());
-			}
-
 			return result;
 		}
 
 		@Override
-		public void complete(final SetValue order, final CommandResult result) {
-			DeviceRegistry.this.complete(model, order, result);
+		public List<EntityState<?>> sensors() {
+			return model
+				.entitiesOf(deviceId)
+				.stream()
+				.filter(EntityUtils::isSamplingEntity)
+				.toList();
 		}
 
 		@Override
-		public CommandResult restore(final Map<EntityState<?>, String> values) {
-			return restoreValues(values);
+		public Optional<String> assign(final Map<EntityState<?>, String> values) {
+			return assignRestored(values);
+		}
+
+		@Override
+		public void revert(final Map<EntityState<?>, Object> values) {
+			values.forEach((state, value) -> state.updateRaw(value, RESTORE));
+		}
+
+		@Override
+		public boolean isTicking() {
+			return DeviceRegistry.this.isTicking();
+		}
+
+		@Override
+		public void compute() {
+			settle(node -> deviceId.equals(deviceIdOf(node)));
+		}
+
+		@Override
+		public Optional<String> findBrokenRules() {
+
+			final var device = model.device(deviceId);
+			final var violations = validate(device);
+
+			if (violations.isEmpty()) {
+				return Optional.empty();
+			}
+
+			return Optional.of(messages(validateEachRule(device)));
 		}
 	}
 
@@ -813,15 +951,15 @@ public class DeviceRegistry {
 	}
 
 	/**
-	 * Restores values from before the restart, all of them or none. The state of a reducer does not
-	 * go through the trial of a command. It is what the logic decided before the restart, so the
-	 * logic does not have to accept it again. The entities with {@code @When} follow it at once, so
-	 * the commands that waited for the restore already see them.
+	 * Assigns values from before the restart, all of them or none. The device is not ready yet, so
+	 * the changes wait, see {@link #hold}. The state of a reducer does not go through the trial of a
+	 * command. It is what the logic decided before the restart, so the logic does not have to accept
+	 * it again.
 	 *
 	 * @param values the values, in wire format, by entity
-	 * @return Accepted, or rejected with a reason
+	 * @return The reason why no value is assigned, empty when all of them are
 	 */
-	private CommandResult restoreValues(final Map<EntityState<?>, String> values) {
+	private Optional<String> assignRestored(final Map<EntityState<?>, String> values) {
 
 		final var parsed = new LinkedHashMap<EntityState<?>, Object>();
 
@@ -831,27 +969,19 @@ public class DeviceRegistry {
 			final var raw = entry.getValue();
 
 			if (!isWritableEntity(state) && !isReducerEntity(state)) {
-				return CommandResult.rejected("Entity %s is read-only".formatted(state.id()));
+				return Optional.of("Entity %s is read-only".formatted(state.id()));
 			}
 
 			try {
 				parseRestored(state, raw).ifPresent(value -> parsed.put(state, value));
 			} catch (final IllegalArgumentException e) {
-				return CommandResult.rejected("%s - %s".formatted(state.id(), e.getMessage()));
+				return Optional.of("%s - %s".formatted(state.id(), e.getMessage()));
 			}
 		}
 
-		final var result = assignValidated(parsed, RESTORE);
+		parsed.forEach((state, value) -> state.updateRaw(value, RESTORE));
 
-		// When the values are rejected, no entity changed, so there is nothing to compute.
-
-		parsed
-			.keySet()
-			.stream()
-			.filter(EntityUtils::isReducerEntity)
-			.forEach(graph::recomputeSoleReaders);
-
-		return result;
+		return Optional.empty();
 	}
 
 	/**
@@ -1095,15 +1225,55 @@ public class DeviceRegistry {
 	/**
 	 * Validates the whole device. Quarkus also applies method validation to constrained getters
 	 * such as {@code @AssertTrue boolean isThresholdOrdered()}, so a failing getter throws instead
-	 * of being reported. Such an exception is turned back into its violations.
+	 * of being reported. Such an exception is turned back into its violations, see {@link #violations}.
 	 */
-	@SuppressWarnings("unchecked")
 	private Set<ConstraintViolation<Object>> validate(final DeviceDescriptor device) {
 
 		final var bean = deviceBean(device);
 
+		return violations(() -> validator.validate(bean));
+	}
+
+	/**
+	 * Validates each rule of a device separately, and returns the violations of all of them. The
+	 * usual validation is not enough to compare the broken rules of two moments. A rule is a method
+	 * that Quarkus validates also when somebody calls it, so the first broken one throws, and the
+	 * validator does not get to the next ones.
+	 *
+	 * @param device the device
+	 * @return Violations of all broken rules
+	 */
+	private Set<ConstraintViolation<Object>> validateEachRule(final DeviceDescriptor device) {
+
+		final var bean = deviceBean(device);
+
+		// The validation of the whole device also finds the constraints that no property has.
+
+		final var all = new LinkedHashSet<>(validate(device));
+
+		validator
+			.getConstraintsForClass(bean.getClass())
+			.getConstrainedProperties()
+			.stream()
+			.map(PropertyDescriptor::getPropertyName)
+			.map(rule -> violations(() -> validator.validateProperty(bean, rule)))
+			.forEach(all::addAll);
+
+		return all;
+	}
+
+	/**
+	 * Runs a validation, and takes the violations also from the exception of a broken rule.
+	 *
+	 * @param validation the validation
+	 * @return The violations, empty when there are none
+	 */
+	@SuppressWarnings("unchecked")
+	private static Set<ConstraintViolation<Object>> violations(
+		final Supplier<Set<ConstraintViolation<Object>>> validation) {
+
 		try {
-			return validator.validate(bean);
+			return validation.get();
 		} catch (final ValidationException e) {
 
 			final var cause = throwableOfType(e, ConstraintViolationException.class);
@@ -1145,6 +1315,7 @@ public class DeviceRegistry {
 		return violations
 			.stream()
 			.map(ConstraintViolation::getMessage)
+			.distinct()
 			.sorted()
 			.collect(joining("; "));
 	}
@@ -1154,7 +1325,7 @@ public class DeviceRegistry {
 	 *
 	 * @param devices device descriptors by bean class
 	 * @param entities entities by device identifier, then by entity identifier
-	 * @param behaviors behaviors by device identifier, a device without an entry is {@link Running}
+	 * @param behaviors behaviors by device identifier, each device starts with {@link Restoring}
 	 */
 	private record Model(
 		Map<Class<?>, DeviceDescriptor> devices,
@@ -1162,7 +1333,7 @@ public class DeviceRegistry {
 		Map<String, DeviceBehavior> behaviors) {
 
 		Model() {
-			this(new LinkedHashMap<>(), new LinkedHashMap<>(), new HashMap<>());
+			this(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
 		}
 
 		DeviceBehavior behaviorOf(final String deviceId) {
@@ -1173,13 +1344,28 @@ public class DeviceRegistry {
 			behaviors.put(deviceId, behavior);
 		}
 
-		List<String> restoringDeviceIds() {
+		/**
+		 * Finds the devices that have a behavior now.
+		 *
+		 * @param behavior the class of the behavior
+		 * @return Device identifiers, in registration order
+		 */
+		List<String> deviceIds(final Class<? extends DeviceBehavior> behavior) {
 			return behaviors
 				.entrySet()
 				.stream()
-				.filter(entry -> entry.getValue() instanceof Restoring)
+				.filter(entry -> behavior.isInstance(entry.getValue()))
 				.map(Map.Entry::getKey)
 				.toList();
+		}
+
+		DeviceDescriptor device(final String deviceId) {
+			return devices
+				.values()
+				.stream()
+				.filter(device -> deviceId.equals(device.id()))
+				.findFirst()
+				.orElseThrow();
 		}
 
 		void add(final EntityState<?> state) {
@@ -1189,6 +1375,7 @@ public class DeviceRegistry {
 				.device();
 
 			devices.putIfAbsent(device.beanClass(), device);
+			behaviors.computeIfAbsent(device.id(), deviceId -> new Restoring(deviceId, List.of()));
 
 			final var address = state.address();
 			final var deviceEntities = entities

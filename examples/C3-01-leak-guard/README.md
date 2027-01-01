@@ -10,7 +10,7 @@ What one needs to know before:
 
 * How to react to a change, and how to use `set()`. This is explained in
   [C2-03-garden-lamp](../C2-03-garden-lamp).
-* What value a sensor has before the first reading. This is explained in
+* When a device starts to work. This is explained in
   [C2-04-greenhouse](../C2-04-greenhouse).
 
 What we will learn:
@@ -113,7 +113,7 @@ from `message`, and thus it should say what to do next.
 The method itself is simple.
 
 ```java
-final var leaking = isTrue(leak.get());
+final var leaking = leak.get();
 
 if (!leaking) {
   return true;
@@ -124,9 +124,8 @@ final var open = waterSupply.get();
 return !open;
 ```
 
-Without a leak, everything is allowed. During a leak, the valve must not be open. The `isTrue()`
-method comes from Apache Commons Lang, and it returns `false` for `null`. We need it, because the
-rule is also checked at the start, when the probe has not been read yet.
+Without a leak, everything is allowed. During a leak, the valve must not be open. The rule is also
+checked at the start, after the first reading of the probe, so the value of `leak` is always known.
 
 It does not matter whether the command comes from Home Assistant, from the panel or from an
 automation. The rule is in the device, and nobody can go around it.

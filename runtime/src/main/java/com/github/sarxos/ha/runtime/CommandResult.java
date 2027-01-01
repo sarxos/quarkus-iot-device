@@ -19,13 +19,6 @@ public sealed interface CommandResult {
 	record Rejected(String reason) implements CommandResult {}
 
 	/**
-	 * The command waits in the queue of its device, because the device is not ready yet - it
-	 * restores its values after a restart, see {@link Restoring}. The command takes effect when the
-	 * device is ready. {@link QueuedCommandCompletedEvent} then tells its final result.
-	 */
-	record Queued() implements CommandResult {}
-
-	/**
 	 * Creates a result of an accepted command.
 	 *
 	 * @return Accepted result
@@ -42,14 +35,5 @@ public sealed interface CommandResult {
 	 */
 	static CommandResult rejected(final String reason) {
 		return new Rejected(reason);
-	}
-
-	/**
-	 * Creates a result of a command that waits until its device is ready.
-	 *
-	 * @return Queued result
-	 */
-	static CommandResult queued() {
-		return new Queued();
 	}
 }

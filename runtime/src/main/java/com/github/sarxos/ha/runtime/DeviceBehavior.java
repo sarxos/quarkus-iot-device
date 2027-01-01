@@ -13,29 +13,38 @@ import com.github.sarxos.ha.runtime.DeviceMessage.SetValue;
  * current phase is ignored in one place, the {@code switch} of the behavior, instead of with flags
  * in many classes.
  * <p>
- * A behavior runs under the registry lock, so it must not wait for IO.
- * <p>
  * The behaviors and their transitions:
  *
  * <pre>
- *            startRestore (device has persistent entities)
- *   start --------------------------------------------------&gt; Restoring
- *     |                                                          |  SetValue - queue
- *     | no persistent entities                                   |  RestoreValue - collect
- *     v                                                          |
- *   Running &lt;-------------------------------------------------+
- *     |      last value came, or EndRestore - restore the values,
- *     |      replay the queue, then the registry fires DeviceReadyEvent
+ *   start
  *     |
- *     |  SetValue - take effect at once
- *     |  RestoreValue, EndRestore - too late, ignored
+ *     v
+ *   Restoring       SetValue - reject
+ *     |             RestoreValue - collect
+ *     |
+ *     |  StartDevice came and no value is awaited, or EndRestore
+ *     v
+ *   Initializing    SetValue - reject
+ *     |             StartDevice - read all sensors, compute, check the rules
+ *     |             ReadSensors - the same with the sensors without a value or due
+ *     |
+ *     |  all sensors have values
+ *     v
+ *   Running         SetValue - take effect at once
+ *                   RestoreValue, EndRestore - too late, ignored
  * </pre>
  *
+ * When a device becomes {@link Running}, the registry fires the changes that waited, runs the first
+ * step of its reducer and fires {@link DeviceReadyEvent}. A device does not wait for other devices.
+ * <p>
  * Values that come before the start wait, and go to the devices at the start. When ticks are
  * disabled, no tick can end the restore window, so the restore is skipped, and all devices start
- * {@link Running} with their initial values.
+ * with their initial values.
+ * <p>
+ * A behavior runs under the registry lock. {@link Initializing} reads the sensors under this lock,
+ * like the samplers do on each tick, so a slow sensor holds up the other devices.
  */
-sealed interface DeviceBehavior permits Running, Restoring {
+sealed interface DeviceBehavior permits Restoring, Initializing, Running {
 
 	/**
 	 * Handles a message.
@@ -47,11 +56,11 @@ sealed interface DeviceBehavior permits Running, Restoring {
 	Transition receive(DeviceMessage message, DeviceContext context);
 
 	/**
-	 * Indicates whether the state of an entity must not be published yet, because it can still
-	 * change without a command, for example while it waits for its restored value.
+	 * Checks whether the dependency graph can compute a node of the device now. Before the sensors
+	 * have values, a computed sensor would only fail.
 	 *
-	 * @param state the entity
-	 * @return True when the state must not be published yet
+	 * @param node the state of a computed sensor, of a reducer or of an entity with {@code @When}
+	 * @return True when the node can be computed
 	 */
-	boolean isHolding(EntityState<?> state);
+	boolean isComputing(EntityState<?> node);
 }

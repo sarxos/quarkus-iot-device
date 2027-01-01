@@ -23,16 +23,13 @@ import jakarta.inject.Inject;
 
 
 /**
- * A browser sends commands while the gauge restores its value. The browser learns that the commands
- * wait, and it gets the final answer to each of them when the gauge is ready.
+ * A browser sends a command while the gauge restores its value. The browser learns why the command is
+ * rejected, and the same command works when the gauge is ready.
  */
-class RestoreQueueWebSocketTest {
+class RestoreWebSocketTest {
 
 	private static final String COMMAND = """
 		{"device": "%s", "entity": "%s", "value": "42"}""".formatted(ID, LEVEL);
-
-	private static final String OUT_OF_RANGE = """
-		{"device": "%s", "entity": "%s", "value": "500"}""".formatted(ID, LEVEL);
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
@@ -51,7 +48,7 @@ class RestoreQueueWebSocketTest {
 	URI uri;
 
 	@Test
-	void test_answersCommandsThatWait() {
+	void test_rejectsCommandUntilValueComes() {
 
 		final var messages = new CopyOnWriteArrayList<String>();
 		final var connection = ws
@@ -64,33 +61,21 @@ class RestoreQueueWebSocketTest {
 
 			connection.sendTextAndAwait(COMMAND);
 
-			awaitMessage(messages, "\"type\":\"queued\"");
-
-			connection.sendTextAndAwait(OUT_OF_RANGE);
-
-			await()
-				.atMost(ofSeconds(5))
-				.until(() -> countQueued(messages) == 2);
+			awaitMessage(messages, "\"type\":\"rejected\"");
+			awaitMessage(messages, "The device is initializing");
 
 			RetainedStates.deliver(mqtt, ID, LEVEL, "15");
 
+			awaitMessage(messages, "\"value\":15.0");
+
+			connection.sendTextAndAwait(COMMAND);
+
 			awaitMessage(messages, "\"type\":\"accepted\"");
-			awaitMessage(messages, "\"type\":\"rejected\"");
 			awaitMessage(messages, "\"value\":42.0");
 
 		} finally {
 			connection.closeAndAwait();
 		}
-	}
-
-	/**
-	 * Counts the answers that say that a command waits.
-	 */
-	private static long countQueued(final CopyOnWriteArrayList<String> messages) {
-		return messages
-			.stream()
-			.filter(message -> message.contains("\"type\":\"queued\""))
-			.count();
 	}
 
 	/**

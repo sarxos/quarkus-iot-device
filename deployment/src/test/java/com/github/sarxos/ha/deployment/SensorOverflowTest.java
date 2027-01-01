@@ -19,7 +19,6 @@ import com.github.sarxos.ha.api.StateUnavailableException;
 import com.github.sarxos.ha.runtime.ComputedSensorEvaluator;
 import com.github.sarxos.ha.runtime.DeviceRegistry;
 import com.github.sarxos.ha.runtime.EntityState;
-import com.github.sarxos.ha.runtime.SensorSampler;
 import com.github.sarxos.ha.runtime.Ticker;
 
 import io.quarkus.test.QuarkusExtensionTest;
@@ -31,8 +30,8 @@ import jakarta.inject.Inject;
  * A sensor method that calls itself through another bean does not overflow the stack any more. The
  * call of the sensor method returns the previous value of the sensor. The sensors here have no
  * previous value, so the call throws {@link StateUnavailableException}. The framework handles it
- * like any exception - the sensor keeps no value, a warning goes to the log, and the other sensors
- * work.
+ * like any exception - the sensor keeps no value, and the other sensors work. A sampling sensor
+ * without a value also gives a warning, because its device does not start.
  */
 class SensorOverflowTest {
 
@@ -50,9 +49,11 @@ class SensorOverflowTest {
 
 	private static final String UNAVAILABLE = StateUnavailableException.class.getName();
 
+	private static final String INITIALIZING = "com.github.sarxos.ha.runtime.Initializing";
+
 	private static final Set<String> LOGGERS = Set.of(
 		ComputedSensorEvaluator.class.getName(),
-		SensorSampler.class.getName());
+		INITIALIZING);
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
@@ -143,12 +144,12 @@ class SensorOverflowTest {
 	@Test
 	void test_handlesStackOverflowLikeException() {
 
-		// The computation at start read its own value, which is not known yet, so the computed
-		// sensor has no value.
+		// The computed sensor reads its own value, which is not known yet, so it has no value.
 
 		assertThat(entity(VALUE).get()).isNull();
 
-		// The tick calls both sampling methods. The failure of one does not stop the other.
+		// The start and the tick call both sampling methods. The failure of one does not stop the
+		// other, but the device does not start.
 
 		ticker.fire();
 
@@ -157,26 +158,20 @@ class SensorOverflowTest {
 	}
 
 	/**
-	 * Expects a warning for the computed sensor with the overflow wrapped in an exception, and a
-	 * warning for the sampling sensor with the overflow itself.
+	 * Expects one warning, for the sampling sensor. The computed sensor only waits for a value, its
+	 * own one, so it gives no warning.
 	 *
-	 * @param records the log records of the evaluator and the sampler
+	 * @param records the warnings of the evaluator and of the start of the device
 	 */
 	private static void assertWarnings(final List<LogRecord> records) {
-
-		assertThat(records).allSatisfy(record -> {
-			assertThat(record.getLevel()).isEqualTo(Level.WARNING);
-		});
-		assertThat(records).anySatisfy(record -> {
-			assertThat(record.getLoggerName()).isEqualTo(ComputedSensorEvaluator.class.getName());
-			assertThat(record.getThrown()).hasMessageContaining("spiral.value");
-			assertThat(record.getThrown().getClass().getName()).isEqualTo(UNAVAILABLE);
-		});
-		assertThat(records).anySatisfy(record -> {
-			assertThat(record.getLoggerName()).isEqualTo(SensorSampler.class.getName());
-			assertThat(record.getThrown()).hasMessageContaining("spiral.sample");
-			assertThat(record.getThrown().getClass().getName()).isEqualTo(UNAVAILABLE);
-		});
+		assertThat(records)
+			.singleElement()
+			.satisfies(record -> {
+				assertThat(record.getLevel()).isEqualTo(Level.WARNING);
+				assertThat(record.getLoggerName()).isEqualTo(INITIALIZING);
+				assertThat(record.getThrown()).hasMessageContaining("spiral.sample");
+				assertThat(record.getThrown().getClass().getName()).isEqualTo(UNAVAILABLE);
+			});
 	}
 
 	/**

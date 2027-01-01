@@ -1,7 +1,6 @@
 package com.github.sarxos.ha.examples.leakguard;
 
 import static com.github.sarxos.ha.api.BinarySensorDeviceClass.MOISTURE;
-import static org.apache.commons.lang3.BooleanUtils.isTrue;
 
 import com.github.sarxos.ha.api.BinarySensor;
 import com.github.sarxos.ha.api.HaDevice;
@@ -68,7 +67,7 @@ public class LeakGuard {
 		// The framework also checks this rule at start, before the first read of the probe. The leak
 		// has no value then.
 
-		final var leaking = isTrue(leak.get());
+		final var leaking = leak.get();
 
 		if (!leaking) {
 			return true;

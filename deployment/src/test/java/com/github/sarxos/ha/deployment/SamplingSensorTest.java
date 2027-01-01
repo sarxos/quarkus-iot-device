@@ -60,32 +60,32 @@ class SamplingSensorTest {
 	}
 
 	@Test
-	void test_callsSensorMethodsOnFirstTickAndThenEveryPeriod() {
+	void test_callsSensorMethodsAtStartAndThenEveryPeriod() {
 
 		final var calls = entity(CALLS);
 		final var version = entity(VERSION);
 
-		assertThat(calls.get()).isNull();
-		assertThat(version.get()).isNull();
-
-		// The first tick calls all methods. The method of the class overrides the default method
-		// of the mixin, and the invoker calls the override.
-
-		ticker.fire();
+		// The start calls all methods. The method of the class overrides the default method of the
+		// mixin, and the invoker calls the override.
 
 		assertThat(calls.get()).isEqualTo(1L);
 		assertThat(version.get()).isEqualTo("2");
 
+		// The first tick calls all methods too.
+
+		ticker.fire();
+		assertThat(calls.get()).isEqualTo(2L);
+
 		// Ticks come every second, so a period of 2s means every second tick.
 
 		ticker.fire();
-		assertThat(calls.get()).isEqualTo(2L);
-
-		ticker.fire();
-		assertThat(calls.get()).isEqualTo(2L);
+		assertThat(calls.get()).isEqualTo(3L);
 
 		ticker.fire();
 		assertThat(calls.get()).isEqualTo(3L);
+
+		ticker.fire();
+		assertThat(calls.get()).isEqualTo(4L);
 	}
 
 	private EntityState<?> entity(final EntityAddress address) {

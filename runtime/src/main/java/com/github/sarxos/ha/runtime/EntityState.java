@@ -3,11 +3,15 @@ package com.github.sarxos.ha.runtime;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 import com.github.sarxos.ha.api.Changed;
 import com.github.sarxos.ha.api.EntityAddress;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.TimeService;
+
+import io.quarkus.logging.Log;
 
 
 /**
@@ -35,10 +39,11 @@ public final class EntityState<T> implements State<T> {
 	private volatile Instant changedAt;
 
 	/**
-	 * Reads the source of the entity again and sets the result. Only a sampling entity and a
-	 * sampling sensor method have a source, other entities do nothing here.
+	 * Reads the source of the entity again and sets the result. It gives the error when the read
+	 * failed. Only a sampling entity and a sampling sensor method have a source, other entities do
+	 * nothing here.
 	 */
-	private volatile Runnable resample = EntityState::noSource;
+	private volatile Supplier<Optional<Throwable>> source = Optional::empty;
 
 	EntityState(
 		final EntityDescriptor descriptor,
@@ -56,14 +61,24 @@ public final class EntityState<T> implements State<T> {
 	}
 
 	/**
-	 * Sets how the entity reads its source again. The sampler calls it once, before it registers
-	 * the entity, so the release of an override can read a fresh value
-	 * ({@link #clearOverride(String)}).
+	 * Sets how the entity reads its source. The sampler calls it once, before it registers the
+	 * entity.
 	 *
-	 * @param resample the action that reads the source and sets the result on this state
+	 * @param source the action that reads the source and sets the result on this state
 	 */
-	void resampleWith(final Runnable resample) {
-		this.resample = resample;
+	void resampleWith(final Supplier<Optional<Throwable>> source) {
+		this.source = source;
+	}
+
+	/**
+	 * Reads the source of the entity now and sets the result, without waiting for the tick of the
+	 * entity. The start of the device needs it ({@link Initializing}), and the release of an
+	 * override ({@link #clearOverride(String)}). An entity without a source does nothing.
+	 *
+	 * @return The error of the read, empty when the read ended without an error
+	 */
+	Optional<Throwable> resample() {
+		return source.get();
 	}
 
 	/**
@@ -301,7 +316,7 @@ public final class EntityState<T> implements State<T> {
 		// event, because the override still hides it.
 
 		if (overridden) {
-			resample.run();
+			resample().ifPresent(this::warnStale);
 		}
 
 		final var oldValue = effective();
@@ -311,6 +326,16 @@ public final class EntityState<T> implements State<T> {
 		this.overridden = false;
 
 		fireOverride(oldValue, wasOverridden, source);
+	}
+
+	/**
+	 * Warns that the read before the release of an override failed, so the value after the release
+	 * can be old.
+	 *
+	 * @param error the error of the read
+	 */
+	private void warnStale(final Throwable error) {
+		Log.warnf(error, "Sampling of %s failed, the value stays %s", address(), value);
 	}
 
 	/**
@@ -343,6 +368,44 @@ public final class EntityState<T> implements State<T> {
 
 		registry.changed(this);
 
+		// The device is not ready yet, so its observers must not run. Or it has just got ready, and
+		// an earlier change of this entity still waits. The registry keeps the change and calls
+		// fireHeld() when it is time.
+
+		if (registry.hold(this, oldValue, source)) {
+			return;
+		}
+
+		fire(oldValue, source);
+	}
+
+	/**
+	 * Fires {@link Changed} for a change that the registry held while the device was not ready. The
+	 * value could change many times since then, and it could also go back to the old one. Then
+	 * nothing changed for the observers, so there is no event.
+	 *
+	 * @param oldValue the effective value before the first change that was held
+	 * @param source who made the last change
+	 */
+	@SuppressWarnings("unchecked")
+	void fireHeld(final Object oldValue, final String source) {
+
+		final var isSame = Objects.equals(oldValue, effective());
+
+		if (!isSame) {
+			fire((T) oldValue, source);
+		}
+	}
+
+	/**
+	 * Fires {@link Changed} from the old value to the current one.
+	 *
+	 * @param oldValue the effective value before the change
+	 * @param source who changed the value
+	 */
+	private void fire(final T oldValue, final String source) {
+
+		final var newValue = effective();
 		final var deviceId = descriptor
 			.device()
 			.id();
@@ -354,13 +417,5 @@ public final class EntityState<T> implements State<T> {
 	@Override
 	public String toString() {
 		return address() + "=" + Values.format(effective());
-	}
-
-	/**
-	 * Does nothing. This is the resample action of an entity without a source, for example a
-	 * switch or a field that the device sets.
-	 */
-	private static void noSource() {
-		// An entity without a source has nothing to read again.
 	}
 }

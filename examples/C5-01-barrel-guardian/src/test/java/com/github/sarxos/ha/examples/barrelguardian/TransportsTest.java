@@ -58,7 +58,8 @@ class TransportsTest {
 		final var pump = published("homeassistant/switch/barrel_guardian/pump/config");
 
 		assertThat(pump).contains("\"command_topic\":\"home/barrel_guardian/pump/set\"");
-		assertThat(pump).contains("\"availability_topic\":\"home/barrel-guardian/availability\"");
+		assertThat(pump).contains("{\"topic\":\"home/barrel-guardian/availability\"}");
+		assertThat(pump).contains("{\"topic\":\"home/barrel-guardian/barrel_guardian/availability\"}");
 		assertThat(pump).contains("\"unique_id\":\"barrel_guardian_pump\"");
 		assertThat(pump).contains("\"default_entity_id\":\"switch.barrel_guardian_pump\"");
 

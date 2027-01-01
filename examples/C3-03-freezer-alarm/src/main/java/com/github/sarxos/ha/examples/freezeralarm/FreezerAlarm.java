@@ -3,7 +3,6 @@ package com.github.sarxos.ha.examples.freezeralarm;
 import static com.github.sarxos.ha.api.BinarySensorDeviceClass.PROBLEM;
 import static com.github.sarxos.ha.api.SensorDeviceClass.TEMPERATURE;
 import static com.github.sarxos.ha.api.StateClass.MEASUREMENT;
-import static org.apache.commons.lang3.BooleanUtils.isTrue;
 
 import com.github.sarxos.ha.api.BinarySensor;
 import com.github.sarxos.ha.api.Computing;
@@ -73,20 +72,11 @@ public class FreezerAlarm implements Diagnostics {
 		name = "Alarm",
 		deviceClass = PROBLEM)
 	boolean alarm() {
-		return isTrue(probeFailure.get()) || isTooWarm();
+		return probeFailure.get() || isTooWarm();
 	}
 
 	private boolean isTooWarm() {
-
-		final var current = temperature.get();
-
-		// The temperature is null until the first reading.
-
-		if (current == null) {
-			return false;
-		}
-
-		return current > maxTemperature.get();
+		return temperature.get() > maxTemperature.get();
 	}
 
 	private static boolean isBroken(final FreezerProbe probe) {

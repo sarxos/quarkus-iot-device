@@ -16,12 +16,12 @@ import com.github.sarxos.ha.api.Tick;
  * that already happened, so their names use the past tense and end with {@code Event}, for
  * example {@link DeviceReadyEvent}. {@link Tick} and {@link Changed} keep their names.
  * <p>
- * There are two kinds of messages, as the execution modes of directives in an actor system:
+ * There are two kinds of messages:
  * <ul>
  * <li>{@link SetValue} - an order from a user or an automation. Such orders take effect in the
- * order they come. While the device is not ready, they wait in a queue.</li>
+ * order they come. While the device is not ready, they are rejected.</li>
  * <li>{@link Directive} - an order that controls the device itself, for example
- * {@link RestoreValue}. It takes effect at once, before the orders that wait.</li>
+ * {@link RestoreValue}.</li>
  * </ul>
  */
 sealed interface DeviceMessage {
@@ -40,9 +40,8 @@ sealed interface DeviceMessage {
 		String source) implements DeviceMessage {}
 
 	/**
-	 * An order that controls the device itself, not an entity value from a user. It takes effect
-	 * at once, also when orders wait in a queue. A directive can come too late, for example a
-	 * restored value after the restore - the behavior then ignores it.
+	 * An order that controls the device itself, not an entity value from a user. A directive can
+	 * come too late, for example a restored value after the restore - the behavior then ignores it.
 	 */
 	sealed interface Directive extends DeviceMessage {}
 
@@ -58,8 +57,22 @@ sealed interface DeviceMessage {
 		String raw) implements Directive {}
 
 	/**
-	 * End the restore, because the restore window is over. The device restores the values it
-	 * got so far, and gets ready.
+	 * Start the device, when it awaits no value from before the restart. The device reads its
+	 * sensors and gets ready, or it keeps trying, see {@link Initializing}.
+	 */
+	record StartDevice() implements Directive {}
+
+	/**
+	 * Read the sensors that have no value, and those that are due on the tick. Only a device that
+	 * could not get ready yet needs it, for example because its probe is disconnected.
+	 *
+	 * @param tick the tick
+	 */
+	record ReadSensors(Tick tick) implements Directive {}
+
+	/**
+	 * End the restore, because the restore window is over. The device starts with the values it
+	 * got so far.
 	 *
 	 * @param at time when the restore window ended
 	 */

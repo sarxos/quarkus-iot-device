@@ -23,15 +23,6 @@ export function showError(text) {
 }
 
 /**
- * Shows a message that is not an error, for a few seconds.
- *
- * @param {string} text the message
- */
-export function showInfo(text) {
-	show('info', text);
-}
-
-/**
  * Shows a message. When the page already has the same message, for example after every step of an
  * arrow key without a connection, that message only stays longer.
  */

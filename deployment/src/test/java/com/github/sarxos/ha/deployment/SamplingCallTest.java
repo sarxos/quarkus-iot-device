@@ -3,6 +3,8 @@ package com.github.sarxos.ha.deployment;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Optional;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -33,7 +35,9 @@ class SamplingCallTest {
 			LambdaTank.class,
 			Doubled.class,
 			MixinTank.class))
-		.overrideConfigKey("quarkus.iot-device.tick.enabled", "false");
+		.overrideConfigKey("quarkus.iot-device.tick.enabled", "false")
+		.setLogRecordPredicate(SamplingCallTest::isWarningOfDevice)
+		.assertLogRecords(records -> assertThat(records).isEmpty());
 
 	/**
 	 * Calls a sampling method directly.
@@ -171,11 +175,30 @@ class SamplingCallTest {
 	@Inject
 	MixinTank mixinTank;
 
+	/**
+	 * Selects warnings about the devices. A computed sensor is computed after the first samples, so
+	 * the start gives none.
+	 *
+	 * @param record the log record
+	 * @return True for a warning or an error of a class that runs the devices
+	 */
+	private static boolean isWarningOfDevice(final LogRecord record) {
+
+		final var isWarning = record
+			.getLevel()
+			.intValue() >= Level.WARNING.intValue();
+		final var isOfDevice = record
+			.getLoggerName()
+			.startsWith("com.github.sarxos.ha.runtime");
+
+		return isWarning && isOfDevice;
+	}
+
 	@Test
 	void test_computedSensorsReadLastSample() {
 
-		// One tick samples all devices. Each computed sensor is computed again after the sample,
-		// and none of them calls the body of the sampling method.
+		// Each device samples its level at the start and on the first tick, so twice. No computed
+		// sensor calls the body of the sampling method.
 
 		direct.tick();
 
@@ -184,9 +207,9 @@ class SamplingCallTest {
 		lambda.expect("volume", 100.0);
 		mixin.expect("doubled", 80.0);
 
-		assertThat(directTank.levelCalls).isEqualTo(1);
-		assertThat(helperTank.levelCalls).isEqualTo(1);
-		assertThat(lambdaTank.levelCalls).isEqualTo(1);
-		assertThat(mixinTank.levelCalls).isEqualTo(1);
+		assertThat(directTank.levelCalls).isEqualTo(2);
+		assertThat(helperTank.levelCalls).isEqualTo(2);
+		assertThat(lambdaTank.levelCalls).isEqualTo(2);
+		assertThat(mixinTank.levelCalls).isEqualTo(2);
 	}
 }

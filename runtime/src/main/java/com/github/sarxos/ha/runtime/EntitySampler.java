@@ -5,6 +5,7 @@ import static com.github.sarxos.ha.runtime.SensorSampler.SAMPLING_REGISTRATION_P
 import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 import com.github.sarxos.ha.api.Source;
 import com.github.sarxos.ha.api.Tick;
@@ -26,13 +27,20 @@ import jakarta.inject.Singleton;
  * <p>
  * At start it takes the source out of each field, puts a real entity state into the field and
  * registers the state. From then on the field holds the last sampled value, like any other entity
- * field. On the first tick, and then every period of the field, it applies the sampler to the
- * source bean and sets the result on the state.
+ * field. When the device starts, on the first tick, and then every period of the field, it applies
+ * the sampler to the source bean and sets the result on the state.
  * <p>
  * The build does not inject these fields, so the device constructor leaves the source in them.
  */
 @Singleton
 public class EntitySampler {
+
+	/**
+	 * Startup priority of the registration of the sampling entities, just before the sampling sensor
+	 * methods. A device reads its sensors in the order of their registration, and a sensor method can
+	 * use a sampling entity, so the entity must have its value first.
+	 */
+	static final int ENTITY_REGISTRATION_PRIORITY = SAMPLING_REGISTRATION_PRIORITY - 1;
 
 	/**
 	 * Value of every sampling entity before the first successful read. Only the source knows the
@@ -62,13 +70,13 @@ public class EntitySampler {
 	private volatile List<BoundEntity> bound = List.of();
 
 	/**
-	 * Replaces the sources in the device fields with entity states. It runs before the computed
-	 * sensors are computed for the first time, because they can read these fields, and before the
-	 * validation at start, which needs every entity.
+	 * Replaces the sources in the device fields with entity states. It runs before the sensor
+	 * methods are registered, because they can read these fields, and before the devices start,
+	 * because the start needs every entity.
 	 *
 	 * @param event the startup event, used only to run at start
 	 */
-	void bind(@Observes @Priority(SAMPLING_REGISTRATION_PRIORITY) final StartupEvent event) {
+	void bind(@Observes @Priority(ENTITY_REGISTRATION_PRIORITY) final StartupEvent event) {
 		bound = entities
 			.entities()
 			.stream()
@@ -77,15 +85,17 @@ public class EntitySampler {
 	}
 
 	/**
-	 * Samples the entities that are due on this tick.
+	 * Samples the entities that are due on this tick. A device that is not ready yet reads its
+	 * sensors itself, see {@link Initializing}.
 	 *
 	 * @param tick the tick
 	 */
-	void sample(@Observes final Tick tick) {
+	void sample(@Observes @Priority(TickPriority.SAMPLING_ENTITIES) final Tick tick) {
 		bound
 			.stream()
+			.filter(entity -> registry.isRunning(entity.state()))
 			.filter(entity -> isDue(entity, tick))
-			.forEach(EntitySampler::sample);
+			.forEach(EntitySampler::sampleOrWarn);
 	}
 
 	@SuppressWarnings("unchecked")
@@ -192,24 +202,43 @@ public class EntitySampler {
 		return tick.every(entity.every());
 	}
 
-	private static void sample(final BoundEntity entity) {
+	/**
+	 * Samples one entity. A failed read gives a warning.
+	 *
+	 * @param entity the entity
+	 */
+	private static void sampleOrWarn(final BoundEntity entity) {
+
+		final var state = entity.state();
+
+		sample(entity).ifPresent(error -> Log
+			.warnf(error, "Sampling of %s failed, the value stays %s", state.address(), state.get()));
+	}
+
+	/**
+	 * Applies the sampler of one entity to its source and sets the result. A failing source, for
+	 * example a disconnected probe, must not stop the other entities. The entity keeps its last
+	 * value.
+	 *
+	 * @param entity the entity
+	 * @return The error of the read, empty when it gave a result
+	 */
+	private static Optional<Throwable> sample(final BoundEntity entity) {
 
 		final var state = entity.state();
 		final Object value;
-
-		// A failing source, for example a disconnected probe, must not stop the other entities of
-		// the tick. The entity keeps its last value.
 
 		try {
 			value = entity
 				.sample()
 				.read(entity.source());
-		} catch (final Exception e) {
-			Log.warnf(e, "Sampling of %s failed, the value stays %s", state.address(), state.get());
-			return;
+		} catch (final Exception | LinkageError e) {
+			return Optional.of(e);
 		}
 
 		state.set(value);
+
+		return Optional.empty();
 	}
 
 	/**

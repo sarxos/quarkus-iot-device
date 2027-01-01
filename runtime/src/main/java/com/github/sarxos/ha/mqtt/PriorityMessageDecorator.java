@@ -2,9 +2,13 @@ package com.github.sarxos.ha.mqtt;
 
 import static org.apache.commons.lang3.StringUtils.EMPTY;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.reactive.messaging.Message;
@@ -48,7 +52,16 @@ class PriorityMessageDecorator implements SubscriberDecorator {
 	 */
 	private static final int PREFETCH = 1;
 
-	private final UnicastProcessor<Message<?>> priorityMessages = UnicastProcessor.create();
+	/**
+	 * Priority messages that are not sent yet.
+	 */
+	private final Queue<Message<?>> priorityMessages = new ConcurrentLinkedQueue<>();
+
+	/**
+	 * Gives a signal for each priority message. It wakes up the channel when no ordinary message
+	 * waits in it.
+	 */
+	private final UnicastProcessor<Optional<Message<?>>> signals = UnicastProcessor.create();
 
 	/**
 	 * Topics of the priority messages. Other messages to these topics are not sent any more.
@@ -64,7 +77,8 @@ class PriorityMessageDecorator implements SubscriberDecorator {
 	 */
 	void send(final String topic, final Message<?> message) {
 		priorityTopics.add(topic);
-		priorityMessages.onNext(message);
+		priorityMessages.add(message);
+		signals.onNext(Optional.empty());
 	}
 
 	@Override
@@ -91,32 +105,55 @@ class PriorityMessageDecorator implements SubscriberDecorator {
 			return messages;
 		}
 
-		// The merge takes messages from both sources in turns, so a priority message is the next
-		// one or the one after it. The topics are checked after the merge, because only there the
-		// order of the messages is final.
+		// The merge can take many ordinary messages before a signal, when the next ordinary message
+		// is always ready. So the priority messages do not go through the merge. They are taken
+		// after it, before each ordinary message, because only there the order is final.
 
-		final var ordinary = messages.map(message -> new Item(message, false));
-		final var first = priorityMessages.map(message -> new Item(message, true));
+		final var ordinary = messages.map(Optional::<Message<?>> of);
 
 		return Multi
 			.createBy()
 			.merging()
 			.withRequests(PREFETCH)
-			.streams(first, ordinary)
-			.select()
-			.where(this::isCurrent)
-			.map(Item::message);
+			.streams(signals, ordinary)
+			.onItem()
+			.transformToMulti(this::withPriorityMessages)
+			.withRequests(PREFETCH)
+			.concatenate();
 	}
 
 	/**
-	 * Checks whether a message can still be sent. It cannot when a priority message has the same
-	 * topic, and the message itself is not a priority message.
+	 * Puts all priority messages that wait before an ordinary message.
 	 *
-	 * @param item the message
+	 * @param ordinary the ordinary message, empty for a signal
+	 * @return The priority messages, and then the ordinary message, unless it cannot be sent any more
+	 */
+	private Multi<Message<?>> withPriorityMessages(final Optional<Message<?>> ordinary) {
+
+		final var messages = new ArrayList<Message<?>>();
+
+		for (var next = priorityMessages.poll(); next != null; next = priorityMessages.poll()) {
+			messages.add(next);
+		}
+
+		ordinary
+			.filter(this::isCurrent)
+			.ifPresent(messages::add);
+
+		return Multi
+			.createFrom()
+			.iterable(messages);
+	}
+
+	/**
+	 * Checks whether an ordinary message can still be sent. It cannot when a priority message has the
+	 * same topic.
+	 *
+	 * @param message the ordinary message
 	 * @return True when the message can be sent
 	 */
-	private boolean isCurrent(final Item item) {
-		return item.isPriority() || !priorityTopics.contains(topicOf(item.message()));
+	private boolean isCurrent(final Message<?> message) {
+		return !priorityTopics.contains(topicOf(message));
 	}
 
 	private static String topicOf(final Message<?> message) {
@@ -124,16 +161,5 @@ class PriorityMessageDecorator implements SubscriberDecorator {
 			.getMetadata(SendingMqttMessageMetadata.class)
 			.map(SendingMqttMessageMetadata::getTopic)
 			.orElse(EMPTY);
-	}
-
-	/**
-	 * A message on the way to the connector.
-	 *
-	 * @param message the message
-	 * @param isPriority true when the message goes before the others
-	 */
-	private record Item(
-		Message<?> message,
-		boolean isPriority) {
 	}
 }

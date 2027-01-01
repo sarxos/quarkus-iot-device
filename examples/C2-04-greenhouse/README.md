@@ -15,7 +15,7 @@ What one needs to know before:
 What we will learn:
 
 * How to react to a new reading of a sensor.
-* What value a sensor has before the first reading.
+* When a device starts to work, and why it reads its sensors first.
 * Why a device that makes decisions has to observe its settings too.
 
 ## Step 1 - Running the Example
@@ -61,14 +61,17 @@ The temperature is read every 30 seconds.
   unit = "°C",
   deviceClass = TEMPERATURE,
   stateClass = MEASUREMENT)
-Double airTemperature() {
+double airTemperature() {
   return thermometer.read();
 }
 ```
 
-The type of the value is `Double`, and not `double`, for a reason. The application needs a moment
-before it reads the thermometer for the first time. Until then the sensor has no value, and only
-`Double` can be `null`.
+The device does not work until all its sensors have been read. Its values from before the restart
+come first, then the first readings, and only then our code is called. Thus the temperature is always
+known when we need it, and there is no need to check it.
+
+If the thermometer does not answer, the device waits and tries again every second. Until then it
+refuses commands, and the log tells us which sensor it waits for.
 
 ## Step 3 - Describing the Fan
 
@@ -95,13 +98,6 @@ The decision is made in one method.
 private void controlFan() {
 
   final var temperature = airTemperature();
-
-  // The value is null until the first reading.
-
-  if (temperature == null) {
-    return;
-  }
-
   final var max = maxTemperature.get();
   final var isHot = temperature > max;
 
@@ -112,8 +108,7 @@ private void controlFan() {
 When we call `airTemperature()` in our code, it does not read the thermometer. It returns the result
 of the last reading, and thus we can call it as often as we like.
 
-If there is no temperature yet, we do nothing. Otherwise, we compare it with the maximum and set the
-fan. When the fan already has the right value, `set()` changes nothing.
+We compare the temperature with the maximum and set the fan. When the fan already has the right value, `set()` changes nothing.
 
 Now we only have to call this method at the right time. The result depends on two values, and
 therefore we need two observers.

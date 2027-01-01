@@ -87,18 +87,25 @@ Let us see what the device does with it. In the simulator, we change the initial
 
 ![The broken probe in the panel](src/etc/resources/panel-probe-failure.png)
 
-The device still works, although one of its sensors cannot be read. The temperature has no value,
-because the application has just started and there was no good reading yet. The log contains the
-following warning, which is repeated with each attempt to read the probe.
+The application has just started and there was no good reading yet, so the device does not start. It
+refuses commands, and it does not compute the alarm. The log contains the following warning.
 
 ```
-Sampling of freezer_alarm.temperature failed, the value stays null
+Sensor freezer_alarm.temperature gave no value, so device freezer_alarm does not start yet and rejects commands.
 ```
 
-The words "the value stays" are important. If the cable had been pulled out while the application
-was running, the temperature would have stayed at -18 °C. It would look fine in Home Assistant,
-while the food was melting. The temperature alone is not enough, and this is why the device has the
-**Probe failure** sensor.
+The probe is read again every second, and the device starts by itself when the cable is back.
+
+> **A restart with a broken probe**
+>
+> A device that has not started cannot raise its alarm. When the probe is broken and the application
+> is restarted, Home Assistant shows the freezer as **Unavailable**, and the alarm stays silent. So it
+> is worth making an automation that also reacts when the alarm becomes unavailable for longer than a
+> minute.
+
+It is different when the cable is pulled out while the application is running. The temperature stays
+at -18 °C then. It looks fine in Home Assistant, while the food is melting. The temperature alone is
+not enough, and this is why the device has the **Probe failure** sensor.
 
 Now we change `connected` back to `true`.
 
@@ -149,7 +156,7 @@ There are two reasons to worry, but only one alarm.
   name = "Alarm",
   deviceClass = PROBLEM)
 boolean alarm() {
-  return isTrue(probeFailure.get()) || isTooWarm();
+  return probeFailure.get() || isTooWarm();
 }
 ```
 
@@ -161,21 +168,12 @@ The temperature is checked in a separate method.
 
 ```java
 private boolean isTooWarm() {
-
-  final var current = temperature.get();
-
-  // The temperature is null until the first reading.
-
-  if (current == null) {
-    return false;
-  }
-
-  return current > maxTemperature.get();
+  return temperature.get() > maxTemperature.get();
 }
 ```
 
-Without any reading, this method does not raise the alarm. It does not have to, since a probe that
-cannot be read is reported by the other sensor.
+When the probe cannot be read, this method compares the last good reading. It does not have to do
+more, since a broken probe is reported by the other sensor.
 
 An automation in Home Assistant, for example one that sends a message to a phone, needs only the
 **Alarm**. **Temperature** and **Probe failure** tell us what to do next, whether to close the door

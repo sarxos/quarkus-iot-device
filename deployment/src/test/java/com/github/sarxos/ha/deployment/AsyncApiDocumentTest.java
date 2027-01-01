@@ -261,6 +261,7 @@ class AsyncApiDocumentTest {
 		assertThat(addressOf(document, "station.power.set")).isEqualTo("yard/station/power/set");
 		assertThat(addressOf(document, "station.rejected_command.event")).isEqualTo("yard/station/rejected_command/event");
 		assertThat(addressOf(document, "availability")).isEqualTo("yard/garden/availability");
+		assertThat(addressOf(document, "station.availability")).isEqualTo("yard/garden/station/availability");
 		assertThat(addressOf(document, "discovery")).isEqualTo("discovery/{component}/{device}/{entity}/config");
 		assertThat(addressOf(document, "homeAssistantStatus")).isEqualTo("discovery/status");
 	}
@@ -388,6 +389,7 @@ class AsyncApiDocumentTest {
 				"yard/station/phase/state",
 				"yard/station/rejected_command/event",
 				"yard/garden/availability",
+				"yard/garden/station/availability",
 				"discovery/switch/station/power/config");
 
 		assertThat(messages).allSatisfy(message -> assertDescribed(document, message));

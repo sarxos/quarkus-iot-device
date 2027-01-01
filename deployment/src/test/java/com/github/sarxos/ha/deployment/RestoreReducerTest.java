@@ -22,7 +22,6 @@ import com.github.sarxos.ha.api.Reducer.When;
 import com.github.sarxos.ha.api.State;
 import com.github.sarxos.ha.api.Switch;
 import com.github.sarxos.ha.api.Transient;
-import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.testkit.DeviceProbe;
 
 import io.quarkus.test.QuarkusExtensionTest;
@@ -331,17 +330,12 @@ class RestoreReducerTest {
 	}
 
 	@Test
-	void test_queuedCommandSeesRestoredState() {
+	void test_rejectedCommandKeepsRestoredState() {
 
-		final var queued = porch.command(PUMPING, "OFF");
-
-		assertThat(queued).isInstanceOf(CommandResult.Queued.class);
+		porch.reject(PUMPING, "OFF");
 
 		deliver("porch", "80", TRIPPED);
 		awaitPublished("porch");
-
-		// The switch is already OFF in the restored state, so the command changes nothing. On the
-		// initial state it would not either, but then the pump would start in the next step.
 
 		porch.expectState(PumpState.Tripped.class);
 	}

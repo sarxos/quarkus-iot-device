@@ -59,6 +59,6 @@ class OrphanDetectorTest {
 	}
 
 	private static DiscoveredEntity entity(final String configTopic) {
-		return new DiscoveredEntity(configTopic, AVAILABILITY, null);
+		return new DiscoveredEntity(configTopic, AVAILABILITY, null, null);
 	}
 }

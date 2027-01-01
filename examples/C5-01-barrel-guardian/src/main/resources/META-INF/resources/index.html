@@ -353,7 +353,6 @@
   //   server -> client  {"type":"changed","device","entity","value","overridden","source"}
   //   server -> client  {"type":"accepted","device","entity","value"}   not used here, the change is enough
   //   server -> client  {"type":"rejected","device","entity","reason","value"}
-  //   server -> client  {"type":"queued","device","entity"}
   //   server -> client  {"type":"mqtt","connected"}   the application connected to the broker or lost it
   //   server -> client  {"type":"pong"}   answer to a ping
   //   client -> server  {"entity":"pump","value":"ON"}
@@ -442,9 +441,6 @@
         case 'mqtt':
           setMqtt(msg.connected);
           addLog(msg.connected ? 'Connected to the MQTT broker' : 'Connection to the MQTT broker lost', 'ev-ws');
-          break;
-        case 'queued':
-          addLog(`${msg.entity}: the command waits until the device is ready`, 'ev-ws');
           break;
       }
       render();

@@ -32,8 +32,9 @@ import jakarta.inject.Inject;
  * temperature is not, because the number still uses it. The configs of another application and
  * of the entities in the code are not touched, nor is the config of the rejected command entity,
  * which the transport adds to each device. The rejected command entity of a device that is no
- * longer in the code is removed. A config that is not JSON is ignored, and does not stop the
- * collection.
+ * longer in the code is removed. The same goes for the entity and the availability of such a device.
+ * The config of this entity has a list of availability topics, and the others have one topic, like in
+ * older versions. A config that is not JSON is ignored, and does not stop the collection.
  */
 class OrphanRemovalTest {
 
@@ -61,6 +62,8 @@ class OrphanRemovalTest {
 	private static final String REJECTED_EVENTS = "home/boiler/rejected_command/event";
 	private static final String OLD_DEVICE = "old_device";
 	private static final String OLD_REJECTED_CONFIG = config(EVENT, OLD_DEVICE, REJECTED);
+	private static final String OLD_PUMP_CONFIG = config("switch", OLD_DEVICE, "pump");
+	private static final String OLD_PUMP_STATE = "home/old_device/pump/state";
 	private static final String OLD_REJECTED_EVENTS = "home/old_device/rejected_command/event";
 
 	@RegisterExtension
@@ -76,7 +79,7 @@ class OrphanRemovalTest {
 			.singleElement()
 			.extracting(record -> Arrays.toString(record.getParameters()))
 			.asString()
-			.contains(REMOVED_CONFIG, OLD_ECO_CONFIG, OLD_REJECTED_CONFIG)
+			.contains(REMOVED_CONFIG, OLD_ECO_CONFIG, OLD_REJECTED_CONFIG, OLD_PUMP_CONFIG)
 			.doesNotContain(FOREIGN_CONFIG, COMFORT_CONFIG, BROKEN_CONFIG, REJECTED_CONFIG));
 
 	@Inject
@@ -103,6 +106,12 @@ class OrphanRemovalTest {
 		RetainedStates.deliverConfig(mqtt, OLD_REJECTED_CONFIG,
 			payload(availability, OLD_REJECTED_EVENTS));
 
+		RetainedStates.deliverConfig(mqtt, OLD_PUMP_CONFIG, """
+			{
+			  "availability": [{"topic": "%s"}, {"topic": "%s"}],
+			  "state_topic": "%s"
+			}""".formatted(availability, topics.availability(OLD_DEVICE), OLD_PUMP_STATE));
+
 		// A failure to parse would not acknowledge the message, and the delivery would time out.
 
 		RetainedStates.deliverConfig(mqtt, BROKEN_CONFIG, "not JSON");
@@ -126,6 +135,10 @@ class OrphanRemovalTest {
 		assertThat(RetainedStates.publishedTo(mqtt, REJECTED_CONFIG)).doesNotContain(EMPTY);
 		assertThat(RetainedStates.publishedTo(mqtt, REJECTED_EVENTS)).isEmpty();
 		assertThat(RetainedStates.publishedTo(mqtt, OLD_REJECTED_CONFIG)).containsExactly(EMPTY);
+		assertThat(RetainedStates.publishedTo(mqtt, OLD_PUMP_CONFIG)).containsExactly(EMPTY);
+		assertThat(RetainedStates.publishedTo(mqtt, OLD_PUMP_STATE)).containsExactly(EMPTY);
+		assertThat(RetainedStates.publishedTo(mqtt, topics.availability(OLD_DEVICE))).containsExactly(EMPTY);
+		assertThat(RetainedStates.publishedTo(mqtt, topics.availability(ID))).doesNotContain(EMPTY);
 	}
 
 	private static String config(final String component, final String entityId) {

@@ -30,14 +30,14 @@ import jakarta.inject.Inject;
  */
 class RestoreRejectedTest {
 
-	private static final String RESTORING = "com.github.sarxos.ha.runtime.Restoring";
+	private static final String INITIALIZING = "com.github.sarxos.ha.runtime.Initializing";
 
 	@RegisterExtension
 	static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
 		.withApplicationRoot(root -> root
 			.addClasses(TestBoiler.class, RetainedStates.class)
 			.addAsResource(RetainedStates.RESTORE_CONFIG, RetainedStates.CONFIG_RESOURCE))
-		.setLogRecordPredicate(record -> RESTORING.equals(record.getLoggerName()))
+		.setLogRecordPredicate(record -> INITIALIZING.equals(record.getLoggerName()))
 		.assertLogRecords(records -> assertThat(records)
 			.filteredOn(record -> Level.WARNING.equals(record.getLevel()))
 			.singleElement()

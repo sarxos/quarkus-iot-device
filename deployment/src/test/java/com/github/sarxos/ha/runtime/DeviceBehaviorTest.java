@@ -6,14 +6,14 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Consumer;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
 import com.github.sarxos.ha.runtime.DeviceMessage.EndRestore;
 import com.github.sarxos.ha.runtime.DeviceMessage.RestoreValue;
 import com.github.sarxos.ha.runtime.DeviceMessage.SetValue;
+import com.github.sarxos.ha.runtime.DeviceMessage.StartDevice;
 
 
 /**
@@ -41,21 +41,28 @@ class DeviceBehaviorTest {
 	private final RecordingContext context = new RecordingContext();
 
 	@Test
-	void test_queuesOrdersUntilAllValuesCome() {
+	void test_rejectsOrdersUntilAllValuesCome() {
 
 		final var restoring = new Restoring(DEVICE_ID, List.of(comfort, eco));
 
-		final var queued = restoring.receive(order(eco, "22"), context);
+		restoring.receive(new StartDevice(), context);
+
+		final var rejected = restoring.receive(order(eco, "22"), context);
 		final var first = restoring.receive(new RestoreValue(eco, "16"), context);
 
-		assertThat(queued.result()).isInstanceOf(CommandResult.Queued.class);
+		assertThat(rejected.result()).isInstanceOf(CommandResult.Rejected.class);
 		assertThat(first.next()).isSameAs(restoring);
-		assertThat(context.calls).isEmpty();
 
 		final var last = restoring.receive(new RestoreValue(comfort, "24"), context);
 
-		assertThat(last.next()).isSameAs(Running.INSTANCE);
-		assertThat(context.calls).containsExactly("restore [16, 24]", "execute 22");
+		assertThat(context.calls).isEmpty();
+		assertThat(start(last)).isSameAs(Running.INSTANCE);
+		assertThat(context.calls).containsExactly(
+			"assign [16, 24]",
+			"assign []",
+			"compute",
+			"check rules",
+			"check rules");
 	}
 
 	@Test
@@ -67,19 +74,35 @@ class DeviceBehaviorTest {
 
 		final var end = restoring.receive(new EndRestore(NOW), context);
 
-		assertThat(end.next()).isSameAs(Running.INSTANCE);
-		assertThat(context.calls).containsExactly("restore [16]");
+		assertThat(start(end)).isSameAs(Running.INSTANCE);
+		assertThat(context.calls).contains("assign [16]");
 	}
 
 	@Test
-	void test_restoresNothingWithoutValues() {
+	void test_startsOnlyWhenNoValueIsAwaited() {
 
-		final var restoring = new Restoring(DEVICE_ID, List.of(comfort, eco));
+		final var waiting = new Restoring(DEVICE_ID, List.of(eco));
+		final var ready = new Restoring(DEVICE_ID, List.of());
 
-		restoring.receive(order(eco, "18"), context);
-		restoring.receive(new EndRestore(NOW), context);
+		final var kept = waiting.receive(new StartDevice(), context);
+		final var started = ready.receive(new StartDevice(), context);
 
-		assertThat(context.calls).containsExactly("execute 18");
+		assertThat(kept.next()).isSameAs(waiting);
+		assertThat(started.next()).isInstanceOf(Initializing.class);
+	}
+
+	@Test
+	void test_waitsForEndOfStartWithAllValues() {
+
+		final var restoring = new Restoring(DEVICE_ID, List.of(eco));
+
+		// The broker is fast, and the beans that give the sensor values are not ready yet.
+
+		final var kept = restoring.receive(new RestoreValue(eco, "16"), context);
+		final var started = restoring.receive(new StartDevice(), context);
+
+		assertThat(kept.next()).isSameAs(restoring);
+		assertThat(started.next()).isInstanceOf(Initializing.class);
 	}
 
 	@Test
@@ -90,11 +113,12 @@ class DeviceBehaviorTest {
 		restoring.receive(new RestoreValue(eco, "16"), context);
 
 		final var second = restoring.receive(new RestoreValue(eco, "18"), context);
+		final var end = restoring.receive(new EndRestore(NOW), context);
 
-		restoring.receive(new EndRestore(NOW), context);
+		start(end);
 
 		assertThat(second.result()).isInstanceOf(CommandResult.Rejected.class);
-		assertThat(context.calls).containsExactly("restore [16]");
+		assertThat(context.calls).contains("assign [16]");
 	}
 
 	@Test
@@ -106,90 +130,54 @@ class DeviceBehaviorTest {
 
 		assertThat(ignored.next()).isSameAs(restoring);
 		assertThat(ignored.result()).isInstanceOf(CommandResult.Rejected.class);
-		assertThat(restoring.isHolding(power)).isFalse();
 		assertThat(context.calls).isEmpty();
 	}
 
 	@Test
-	void test_continuesQueueAfterFailedOrder() {
+	void test_startsWhenRulesAreBroken() {
 
-		final var restoring = new Restoring(DEVICE_ID, List.of(eco));
+		final var initializing = new Initializing(DEVICE_ID, Map.of());
 
-		context.failing = Set.of("13");
+		context.broken = Optional.of("Eco must be lower than comfort.");
 
-		restoring.receive(order(eco, "13"), context);
-		restoring.receive(order(eco, "20"), context);
+		final var ready = initializing.receive(new StartDevice(), context);
 
-		final var end = restoring.receive(new EndRestore(NOW), context);
-
-		assertThat(end.next()).isSameAs(Running.INSTANCE);
-		assertThat(context.calls).containsExactly("execute 13", "execute 20");
+		assertThat(ready.next()).isSameAs(Running.INSTANCE);
 	}
 
 	@Test
-	void test_runsWhenRestoreFails() {
+	void test_waitsForSensorOnlyWhenTicksCome() {
 
-		final var restoring = new Restoring(DEVICE_ID, List.of(eco));
+		final var probe = entity("probe", EntityKind.SENSOR);
 
-		context.isRestoreFailing = true;
+		probe.resampleWith(Optional::empty);
+		context.sensors = List.of(probe);
 
-		restoring.receive(order(eco, "18"), context);
+		final var kept = new Initializing(DEVICE_ID, Map.of()).receive(new StartDevice(), context);
 
-		final var end = restoring.receive(new RestoreValue(eco, "16"), context);
+		context.isTicking = false;
 
-		assertThat(end.next()).isSameAs(Running.INSTANCE);
-		assertThat(context.calls).containsExactly("restore [16]", "execute 18");
+		final var ready = new Initializing(DEVICE_ID, Map.of()).receive(new StartDevice(), context);
+
+		assertThat(kept.next()).isInstanceOf(Initializing.class);
+		assertThat(ready.next()).isSameAs(Running.INSTANCE);
 	}
 
 	@Test
-	void test_replaysOrderThatComesDuringReplay() {
+	void test_computesNodesOnlyWhenSensorsAreRead() {
 
-		final var restoring = new Restoring(DEVICE_ID, List.of(eco));
+		final var state = reducer();
+		final var restoring = new Restoring(DEVICE_ID, List.of());
+		final var initializing = new Initializing(DEVICE_ID, Map.of());
 
-		context.onExecute = order -> {
-			if ("18".equals(order.raw())) {
-				restoring.receive(order(eco, "19"), context);
-			}
-		};
+		assertThat(restoring.isComputing(eco)).isFalse();
+		assertThat(initializing.isComputing(eco)).isFalse();
 
-		restoring.receive(order(eco, "18"), context);
+		initializing.receive(new StartDevice(), context);
 
-		final var end = restoring.receive(new EndRestore(NOW), context);
-
-		assertThat(end.next()).isSameAs(Running.INSTANCE);
-		assertThat(context.calls).containsExactly("execute 18", "execute 19");
-	}
-
-	@Test
-	void test_completesEveryQueuedOrder() {
-
-		final var restoring = new Restoring(DEVICE_ID, List.of(eco));
-
-		context.failing = Set.of("18");
-
-		restoring.receive(order(eco, "18"), context);
-		restoring.receive(order(eco, "19"), context);
-
-		assertThat(context.completed).isEmpty();
-
-		restoring.receive(new EndRestore(NOW), context);
-
-		assertThat(context.completed)
-			.extracting(CommandResult::getClass)
-			.map(Class::getSimpleName)
-			.containsExactly("Rejected", "Accepted");
-	}
-
-	@Test
-	void test_holdsEntitiesThatAwaitOrGotValues() {
-
-		final var restoring = new Restoring(DEVICE_ID, List.of(comfort, eco));
-
-		restoring.receive(new RestoreValue(eco, "16"), context);
-
-		assertThat(restoring.isHolding(comfort)).isTrue();
-		assertThat(restoring.isHolding(eco)).isTrue();
-		assertThat(Running.INSTANCE.isHolding(eco)).isFalse();
+		assertThat(initializing.isComputing(eco)).isTrue();
+		assertThat(initializing.isComputing(state)).isFalse();
+		assertThat(Running.INSTANCE.isComputing(state)).isTrue();
 	}
 
 	@Test
@@ -226,6 +214,32 @@ class DeviceBehaviorTest {
 		return new EntityState<>(descriptor, null, null, null, () -> NOW);
 	}
 
+	private static EntityState<?> reducer() {
+
+		final var descriptor = EntityDescriptor
+			.builder()
+			.device(DEVICE)
+			.id("state")
+			.kind(EntityKind.REDUCER)
+			.reduction(new Reduction(Object.class, List.of(), List.of()))
+			.build();
+
+		return new EntityState<>(descriptor, null, null, null, () -> NOW);
+	}
+
+	/**
+	 * Starts the device that ended its restore, like the registry does.
+	 *
+	 * @param restored the transition from the restore
+	 * @return The behavior after the start
+	 */
+	private DeviceBehavior start(final Transition restored) {
+		return restored
+			.next()
+			.receive(new StartDevice(), context)
+			.next();
+	}
+
 	/**
 	 * Records the registry operations that a behavior calls.
 	 */
@@ -234,53 +248,56 @@ class DeviceBehaviorTest {
 		private final List<String> calls = new ArrayList<>();
 
 		/**
-		 * Final results of the orders that waited, in the order they came.
+		 * Messages of the broken rules, empty when the device keeps all of them.
 		 */
-		private final List<CommandResult> completed = new ArrayList<>();
+		private Optional<String> broken = Optional.empty();
 
-		/**
-		 * Raw values whose orders fail with an exception.
-		 */
-		private Set<String> failing = Set.of();
+		private List<EntityState<?>> sensors = List.of();
 
-		/**
-		 * True when the restore fails with an error, like a loop of computed sensors.
-		 */
-		private boolean isRestoreFailing;
-
-		/**
-		 * Runs for each order, like a rule that reacts to the change of the order.
-		 */
-		private Consumer<SetValue> onExecute = order -> {};
+		private boolean isTicking = true;
 
 		@Override
 		public CommandResult execute(final SetValue order) {
 
 			calls.add("execute " + order.raw());
-			onExecute.accept(order);
-
-			if (failing.contains(order.raw())) {
-				throw new IllegalStateException("The rule failed");
-			}
 
 			return CommandResult.accepted();
 		}
 
 		@Override
-		public void complete(final SetValue order, final CommandResult result) {
-			completed.add(result);
+		public List<EntityState<?>> sensors() {
+			return sensors;
 		}
 
 		@Override
-		public CommandResult restore(final Map<EntityState<?>, String> values) {
+		public boolean isTicking() {
+			return isTicking;
+		}
 
-			calls.add("restore " + values.values());
+		@Override
+		public Optional<String> assign(final Map<EntityState<?>, String> values) {
 
-			if (isRestoreFailing) {
-				throw new StackOverflowError();
-			}
+			calls.add("assign " + values.values());
 
-			return CommandResult.accepted();
+			return Optional.empty();
+		}
+
+		@Override
+		public void revert(final Map<EntityState<?>, Object> values) {
+			calls.add("revert " + values.size());
+		}
+
+		@Override
+		public void compute() {
+			calls.add("compute");
+		}
+
+		@Override
+		public Optional<String> findBrokenRules() {
+
+			calls.add("check rules");
+
+			return broken;
 		}
 	}
 }

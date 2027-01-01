@@ -1,7 +1,9 @@
 package com.github.sarxos.ha.runtime;
 
 import static com.github.sarxos.ha.runtime.SensorSampler.REGISTRATION_PRIORITY;
+import static org.apache.commons.lang3.exception.ExceptionUtils.throwableOfType;
 
+import com.github.sarxos.ha.api.StateUnavailableException;
 import com.github.sarxos.ha.api.TimeService;
 import com.github.sarxos.ha.runtime.DeviceMethods.DeviceMethod;
 import com.github.sarxos.ha.runtime.ReadTracker.Tracked;
@@ -23,9 +25,9 @@ import jakarta.inject.Singleton;
  * <p>
  * A computed sensor has no injection point, so nothing creates its state when the device is
  * created. This bean creates and registers the states at startup, together with the sampling
- * sensors, before the registry validates the devices and before the transports announce the
- * entities. All sensors are computed at the end of the registration, so Home Assistant gets a
- * value at once.
+ * sensors, before the registry starts the devices and before the transports announce the entities.
+ * The registry computes the sensors for the first time when their device has read its sampling
+ * sensors, so a computed sensor finds the values it needs.
  * <p>
  * The registry decides when a sensor is computed again - after a change of an entity the sensor
  * read in its last computation. This bean only evaluates the method and records what it reads.
@@ -61,7 +63,7 @@ public class ComputedSensorEvaluator {
 
 	/**
 	 * Creates and registers the states of all computed sensors in one transaction. The registry
-	 * computes them when the transaction ends.
+	 * computes them when their device starts.
 	 *
 	 * @param event the startup event
 	 */
@@ -111,7 +113,7 @@ public class ComputedSensorEvaluator {
 
 		switch (tracked) {
 			case Success<Object> success -> warnWhenNoReads(state, success);
-			case Failure<Object> failure -> warnFailure(state, failure);
+			case Failure<Object> failure -> reportFailure(state, failure);
 		}
 
 		return tracked;
@@ -144,13 +146,24 @@ public class ComputedSensorEvaluator {
 	}
 
 	/**
-	 * Warns that a computed sensor method failed. The sensor keeps its last value.
+	 * Reports that a computed sensor method failed. The sensor keeps its last value. A sensor that
+	 * read an entity without a value has not failed, it only waits, so it gives no warning. The
+	 * sensor will be computed again when that entity gets a value.
 	 *
 	 * @param state the state of the computed sensor
 	 * @param failure the result of the computation
 	 */
-	private static void warnFailure(final EntityState<Object> state, final Failure<Object> failure) {
-		Log.warnf(failure.error(), """
+	private static void reportFailure(final EntityState<Object> state, final Failure<Object> failure) {
+
+		final var error = failure.error();
+		final var unavailable = throwableOfType(error, StateUnavailableException.class);
+
+		if (unavailable != null) {
+			Log.debugf("Computed sensor %s waits for a value. %s", state.address(), unavailable.getMessage());
+			return;
+		}
+
+		Log.warnf(error, """
 			Computed sensor %s failed, the value stays %s. The sensor will be computed \
 			again when an entity it read changes.""", state.address(), state.get());
 	}

@@ -76,7 +76,9 @@ finds the device by itself and shows its sensor:
 ![Hello world! in Home Assistant](docs/pictures/hello-world-home-assistant.png)
 
 The device also reports its availability. When the application stops, Home Assistant shows its
-entities as **Unavailable**, and they come back when it starts again.
+entities as **Unavailable**, and they come back when it starts again. The same happens when a sensor
+gives no value at the start, for example because its cable is broken. The device then waits for the
+first value.
 
 The sensor has a unit, so Home Assistant draws its history:
 

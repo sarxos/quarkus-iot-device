@@ -10,15 +10,19 @@ import com.github.sarxos.ha.api.TimeService;
 import com.github.sarxos.ha.examples.weatherstation.Forecast.Current;
 
 import io.quarkus.logging.Log;
+import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduled;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 
 /**
- * Keeps the last known weather in memory. The network is slow and can fail, so the device never
- * waits for it. The scheduler asks the service in the background, and the device reads only what
- * is already here.
+ * Keeps the last known weather in memory. The first weather comes when the application starts, so the
+ * device has all its values from the beginning. When the service does not answer then, we ask again
+ * every minute, because the device waits for its first weather. Later the scheduler asks the service
+ * in the background. The network is slow and can fail, so a device that works never waits for it and reads
+ * only what is already here.
  */
 @Singleton
 public class Weather {
@@ -42,17 +46,28 @@ public class Weather {
 	Duration maxAge;
 
 	/**
-	 * The last reading, null until the first one. The scheduler writes it on its own thread and the
+	 * The last reading, null until the first one. The scheduler writes it on its own thread, and the
 	 * device reads it on another, so the field is volatile.
 	 */
 	private volatile Reading last;
 
 	/**
-	 * Asks the service for the weather. Quarkus calls it at start, and then every
-	 * {@code weather.refresh}. A failure is not the end of the world. The last weather stays, and
-	 * the next call can succeed.
+	 * Gets the first weather. The devices read their sensors after all startup observers, so the
+	 * weather is already here.
+	 *
+	 * @param event the startup event
 	 */
-	@Scheduled(every = "{weather.refresh}")
+	void onStart(@Observes final StartupEvent event) {
+		refresh();
+	}
+
+	/**
+	 * Asks the service for the weather, every {@code weather.refresh}. A failure is not the end of
+	 * the world. The last weather stays, and the next call can succeed.
+	 */
+	@Scheduled(
+		every = "{weather.refresh}",
+		delayed = "{weather.refresh}")
 	void refresh() {
 		try {
 			final var current = reader.read();
@@ -61,6 +76,19 @@ public class Weather {
 			Log.debugf("Got new weather - %s", current);
 		} catch (final RuntimeException e) {
 			Log.warnf("Could not read the weather, the last one stays - %s", e.getMessage());
+		}
+	}
+
+	/**
+	 * Asks for the first weather again, every {@code weather.retry}, until it comes. After a power cut
+	 * the application can start before the router, and the next refresh is a long way off.
+	 */
+	@Scheduled(
+		every = "{weather.retry}",
+		delayed = "{weather.retry}")
+	void retry() {
+		if (last == null) {
+			refresh();
 		}
 	}
 

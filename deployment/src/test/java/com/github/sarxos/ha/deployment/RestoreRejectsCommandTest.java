@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.sarxos.ha.deployment.testdevice.TestGauge;
-import com.github.sarxos.ha.runtime.CommandResult;
 import com.github.sarxos.ha.testkit.DeviceProbe;
 
 import io.quarkus.test.QuarkusExtensionTest;
@@ -20,11 +19,11 @@ import jakarta.inject.Inject;
 
 
 /**
- * A command waits while the gauge restores its value. When the value comes, the command is
- * rejected, because it is out of range. Home Assistant gets the event of the rejected command,
- * also though the command was queued when it came.
+ * The gauge rejects commands while it waits for its value from before the restart. Home Assistant
+ * gets the event of the rejected command, but not the initial level. That level would overwrite the
+ * value on the broker that the gauge still has to restore.
  */
-class RestoreQueueRejectedTest {
+class RestoreRejectsCommandTest {
 
 	private static final String EVENTS = "home/gauge/rejected_command/event";
 
@@ -42,20 +41,27 @@ class RestoreQueueRejectedTest {
 	DeviceProbe<TestGauge> probe;
 
 	@Test
-	void test_firesEventForQueuedCommandRejectedLater() {
+	void test_rejectsCommandUntilValueComes() {
 
-		assertThat(probe.command(LEVEL, "150")).isInstanceOf(CommandResult.Queued.class);
-		assertThat(RetainedStates.publishedTo(mqtt, EVENTS)).isEmpty();
-
-		RetainedStates.deliver(mqtt, ID, LEVEL, "15");
+		RetainedStates.deliverCommand(mqtt, ID, LEVEL, "20");
 
 		await()
 			.atMost(ofSeconds(5))
 			.untilAsserted(() -> assertThat(RetainedStates.publishedTo(mqtt, EVENTS))
 				.singleElement()
 				.asString()
-				.contains("\"value\":\"150\"", "\"source\":\"probe\""));
+				.contains("\"value\":\"20\"", "\"source\":\"mqtt\"", "The device is initializing"));
 
-		assertThat(probe.<Double> get(LEVEL)).isEqualTo(15.0);
+		RetainedStates.deliver(mqtt, ID, LEVEL, "15");
+
+		await()
+			.atMost(ofSeconds(5))
+			.until(() -> probe.<Double> get(LEVEL) == 15.0);
+
+		probe
+			.accept(LEVEL, "30")
+			.expect(LEVEL, 30.0);
+
+		assertThat(RetainedStates.published(mqtt, ID, LEVEL)).doesNotContain("10", "20");
 	}
 }

@@ -17,7 +17,7 @@ import jakarta.inject.Singleton;
 @Singleton
 public class TestOpenMeteo implements OpenMeteo {
 
-	private volatile Current weather;
+	private volatile Current weather = new Current(7.5, 81, 14.4, 1012.3);
 	private volatile int calls;
 
 	@Override

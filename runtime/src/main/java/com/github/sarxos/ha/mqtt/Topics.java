@@ -22,6 +22,8 @@ import jakarta.inject.Singleton;
  * &lt;root&gt;/&lt;device&gt;/&lt;entity&gt;/set        commands from Home Assistant
  * &lt;root&gt;/&lt;device&gt;/&lt;event&gt;/event      events of a device, not retained
  * &lt;root&gt;/&lt;application&gt;/availability   online / offline (at stop, or last will)
+ * &lt;root&gt;/&lt;application&gt;/&lt;device&gt;/availability
+ *                                     online / offline (until the device is ready)
  * &lt;discovery&gt;/&lt;component&gt;/&lt;device&gt;/&lt;entity&gt;/config
  * &lt;discovery&gt;/status                  online / offline of Home Assistant
  * </pre>
@@ -92,6 +94,18 @@ public class Topics {
 	 */
 	public String availability() {
 		return String.join(SEPARATOR, root(), application, "availability");
+	}
+
+	/**
+	 * Returns the availability topic of a device. The name of the application is in the topic,
+	 * because a device can have the same identifier as its application has. Without it both would
+	 * have the same topic.
+	 *
+	 * @param deviceId device identifier
+	 * @return Availability topic of the device
+	 */
+	public String availability(final String deviceId) {
+		return String.join(SEPARATOR, root(), application, deviceId, "availability");
 	}
 
 	/**
